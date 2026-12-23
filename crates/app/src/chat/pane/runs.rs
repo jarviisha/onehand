@@ -360,6 +360,26 @@ impl ChatPane {
         let this = self.handle.clone();
         let folded = session.clone();
 
+        // In the conversation it scrolls inside itself, so what a step in it
+        // opens into does not; in a float, which scrolls, it stands whole.
+        let held = room.within == transcript::Within::Pane;
+        let inner = match held {
+            true => room.clone().within(transcript::Within::Cluster),
+            false => room.clone(),
+        };
+        let read = session.read(cx);
+        // Between two steps of a live turn nothing runs, and the last cluster
+        // is still where the next one lands.
+        let chat = read.chat();
+        let last = chat.items.len().checked_sub(1).map(TranscriptItemId::Live);
+        let going = strip.summary.running.is_some()
+            || (chat.in_running_turn(anchor) && run.members.last().copied() == last);
+        let held = (held && open).then(|| transcript::Held {
+            scroll: read.cluster_scroll(anchor, going),
+            ceiling: room.ceiling(window.rem_size()),
+            narrow: room.narrow,
+        });
+
         // **Nothing under the line is built while it is closed.** A cluster is
         // every step between two paragraphs, which in a long turn is dozens —
         // and a collapsed line that built them all to draw none of them is that
@@ -375,7 +395,7 @@ impl ChatPane {
                     onehand_ui::cut_line(&onehand_ui::Cut::earlier(over).of(ROWS).above(), cx)
                         .into_iter()
                         .chain(strip.sections[over..].iter().map(|section| {
-                            self.section_element(section, session, room, window, cx)
+                            self.section_element(section, session, &inner, window, cx)
                         }))
                         .collect()
                 }
@@ -396,6 +416,7 @@ impl ChatPane {
             },
             ("activity", transcript::fold_key(anchor)).into(),
             inside,
+            held,
             cx,
         )
         .into_any_element()

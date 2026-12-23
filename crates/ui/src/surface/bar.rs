@@ -17,9 +17,9 @@ use crate::tokens;
 use gpui::{
     Anchor, App, Axis, Bounds, ContentMask, CursorStyle, ElementId, EntityId, GlobalElementId,
     Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, LayoutId, ListState,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Position, ScrollHandle,
-    ScrollWheelEvent, Size, Style, TouchDragEvent, TouchPhase, Window, fill, point, px, relative,
-    size,
+    MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Position,
+    ScrollHandle, ScrollWheelEvent, Size, Style, TouchDragEvent, TouchPhase, Window, fill, point,
+    px, relative, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -110,6 +110,8 @@ pub(super) enum Mode {
     Scrolling,
     /// At rest too.
     Always,
+    /// While the pointer is anywhere over the box, and at no other time.
+    OverBox,
 }
 
 /// Which of a region's edges carry a bar.
@@ -316,7 +318,8 @@ impl Showing {
 }
 
 /// Whether the bar is asked to show: always; while dragged; on its strip
-/// where the pointer shows it; or within [`IDLE`] of the last scroll.
+/// where the pointer shows it; or within [`IDLE`] of the last scroll. Over its
+/// box, `hovered` is the pointer over the whole of it, and no scroll counts.
 pub(super) fn wanted(
     mode: Mode,
     hovered: bool,
@@ -326,8 +329,9 @@ pub(super) fn wanted(
 ) -> bool {
     mode == Mode::Always
         || dragging
-        || (mode == Mode::Hover && hovered)
-        || last_scroll.is_some_and(|last| now.saturating_duration_since(last) < IDLE)
+        || (matches!(mode, Mode::Hover | Mode::OverBox) && hovered)
+        || (mode != Mode::OverBox
+            && last_scroll.is_some_and(|last| now.saturating_duration_since(last) < IDLE))
 }
 
 /// Whether the pointer on its strip keeps it: where hover shows it, or
@@ -339,6 +343,8 @@ fn hover_keeps(mode: Mode, hovered: bool, showing: bool) -> bool {
 /// What a bar remembers between frames.
 #[derive(Clone, Copy, Debug)]
 struct Memory {
+    /// The pointer is over the box, kept where that is what shows the bar.
+    over_box: bool,
     hovered: Option<Axis>,
     on_thumb: Option<Axis>,
     dragged: Option<Axis>,
@@ -360,6 +366,7 @@ impl Memory {
     fn new() -> Self {
         let now = Instant::now();
         Self {
+            over_box: false,
             hovered: None,
             on_thumb: None,
             dragged: None,
@@ -512,6 +519,8 @@ pub(super) struct Element {
     pub(super) handle: Rc<dyn Handle>,
     pub(super) axes: Axes,
     pub(super) always: bool,
+    /// Shown by the pointer over the box, whatever else would show it.
+    pub(super) over_box: bool,
     /// The thumb's width at rest, and under the pointer or dragged.
     pub(super) rest: Pixels,
     pub(super) active: Pixels,
@@ -522,6 +531,7 @@ pub(super) struct Element {
 impl Element {
     fn mode(&self, cx: &App) -> Mode {
         match (self.always, cx.should_auto_hide_scrollbars()) {
+            _ if self.over_box => Mode::OverBox,
             (true, _) => Mode::Always,
             (false, true) => Mode::Scrolling,
             (false, false) => Mode::Hover,
@@ -623,7 +633,12 @@ impl gpui::Element for Element {
             m.last_offset = offset;
             m.last_scroll = Some(now);
         }
-        let hovered = m.hovered.is_some() || m.on_thumb.is_some();
+        // The box can go from under a pointer that rests.
+        m.over_box &= viewport.bounds.contains(&window.mouse_position());
+        let hovered = match mode {
+            Mode::OverBox => m.over_box,
+            _ => m.hovered.is_some() || m.on_thumb.is_some(),
+        };
         let dragging = m.dragged.is_some();
         let showing_now = m.showing.sample(now).0 > 0.;
         let asked = hover_keeps(mode, hovered, showing_now)
@@ -767,6 +782,28 @@ impl gpui::Element for Element {
         let view = window.current_view();
         let area = pre.viewport.bounds;
         let corner = cx.palette().radius;
+        if mode == Mode::OverBox {
+            let (viewport, memory) = (pre.viewport.id, pre.memory.clone());
+            let scrolls = !pre.axes.is_empty();
+            window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+                // Heard whoever takes the move after.
+                let over = viewport.is_hovered(window);
+                if phase.capture() && over != memory.get().over_box {
+                    memory.change(|m| m.over_box = over);
+                    if scrolls {
+                        cx.notify(view);
+                    }
+                }
+            });
+            // Leaving the window is no move.
+            let memory = pre.memory.clone();
+            window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
+                if phase.capture() && memory.get().over_box {
+                    memory.change(|m| m.over_box = false);
+                    cx.notify(view);
+                }
+            });
+        }
         window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
             for a in &pre.axes {
                 let (axis, thumb_hit, thumb) = (a.axis, a.thumb_hit, a.thumb);

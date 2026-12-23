@@ -501,12 +501,23 @@ fn outlined(page: gpui::Div, on: bool) -> gpui::Div {
 /// A tab stop for each row, kept by the row's key so it lives from frame to
 /// frame: one handle shared by every row would mark them all as focused at
 /// once, which the app never shows.
-#[derive(Default)]
 pub(crate) struct Handles(
     RefCell<HashMap<SharedString, FocusHandle>>,
     /// The scroll of the one list shown scrolling in place.
     pub(crate) gpui::ScrollHandle,
+    /// The scroll of the one box held to a ceiling.
+    pub(crate) onehand_ui::CappedScroll,
 );
+
+impl Default for Handles {
+    fn default() -> Self {
+        Self(
+            Default::default(),
+            Default::default(),
+            onehand_ui::CappedScroll::new(false),
+        )
+    }
+}
 
 impl Handles {
     pub(crate) fn of(&self, key: &str, cx: &App) -> FocusHandle {

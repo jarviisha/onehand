@@ -228,6 +228,236 @@ fn the_time_a_prompt_was_sent_stands_over_its_right_edge(cx: &mut TestAppContext
     }
 }
 
+/// Step `i` of a stretch of work, a read or a command in turn, having printed
+/// thirty lines, one of them far wider than any pane.
+fn step(
+    i: usize,
+    status: onehand_core::acp::ToolStatus,
+    events: &mut futures::channel::mpsc::Sender<AcpEvent>,
+) {
+    let (kind, title) = match i % 2 {
+        0 => (ToolKind::Read, format!("Read src/{i}.rs")),
+        _ => (ToolKind::Execute, format!("cargo test case_{i}")),
+    };
+    let printed: Vec<String> = (0..30)
+        .map(|line| match line {
+            28 => "x".repeat(600),
+            _ => format!("line {line}"),
+        })
+        .collect();
+    events
+        .try_send(AcpEvent::ToolCall(onehand_core::acp::ToolCall {
+            id: format!("step-{i}"),
+            title,
+            description: None,
+            kind,
+            status,
+            content: vec![onehand_core::acp::ToolContent::Text(printed.join("\n"))],
+        }))
+        .unwrap();
+}
+
+/// `n` steps, the last still running.
+fn work(
+    n: usize,
+    events: &mut futures::channel::mpsc::Sender<AcpEvent>,
+    cx: &mut VisualTestContext,
+) {
+    use onehand_core::acp::ToolStatus;
+    for i in 0..n {
+        let status = match i + 1 == n {
+            true => ToolStatus::InProgress,
+            false => ToolStatus::Completed,
+        };
+        step(i, status, events);
+        cx.run_until_parked();
+    }
+}
+
+fn say(shell: &Entity<crate::shell::Shell>, words: &str, cx: &mut VisualTestContext) {
+    use onehand_core::chat::drive::{Code, Origin};
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let _ = session.prompt(words, &[], Origin::Person, Code::Here, cx);
+        });
+    });
+    cx.run_until_parked();
+}
+
+/// A cluster still at work stands under its ceiling at every width and zoom,
+/// inset from its line at both edges, at the step in hand; that step's box
+/// shows ten lines of its thirty and keeps inside it.
+#[gpui::test]
+fn an_opened_cluster_keeps_to_its_ceiling(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("strain-cluster", cx);
+    say(&shell, "go", cx);
+    work(24, &mut events, cx);
+    let mut zoomed = 0;
+    for steps in [0, zoom_steps(1.5), zoom_steps(crate::zoom::MAX)] {
+        zoom_pane(&shell, steps - zoomed, cx);
+        zoomed = steps;
+        for w in [NARROWEST, WIDE] {
+            width(cx, w);
+            let what = format!("{steps} steps in, {w:?} wide");
+            let rem = gpui::px(16. * (1. + crate::zoom::STEP * steps as f32));
+            let half = cx.update(|window, _| window.bounds().size.height / 2.);
+            let ceiling = super::metrics::CLUSTER_MAX_H.to_pixels(rem).min(half);
+            let (line, held, detail) = (
+                bounds(cx, "cluster-line"),
+                bounds(cx, "cluster-box"),
+                bounds(cx, "detail-short"),
+            );
+            assert!(held.size.height <= ceiling, "{what}: {held:?} {ceiling:?}");
+            assert!(
+                detail.left() > line.left() + rem,
+                "{what}: {detail:?} {line:?}"
+            );
+            assert!(
+                detail.right() < held.right() - rem / 2.,
+                "{what}: {detail:?} {held:?}"
+            );
+            assert!(
+                detail.bottom() <= held.bottom() + super::metrics::LINE_H.to_pixels(rem) * 2.
+                    && detail.bottom() > held.top(),
+                "{what}: the step in hand is in sight, {detail:?} {held:?}"
+            );
+            let most = super::metrics::LINE_SM.to_pixels(rem) * 13.;
+            assert!(detail.size.height < most, "{what}: ten lines, {detail:?}");
+        }
+    }
+}
+
+/// A wheel over an opened cluster moves its steps and leaves the conversation
+/// where it is; what arrives then moves nothing, until the reader is back at
+/// the cluster's end.
+#[gpui::test]
+fn a_wheel_over_a_cluster_moves_its_steps_alone(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("cluster-wheel", cx);
+    say(&shell, "go", cx);
+    work(24, &mut events, cx);
+    let turn = |lines: f32, cx: &mut VisualTestContext| {
+        let position = bounds(cx, "cluster-box").center();
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position,
+            delta: gpui::ScrollDelta::Lines(gpui::point(0., lines)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+    let at = |cx: &mut VisualTestContext| {
+        (
+            bounds(cx, "cluster-line").top(),
+            bounds(cx, "detail-short").top(),
+        )
+    };
+    let (line, detail) = at(cx);
+    turn(2., cx);
+    let (now, moved) = at(cx);
+    assert!(same(line, now), "the conversation stays: {line:?} {now:?}");
+    assert!(moved > detail, "its steps move: {detail:?} {moved:?}");
+
+    let more = |steps: std::ops::Range<usize>, events: &mut _, cx: &mut VisualTestContext| {
+        for i in steps {
+            step(i, onehand_core::acp::ToolStatus::Completed, events);
+            cx.run_until_parked();
+        }
+    };
+    more(24..30, &mut events, cx);
+    assert!(same(at(cx).1, moved), "a reader further up is left there");
+    turn(-40., cx);
+    let (_, end) = at(cx);
+    more(30..32, &mut events, cx);
+    assert!(at(cx).1 < end, "at the end, it follows");
+
+    // Opening the row in hand's neighbour at the end leaves both in place.
+    turn(-40., cx);
+    let (_, read) = at(cx);
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let running =
+                onehand_core::chat::TranscriptItemId::Live(session.chat().items.len() - 9);
+            session.toggle_out(running, 0);
+            cx.notify();
+        });
+    });
+    more(32..34, &mut events, cx);
+    assert!(same(at(cx).1, read), "what the reader pressed stays");
+}
+
+/// Between two steps nothing runs and the cluster closes; the next one opens
+/// it where the reader had left it.
+#[gpui::test]
+fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("cluster-gap", cx);
+    say(&shell, "go", cx);
+    work(24, &mut events, cx);
+    let place = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let uid = shell.read(cx).active_session_uid().expect("a session");
+            let session = crate::windows::session(uid, cx).expect("live");
+            let anchor = onehand_core::chat::TranscriptItemId::Live(1);
+            session.read(cx).cluster_scroll(anchor, true).offset().y
+        })
+    };
+    let end = place(cx);
+    let position = bounds(cx, "cluster-box").center();
+    cx.simulate_event(gpui::ScrollWheelEvent {
+        position,
+        delta: gpui::ScrollDelta::Lines(gpui::point(0., 5.)),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    let read = place(cx);
+    assert!(read > end, "scrolled up: {read:?} {end:?}");
+
+    events
+        .try_send(AcpEvent::ToolUpdate(onehand_core::acp::ToolCallUpdate {
+            id: "step-23".into(),
+            status: Some(onehand_core::acp::ToolStatus::Completed),
+            ..Default::default()
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_none(), "nothing runs");
+    step(24, onehand_core::acp::ToolStatus::InProgress, &mut events);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_some());
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
+}
+
+/// An edit of several files in a cluster keeps to its ten rows, the files'
+/// names among them.
+#[gpui::test]
+fn an_edit_of_many_files_keeps_to_ten_rows(cx: &mut TestAppContext) {
+    use onehand_core::acp::{ToolCall, ToolContent, ToolStatus};
+    let (shell, mut events, cx) = pane("cluster-edit", cx);
+    say(&shell, "go", cx);
+    step(0, ToolStatus::Completed, &mut events);
+    events
+        .try_send(AcpEvent::ToolCall(ToolCall {
+            id: "edit".into(),
+            title: "Edit".into(),
+            description: None,
+            kind: ToolKind::Edit,
+            status: ToolStatus::InProgress,
+            content: (0..12)
+                .map(|i| ToolContent::Diff {
+                    path: format!("src/{i}.rs"),
+                    old: Some("one\n".into()),
+                    new: "two\n".into(),
+                })
+                .collect(),
+        }))
+        .unwrap();
+    cx.run_until_parked();
+    let detail = bounds(cx, "detail-short").size.height;
+    assert!(detail <= gpui::px(16. * 1.5 * 10. + 24.), "{detail:?}");
+}
+
 /// The time of another day, date and all, in a room of a set width.
 struct Dated(Pixels);
 

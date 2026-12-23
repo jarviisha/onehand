@@ -86,6 +86,14 @@ impl Bar {
         self
     }
 
+    /// Shown while the pointer is anywhere over the box, and at no other
+    /// time: a box among others in a column, where a bar on each would be
+    /// louder than what they hold.
+    pub fn shown_over_its_box(mut self) -> Self {
+        self.0.over_box = true;
+        self
+    }
+
     /// Following both axes, for a box that scrolls both ways.
     pub fn both_ways(mut self) -> Self {
         self.0.axes = bar::Axes::Both;
@@ -119,6 +127,7 @@ fn bar(handle: &impl Scrolled, axes: bar::Axes, id: &'static str) -> Bar {
         handle: std::rc::Rc::new(handle.clone()),
         axes,
         always: false,
+        over_box: false,
         rest: tokens::SCROLLBAR_THUMB,
         active: tokens::SCROLLBAR_THUMB_ACTIVE,
         over_layout: false,
@@ -136,6 +145,7 @@ pub(crate) fn overlaid_bar(id: impl Into<ElementId>, handle: &gpui::ScrollHandle
             handle: std::rc::Rc::new(handle.clone()),
             axes: bar::Axes::Vertical,
             always: false,
+            over_box: false,
             rest: bar::THUMB_PLAIN,
             active: bar::THUMB_PLAIN_ACTIVE,
             over_layout: true,
@@ -156,12 +166,27 @@ pub fn scrollbar_horizontal(handle: &impl Scrolled) -> Bar {
 }
 
 /// The mask over a box scrolling down that hands the wheel on to what holds
-/// it once the box is at an end, keyed `id`.
+/// it once the box is at an end, keyed `id`. A touchpad's gesture begun in the
+/// box stays in it to its end; only the next one is handed on.
 pub fn scroll_mask(id: impl Into<ElementId>, handle: &gpui::ScrollHandle) -> gpui::AnyElement {
+    mask(id.into(), handle, gpui::Axis::Vertical)
+}
+
+/// [`scroll_mask`]'s sideways twin, for a box that scrolls on x alone: it
+/// takes a sideways scroll, and leaves every other to what holds the box.
+pub fn scroll_mask_sideways(
+    id: impl Into<ElementId>,
+    handle: &gpui::ScrollHandle,
+) -> gpui::AnyElement {
+    mask(id.into(), handle, gpui::Axis::Horizontal)
+}
+
+fn mask(id: ElementId, handle: &gpui::ScrollHandle, axis: gpui::Axis) -> gpui::AnyElement {
     use gpui::IntoElement as _;
     mask::Mask {
-        id: id.into(),
+        id,
         handle: handle.clone(),
+        axis,
     }
     .into_any_element()
 }
@@ -267,7 +292,11 @@ fn pinned_fade(angle: f32, cx: &App) -> gpui::Div {
         ))
 }
 
+pub use capped::{Capped, CappedScroll, capped};
+
 mod bar;
+mod capped;
+pub(crate) mod gesture;
 mod mask;
 mod scrolls;
 

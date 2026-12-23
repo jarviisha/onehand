@@ -1,5 +1,8 @@
 use super::fold_key;
-use super::metrics::{COUNTS_W, FOLD_INDENT, TEXT_SM};
+use super::metrics::{
+    CLUSTER_INSET, CLUSTER_INSET_END, CLUSTER_INSET_END_NARROW, CLUSTER_INSET_NARROW, COUNTS_W,
+    FOLD_INDENT, TEXT_SM,
+};
 use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
     detail_well, fold_box, fold_line, line_counts, show_more, working_text,
@@ -55,29 +58,48 @@ pub fn section_group(item: &ChatItem) -> Option<activity::ActivityGroup> {
 /// runs the cluster starts open, so the work in flight is in sight.
 ///
 /// Opened, the rows sit on the reading surface inset under the line's words,
-/// with no frame around them: the inset already says whose rows they are.
+/// with no frame around them: the inset already says whose rows they are. In
+/// the conversation they are `held` to a ceiling and scroll under it; in a
+/// subagent's float, which scrolls itself, they stand at their full height.
 pub fn cluster(
     plan: &crate::chat::viewport::ActivityPlan,
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
     body: Vec<gpui::AnyElement>,
+    held: Option<Held>,
     cx: &App,
 ) -> gpui::AnyElement {
+    let rows = div().v_flex().w_full().min_w_0().gap_2().children(body);
+    let body = match held {
+        None => rows.pl(FOLD_INDENT),
+        Some(held) => {
+            let (start, end) = match held.narrow {
+                true => (CLUSTER_INSET_NARROW, CLUSTER_INSET_END_NARROW),
+                false => (CLUSTER_INSET, CLUSTER_INSET_END),
+            };
+            let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "held".into());
+            div()
+                .debug_selector(|| "cluster-box".into())
+                .w_full()
+                .min_w_0()
+                .pl(start)
+                .pr(end)
+                .child(onehand_ui::capped(key, &held.scroll, held.ceiling, rows))
+        }
+    };
     fold_box()
         .child(cluster_line(plan, open, on_click, id, cx))
-        .when(open, |cluster| {
-            cluster.child(
-                div()
-                    .v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .pl(FOLD_INDENT)
-                    .gap_2()
-                    .children(body),
-            )
-        })
+        .when(open, |cluster| cluster.child(body))
         .into_any_element()
+}
+
+/// How an opened cluster is held in the conversation.
+pub struct Held {
+    pub scroll: onehand_ui::CappedScroll,
+    pub ceiling: gpui::Pixels,
+    /// In a panel too narrow to spend much on the inset.
+    pub narrow: bool,
 }
 
 /// The collapsed line, which is also the control that opens the rows: the
@@ -98,6 +120,7 @@ fn cluster_line(
     // words give way.
     let beside = words.in_hand.is_some() && !words.settled.is_empty();
     fold_line(id, open, cx)
+        .debug_selector(|| "cluster-line".into())
         .on_click(move |event, window, cx| on_click(event, window, cx))
         .children(
             words.in_hand.map(|step| {
@@ -408,6 +431,8 @@ fn file_row(
                 drawn: SUMMARY_DIFF - budget,
                 lines,
                 from_end: false,
+                short: false,
+                files_left: 0,
                 copy: whole.clone(),
                 whole: whole.map(|text| (text.into(), (!fresh).then(|| "diff".into()))),
             },

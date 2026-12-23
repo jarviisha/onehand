@@ -4,18 +4,33 @@ use super::*;
 use crate::controls::Short as _;
 
 /// A diff's rows as the lines they would be in a file: a new file's as its
-/// own content.
+/// own content. Several files' each follow a line naming the file.
 pub(super) fn diff_text(t: &ToolItem) -> Vec<String> {
+    let several = file_count(t) > 1;
     t.call
         .content
         .iter()
         .enumerate()
         .filter_map(|(key, content)| {
             let fresh = matches!(content, ToolContent::Diff { old: None, .. });
-            t.diff_rows.get(&key).map(|rows| rows_text(rows, fresh))
+            let rows = t.diff_rows.get(&key)?;
+            let named = match content {
+                ToolContent::Diff { path, .. } if several => Some(format!("+++ {path}")),
+                _ => None,
+            };
+            Some(named.into_iter().chain(rows_text(rows, fresh)))
         })
         .flatten()
         .collect()
+}
+
+/// How many files' edits `t` carries, one each.
+fn file_count(t: &ToolItem) -> usize {
+    t.call
+        .content
+        .iter()
+        .filter(|content| matches!(content, ToolContent::Diff { .. }))
+        .count()
 }
 
 /// Whether every edit of `t` brought its file into being, so what it hands
@@ -49,6 +64,7 @@ pub(super) fn diff_detail(
     target: TranscriptItemId,
     text: Vec<String>,
     copy: Option<String>,
+    within: Within,
     cx: &App,
 ) -> gpui::Div {
     let open = session.read(cx).out_is_open(target, 0);
@@ -60,8 +76,11 @@ pub(super) fn diff_detail(
         .sum();
     // **Offered rather than drawn.** A diff this size is searched and not read,
     // and every line of it is an element in a list that is already virtualising
-    // rows for the same reason.
-    if changed > LARGE_DIFF && !open {
+    // rows for the same reason. A short box draws its first lines whatever the
+    // size, and has nothing to put away.
+    let short = within == Within::Cluster;
+    let large = changed > LARGE_DIFF && !short;
+    if large && !open {
         let session = session.clone();
         return plain_box(cx)
             .p_3()
@@ -90,18 +109,28 @@ pub(super) fn diff_detail(
     }
 
     let root = session.read(cx).chat().root.clone();
-    let mut budget = MAX_DIFF_LINES;
+    let most = match short {
+        true => most_lines(within),
+        false => MAX_DIFF_LINES,
+    };
+    let mut budget = most;
     let mut rows: Vec<gpui::AnyElement> = Vec::new();
-    let files = t
-        .call
-        .content
-        .iter()
-        .filter(|c| matches!(c, ToolContent::Diff { .. }))
-        .count();
+    let files = file_count(t);
+    let (mut shown, mut heads) = (0, 0);
     for (key, content) in t.call.content.iter().enumerate() {
         let ToolContent::Diff { path, old, .. } = content else {
             continue;
         };
+        // A short box's height is its rows', so a file's name is one of them,
+        // and none is named with no line under it.
+        if short && files > 1 {
+            if budget < 2 {
+                break;
+            }
+            budget -= 1;
+            heads += 1;
+        }
+        shown += 1;
         // **A header only where there is more than one file**, and it is the
         // way into the editor: reviewing a diff and wanting to touch it up is
         // one motion, not two. With a single file the row above already names
@@ -114,9 +143,9 @@ pub(super) fn diff_detail(
     }
     // What the budget left out is said under the box, counted in the diff's
     // own lines, the file headers not among them.
-    let drawn = MAX_DIFF_LINES - budget;
+    let drawn = most - budget - heads;
     // A diff loaded past the large-diff bound can be put away again.
-    let head = (changed > LARGE_DIFF).then(|| {
+    let head = large.then(|| {
         super::fold_link(session, target, "Put the large diff away", cx)
             .font_family(cx.palette().font_family.clone())
             .into_any_element()
@@ -126,9 +155,12 @@ pub(super) fn diff_detail(
             key,
             head,
             lines: rows,
-            total: text.len(),
+            // Less the lines that name the files.
+            total: text.len().saturating_sub(if files > 1 { files } else { 0 }),
+            files_left: files - shown,
             drawn,
             from_end: false,
+            short,
             whole: (!text.is_empty()).then(|| {
                 (
                     text.join("\n").into(),

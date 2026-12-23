@@ -154,12 +154,23 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - **Folding blocks open from one line**, the chevron first, with no box, edge, fill or rule: what
   they hold sits indented under the line's words. What runs is open until done, the plan stays
   open, and a reader's fold wins. An opened cluster is capped and says what it holds back.
+- **An opened cluster is held to a ceiling**, 25rem or half the pane, set in from its line at both
+  edges. Its rows fade where more lies past an edge, and its bar shows only while the pointer is
+  over it. At its end it follows what arrives; once the reader scrolls up or opens a row in it,
+  nothing arriving moves it until they are back at its end. In a subagent's float, which scrolls
+  itself, it stands at its full height.
+- **A scroll passes two regions at most, the pane and one box.** A wheel moves what is under the
+  pointer, and at a cluster's end the next notch moves the pane. A touchpad's or finger's gesture
+  stays with the one of the two it began in, its momentum included: a cluster's end stops it. Over
+  a cluster it goes along its larger axis alone, and sideways moves only the step's box under it.
+  A step's box outside a cluster keeps every scroll over it, at its ends too.
 - **What a row opens into is one box, never taller than sixteen lines** (`DETAIL_OPEN_H`): a
   command's output, a read's or search's lines, a file's content, a diff. A command stands on top,
   cut at four lines with *Show all N lines*. The lines scroll inside in both directions, the bars
   on the box's right edge and foot; a command's opens at its end, a read's or search's at its
-  start. A box holding more than it shows says how many lines and offers *Open*, a dialog showing
-  them whole. A new file is its content, numbered, with no sign. Copy floats in the top corner.
+  start. In an opened cluster the box scrolls sideways alone: it shows ten lines, a command's last
+  and any other's first, fading at every cut, and counts the files it does not name. A box holding more than it shows says how many
+  lines and offers *Open*, a dialog showing them whole. A new file is its content, numbered, with no sign. Copy floats in the top corner.
   Nothing inside a box grows it.
 - **A subagent is one line, read apart in a float.** The line: its mark, name, what it is doing,
   *waiting on you* while its own card waits, or how it ended (*done*, *failed*, *cancelled*,

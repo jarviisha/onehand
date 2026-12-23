@@ -4,13 +4,17 @@
 use crate::frame::Handles;
 use crate::layout::{framed, page, section, state};
 use crate::sample::{SHORT, unbroken, words};
-use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, div};
+use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Pixels, Styled as _, div, px};
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
-    Cut, Icon, Layout as _, Noun, back_link, card_box, card_title, crumb_link, crumbs, end_fade,
-    foot_fade, meta_line, named_row, note_bar, page_card, problems, problems_bar, region, ruled,
-    strip_control, top_fade, under_title, waiting_line, well,
+    Cut, Icon, Layout as _, Noun, back_link, capped, card_box, card_title, crumb_link, crumbs,
+    end_fade, foot_fade, meta_line, named_row, note_bar, page_card, problems, problems_bar, region,
+    ruled, strip_control, top_fade, under_title, waiting_line, well,
 };
+
+/// The ceiling of the one box held to one: a few of its rows, and part of the
+/// next.
+const CEILING: Pixels = px(160.);
 
 /// Three plain rows, as a list box holds them.
 fn rows(key: &str, handles: &Handles, cx: &App) -> Vec<AnyElement> {
@@ -130,6 +134,15 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         .child(div().v_flex().children((0..6).map(|_| words())))
         .child(top_fade(cx))
         .child(foot_fade(cx));
+    let held = capped(
+        "boxes-capped",
+        &handles.2,
+        CEILING,
+        div()
+            .v_flex()
+            .gap_2()
+            .children((0..20).map(|_| div().truncate().child(words()))),
+    );
     let titled = card_box(cx)
         .child(card_title("Drafts", None, None, cx))
         .child(
@@ -182,6 +195,12 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
             "top_fade, foot_fade",
             "The bands where rows scroll under a pinned head and above a pinned foot",
             framed(pinned, cx),
+            cx,
+        ),
+        section(
+            "capped",
+            "Rows held to a ceiling: they fade where more lies past, their bar under the pointer",
+            framed(held, cx),
             cx,
         ),
         section(
