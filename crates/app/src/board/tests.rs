@@ -173,6 +173,7 @@ fn next_run(
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     };
     let task = onehand_core::task::Task::new("t1".into(), template.clone(), brief, setup);
     cx.update(|_, cx| {
@@ -381,6 +382,7 @@ fn a_refused_move_says_why(cx: &mut TestAppContext) {
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         };
         let task = onehand_core::task::Task::new("busy".into(), template, brief, setup);
         crate::task::hold_place(task, handle, cx);

@@ -15,7 +15,9 @@ fn split(path: &str) -> Worktree {
     Worktree {
         path: path.into(),
         branch: "x".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -117,6 +119,135 @@ fn a_worktree_placed_or_recorded_twice_is_recorded_once() {
     let _ = d.record_worktree(&p.id, split("/code/a-x"));
     assert!(d.record_worktree(&p.id, split("/code/a-x")).is_empty());
     assert_eq!(d.get(&p.id).unwrap().worktrees.len(), 1);
+}
+
+/// Cut again at a folder still recorded, the branch and its issue go together:
+/// the issue of the branch before never speaks for the new one.
+#[test]
+fn a_worktree_cut_again_takes_its_branch_and_issue_together() {
+    let (mut d, p) = drive();
+    let cut = |branch: &str, issue| Worktree {
+        branch: branch.into(),
+        issue,
+        ..split("/code/a-x")
+    };
+    let _ = d.record_worktree(&p.id, cut("one", Some(1)));
+    let on = Offloaded {
+        host: HostName("h".into()),
+        mirror: "/m".into(),
+        branch: None,
+    };
+    let _ = d.set_offload(None, Path::new("/code/a-x"), Some(on.clone()));
+    let pair = |d: &ProjectsDrive| {
+        let w = &d.get(&p.id).unwrap().worktrees[0];
+        (w.branch.clone(), w.issue, w.offload.is_some())
+    };
+    let _ = d.record_worktree(&p.id, cut("two", None));
+    assert_eq!(pair(&d), ("two".into(), None, true));
+    // Git listing it is no word on what it was cut for.
+    let _ = d.record_worktree(&p.id, cut("three", Some(3)));
+    let listed = crate::git::worktree::Listed {
+        path: "/code/a-x".into(),
+        branch: Some("three".into()),
+    };
+    assert!(d.adopt_worktree(&p.id, listed).is_empty());
+    assert_eq!(pair(&d), ("three".into(), Some(3), true));
+}
+
+#[test]
+fn a_branch_renamed_here_keeps_its_issue() {
+    let (mut d, p) = drive();
+    let made = Worktree {
+        issue: Some(4),
+        ..split("/code/a-x")
+    };
+    let was = made.branch.clone();
+    let _ = d.record_worktree(&p.id, made);
+    assert!(d.branch_renamed(&p.id, "another", "new").is_empty());
+    assert!(!d.branch_renamed(&p.id, &was, "new").is_empty());
+    let now = &d.get(&p.id).unwrap().worktrees[0];
+    assert_eq!((now.branch.as_str(), now.issue), ("new", Some(4)));
+}
+
+/// Each worktree in the checkout says what its branch is of, whichever
+/// project it is, and what was cut before it no more.
+#[test]
+fn a_new_branch_in_a_worktree_is_recorded_for_no_issue() {
+    let a = Project::new(ProjectId::mint(1), None, "/code/a".into());
+    let sub = Project::new(ProjectId::mint(2), None, "/code/a/sub".into());
+    let mut d = ProjectsDrive::new(
+        Projects::from_iter([a.clone(), sub.clone()]),
+        "/data/projects".into(),
+    );
+    let was = |path| Worktree {
+        issue: Some(4),
+        build_pin: Some(BuildPin::ThisMachine),
+        ..split(path)
+    };
+    let _ = d.record_worktree(&a.id, was("/code/a-x"));
+    let _ = d.record_worktree(&a.id, was("/code/a-xy"));
+    let _ = d.record_worktree(&sub.id, was("/code/a-x/sub"));
+    let made = Made {
+        top: "/code/a-x".into(),
+        branch: "new".into(),
+        start: crate::base::Point {
+            name: "origin/main".into(),
+            commit: "abc".into(),
+            into: None,
+        },
+        failed: None,
+    };
+    let fx = d.branch_made(&made);
+    let written = (fx.iter()).filter(|fx| matches!(fx, Effect::Write(_)));
+    assert_eq!(written.count(), 2);
+    let now = |path| Worktree {
+        branch: "new".into(),
+        from: Some("origin/main".into()),
+        start: Some("abc".into()),
+        issue: None,
+        ..was(path)
+    };
+    let of = |id| d.get(id).unwrap().worktrees.clone();
+    assert_eq!(of(&a.id), [now("/code/a-x"), was("/code/a-xy")]);
+    assert_eq!(of(&sub.id), [now("/code/a-x/sub")]);
+}
+
+/// A task's own is left alone, and so is what runs elsewhere.
+#[test]
+fn only_a_persons_worktree_here_takes_a_new_branch_or_name() {
+    let (_, p) = drive();
+    let takes = |worktree: Worktree, host: Option<&str>| {
+        let project = Project {
+            host: host.map(|host| HostName(host.into())),
+            worktrees: vec![worktree],
+            ..p.clone()
+        };
+        let (own, there) = (Path::new("/code/a"), Path::new("/code/a-x"));
+        // The project's own is renamed, and cut anew never.
+        assert!(project.takes_new_branch(own).is_none());
+        assert_eq!(project.renames_branch(own), host.is_none());
+        let takes = project.takes_new_branch(there).is_some();
+        assert_eq!(project.renames_branch(there), takes);
+        takes
+    };
+    let by = |made_by| Worktree {
+        made_by,
+        ..split("/code/a-x")
+    };
+    assert!(takes(by(MadeBy::Split), None));
+    assert!(takes(by(MadeBy::Added), None));
+    assert!(!takes(by(MadeBy::Run), None));
+    assert!(!takes(by(MadeBy::Worker), None));
+    assert!(!takes(by(MadeBy::Split), Some("win")));
+    let away = Worktree {
+        offload: Some(Offloaded {
+            host: HostName("h".into()),
+            mirror: "/m".into(),
+            branch: None,
+        }),
+        ..by(MadeBy::Split)
+    };
+    assert!(!takes(away, None));
 }
 
 #[test]
@@ -352,6 +483,26 @@ fn a_flush_writes_what_waits_on_a_burst_at_once() {
     let w = write_of(fx);
     assert_eq!(w.project.check.as_deref(), Some("make"));
     assert!(d.flush().is_empty(), "nothing waits any more");
+}
+
+#[test]
+fn a_base_branch_is_set_and_put_back_when_its_write_fails() {
+    let (mut d, p) = drive();
+    let develop = crate::base::Base {
+        remote: Some("origin".into()),
+        branch: "develop".into(),
+    };
+    let w = write_of(d.set_base(&p.id, Some(develop.clone())));
+    assert_eq!(w.project.base.as_ref(), Some(&develop));
+    assert!(d.set_base(&p.id, Some(develop)).is_empty());
+    let file = toml::to_string(&w.project).unwrap();
+    assert_eq!(toml::from_str::<Project>(&file).unwrap(), w.project);
+    let _ = d.handle(Input::Written {
+        id: p.id.clone(),
+        pending: w.pending,
+        result: Err("disk full".into()),
+    });
+    assert_eq!(d.get(&p.id).unwrap().base, None);
 }
 
 #[test]

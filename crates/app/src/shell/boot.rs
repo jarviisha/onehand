@@ -153,6 +153,7 @@ impl Shell {
                     }
                     E::PageChanged => shell.prune_host_waits(cx),
                     E::StartFromPage(send) => shell.start_from_page(send.clone(), window, cx),
+                    E::StopPageFetch(root) => shell.stop_page_fetch(root, window, cx),
                     E::ShowSession(uid) => shell.show_session(*uid, window, cx),
                     // Every one of these acts on the selected project, because
                     // the page that offers them is only drawn for it.
@@ -163,6 +164,12 @@ impl Shell {
                             P::TogglePin => shell.toggle_pin(root_idx, window, cx),
                             P::Rename => shell.begin_project_rename(root_idx, window, cx),
                             P::Worktree => shell.begin_worktree(root_idx, window, cx),
+                            P::NewBranch => {
+                                if let Some(root) = shell.window.workspace.active_root() {
+                                    let folder = root.folder_on_screen().to_path_buf();
+                                    shell.begin_branch_here(&folder, window, cx);
+                                }
+                            }
                             P::RenameBranch => shell.begin_branch_rename(window, cx),
                             P::CopyPath => shell.copy_root_path(root_idx, window, cx),
                             P::Settings => shell.project_settings_of(root_idx, window, cx),
@@ -457,7 +464,9 @@ impl Shell {
             window,
             cx,
             |shell: &mut Self, _, _, cx| {
-                answered(&mut shell.worktree_draft);
+                if let Some(draft) = shell.worktree_draft.as_mut() {
+                    draft.answered();
+                }
                 cx.notify();
             },
         )
@@ -487,6 +496,7 @@ impl Shell {
             page_starts: Default::default(),
             page_waits: Default::default(),
             page_owed: Default::default(),
+            page_fetches: Default::default(),
             settings_focus: cx.focus_handle(),
             keymap_editor: cx.new(|cx| crate::keymap::Editor::new(window, cx)),
             settings_view: {
@@ -627,6 +637,7 @@ pub fn boot(cx: &mut App) {
     crate::remote::boot(&remote, cx);
     crate::workflow::boot(cx);
     crate::task::boot(cx);
+    crate::checkouts::boot(cx);
     // Who each forge acts as, which a start with forge steps is judged on.
     crate::accounts::check(cx);
     crate::schedules::boot(cx);

@@ -486,9 +486,13 @@ impl SessionDrive {
         })
     }
 
-    /// Whether a retry or *Continue* would be refused for the hand-off owed.
-    pub fn carrying_on_waits(&self) -> bool {
-        self.carry_on_owed().is_some()
+    /// Why a retry or *Continue* would be refused now: for the hand-off owed,
+    /// or while the checkout is being changed.
+    pub fn carrying_on_waits(&self) -> Option<crate::chat::model::SubmitBlock> {
+        match self.carry_on_owed() {
+            Some(_) => Some(crate::chat::model::SubmitBlock::HandoffOwed),
+            None => self.chat.changing_block(),
+        }
     }
 
     /// The prompt carrying the hand-off went.

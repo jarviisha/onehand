@@ -38,7 +38,7 @@ impl Shell {
             match effect {
                 Effect::Close(uid) => self.let_go_of(uid, cx),
                 Effect::ForgotOffload(path) => crate::offload::forget(cx, &path),
-                Effect::ForgotHere(path) => self.forgot_here(path, cx),
+                Effect::ForgotHere(path) => self.forgot_here(path, window, cx),
                 Effect::Forgot(gone) => self.forgot(gone, cx),
                 Effect::Show => self.show_active_session(window, cx),
                 Effect::Changed => {
@@ -338,10 +338,10 @@ impl Shell {
         for effect in self.page_starts.closed(uid) {
             use onehand_core::workspace::page_starts::Effect as PageEffect;
             match effect {
-                PageEffect::Busy { root, said } => {
+                PageEffect::Busy { root, said, stops } => {
                     self.page_owed.remove(&root);
                     self.chat
-                        .update(cx, |pane, cx| pane.page_busy(&root, said, cx))
+                        .update(cx, |pane, cx| pane.page_busy(&root, said, stops, cx))
                 }
                 PageEffect::StartIn { root, folder } => self
                     .chat
@@ -377,7 +377,7 @@ impl Shell {
     }
 
     /// Let go of what is filed under the path of a folder here that left.
-    fn forgot_here(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    fn forgot_here(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.issues_page.forget_root(&path, cx);
         // Its field goes with it: kept, the same folder added back found the
         // old command in a field its project no longer had.
@@ -387,6 +387,7 @@ impl Shell {
         // that is no longer a project here.
         self.worktree_draft.take_if(|draft| draft.root == path);
         self.branch_draft.take_if(|draft| draft.root == path);
+        self.stop_page_fetch(&path, window, cx);
     }
 
     /// Put a value whose write failed back on screen.

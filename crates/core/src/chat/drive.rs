@@ -434,6 +434,9 @@ impl SessionDrive {
     /// Only a person's prompt waits on the code. Every other origin is kept off
     /// an offloaded project before it gets here, where projects are listed or
     /// picked, except the remote bridge's, which reaches every open session.
+    ///
+    /// While onehand changes the checkout, every origin is refused
+    /// ([`Self::checkout_changing`]).
     pub fn prompt(
         &mut self,
         text: &str,
@@ -565,8 +568,8 @@ impl SessionDrive {
         vec![Effect::Changed]
     }
 
-    /// Send `text` from `origin` once the agent is up: at once when it already
-    /// is. If it never comes up, a person's words come back
+    /// Send `text` from `origin` once the agent is up and its checkout is not
+    /// being changed: at once when that is so already. If it never comes up, a person's words come back
     /// ([`Effect::Unsent`]); any other origin's are dropped.
     ///
     /// Issue work's prompt goes only to a session nobody has prompted yet: a
@@ -586,7 +589,7 @@ impl SessionDrive {
             );
         }
         match self.chat.link {
-            Link::Connected if !self.setting_awaited(origin) => self.prompt_held(
+            Link::Connected if !self.held_waits(origin) => self.prompt_held(
                 Held {
                     text: text.to_string(),
                     staged: staged.to_vec(),
@@ -616,10 +619,36 @@ impl SessionDrive {
         self.chat.start_picks_wait() || self.level_awaited(origin)
     }
 
+    /// Whether a prompt held from `origin` is not to go yet, its agent up.
+    fn held_waits(&self, origin: Origin) -> bool {
+        self.chat.changing.is_some() || self.setting_awaited(origin)
+    }
+
     fn level_awaited(&self, origin: Origin) -> bool {
         origin == Origin::Tools
             && self.chat.looser().is_some()
             && self.chat.pick_waiting(super::MODE_SELECTOR)
+    }
+
+    /// The prompt held until the agent is up goes, once it is and nothing
+    /// else keeps it; one whose agent never came up goes back.
+    fn held_goes(&mut self, now: Now) -> Vec<Effect> {
+        let waits = (self.held.as_ref()).is_some_and(|held| match self.chat.link {
+            Link::Connecting => true,
+            Link::Connected => self.held_waits(held.origin),
+            Link::Lost => self.setting_awaited(held.origin),
+        });
+        let Some(held) = self.held.take_if(|_| !waits) else {
+            return Vec::new();
+        };
+        match self.chat.link {
+            Link::Connected => self.prompt_held(held, now).1,
+            Link::Lost if held.origin == Origin::Person => vec![Effect::Unsent(QueuedPrompt {
+                text: held.text,
+                attachments: held.staged,
+            })],
+            Link::Lost | Link::Connecting => Vec::new(),
+        }
     }
 
     fn prompt_held(&mut self, held: Held, now: Now) -> (Intake, Vec<Effect>) {
@@ -745,19 +774,7 @@ impl SessionDrive {
                 }
             }
         }
-        let waits = (self.held.as_ref()).is_some_and(|held| self.setting_awaited(held.origin));
-        if let Some(held) = (self.held).take_if(|_| !waits && self.chat.link != Link::Connecting) {
-            match self.chat.link {
-                Link::Connected => fx.extend(self.prompt_held(held, now).1),
-                Link::Lost if held.origin == Origin::Person => {
-                    fx.push(Effect::Unsent(QueuedPrompt {
-                        text: held.text,
-                        attachments: held.staged,
-                    }))
-                }
-                Link::Lost | Link::Connecting => {}
-            }
-        }
+        fx.extend(self.held_goes(now));
         self.batch.changed |= outcome.transcript_changed;
         self.batch.quiet |= self.chat.starts_quiet_save(&outcome);
         // A cycle ending inside a person's turn is that turn's, and the turn's
@@ -977,6 +994,7 @@ impl SessionDrive {
 
 mod cards;
 pub use cards::AskAnswer;
+mod changing;
 mod host;
 pub use host::HostLink;
 mod life;

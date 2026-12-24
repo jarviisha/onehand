@@ -483,7 +483,7 @@ impl PullsDrive {
                     self.looked.remove(&(id, issue));
                     vec![Effect::Changed]
                 }
-                Lookup::Several(_) | Lookup::Failed(_) => {
+                Lookup::Offered(_) | Lookup::Failed(_) => {
                     self.looked.insert((id, issue), (by, found));
                     vec![Effect::Changed]
                 }

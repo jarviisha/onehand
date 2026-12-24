@@ -16,6 +16,10 @@
 //! last mark is pinned first, and then the next task waiting starts in the
 //! window it was asked from.
 //!
+//! **onehand changes no checkout somebody works in**: a change of its own asks
+//! here first ([`TasksDrive::begin_change`]), and until it is over the place
+//! starts no task and its sessions send no prompt.
+//!
 //! **What a window is is the front end's** (`W`): the drive only keeps the
 //! one each queued task was asked from, to start it there.
 //!
@@ -33,6 +37,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 mod begin;
+mod change;
 mod cleanup;
 mod ending;
 pub mod link;
@@ -40,6 +45,7 @@ mod off_screen;
 mod place;
 
 pub use begin::{Begin, Retry, Start, SESSION_NOT_STARTED};
+pub use change::{Begun, Seat};
 pub use cleanup::{Asked, Judging};
 pub use off_screen::OffScreen;
 
