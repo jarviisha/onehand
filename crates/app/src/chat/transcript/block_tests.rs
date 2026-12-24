@@ -214,6 +214,26 @@ fn the_keys_work_it(cx: &mut TestAppContext) {
     assert!(is_open(cx));
 }
 
+/// What is opened in one turn is nothing to the block of another.
+#[gpui::test]
+fn a_step_opened_in_a_later_turn_opens_no_earlier_block(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = at_work("block-other", 4, cx);
+    read_in(TranscriptView::Detailed, cx);
+    words("Done.", &mut events, cx);
+    end(&mut events, cx);
+    say(&shell, "again", cx);
+    let step = with_session(&shell, cx, |session, _| session.chat().items.len() + 1);
+    go_on(10..11, &mut events, cx);
+    with_session(&shell, cx, |session, _| {
+        session.toggle_item(TranscriptItemId::Live(step), false)
+    });
+    read_in(TranscriptView::Compact, cx);
+    let open = with_session(&shell, cx, |session, _| {
+        crate::chat::viewport::Opened::block(session, BLOCK, false)
+    });
+    assert!(!open);
+}
+
 /// Ctrl+T changes the view, and changes nothing the reader opened, scrolled
 /// or was reading.
 #[gpui::test]
@@ -240,9 +260,13 @@ fn a_switch_of_views_leaves_the_reader_where_they_were(cx: &mut TestAppContext) 
     }
     let pane = crate::shell::rig::pane(&shell, cx);
     let at_top = |cx: &mut VisualTestContext| {
-        pane.read_with(cx, |pane, _| pane.conversation_item().expect("a row"))
+        pane.read_with(cx, |pane, _| {
+            let item = pane.conversation_item().expect("a row");
+            (item, pane.conversation_top().offset_in_item)
+        })
     };
     let first = at_top(cx);
+    assert!(first.1 > px(20.), "inside a row: {first:?}");
     let view = |cx: &mut VisualTestContext| {
         cx.update(|_, cx| crate::state::Shared::global(cx).settings.transcript)
     };

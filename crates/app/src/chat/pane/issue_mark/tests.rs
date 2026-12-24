@@ -101,6 +101,50 @@ fn the_header_keeps_its_name_and_controls_beside_an_issues_mark(cx: &mut TestApp
     }
 }
 
+/// From where the switch between the views comes in, everything beside it
+/// still has its room.
+#[gpui::test]
+fn the_header_holds_the_views_beside_a_mark_and_background_work(cx: &mut TestAppContext) {
+    use onehand_core::acp::{AcpEvent, BackgroundReport};
+    let (shell, uid, _, _, cx) = session_on(918_018, by_s1(), cx);
+    until(cx, |cx| marked(&shell, cx) == Some(4));
+    pane(&shell, cx).update(cx, |pane, cx| pane.rename(uid, &long(), cx));
+    cx.update(|_, cx| {
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let spawned = AcpEvent::Background(BackgroundReport::Spawned {
+                id: "b".into(),
+                name: "npm test".into(),
+                kind: "shell".into(),
+            });
+            session.drive(cx, |chat, now| ((), chat.apply(spawned, now).0));
+        });
+    });
+    let mut shown = 0;
+    for step in 0..30 {
+        width(cx, NARROWEST + gpui::px(24.) * step as f32);
+        let header = bounds(cx, "pane-header");
+        let Some(views) = cx.debug_bounds("header-views") else {
+            continue;
+        };
+        shown += 1;
+        let parts = [
+            bounds(cx, "header-name"),
+            views,
+            bounds(cx, "session-issue"),
+            bounds(cx, "header-background"),
+            bounds(cx, "header-close"),
+        ];
+        for part in &parts {
+            assert_inside(*part, header, "header");
+        }
+        for two in parts.windows(2) {
+            assert!(two[0].right() <= two[1].left(), "{parts:?}");
+        }
+    }
+    assert!(shown > 0 && shown < 30, "it comes in on the way: {shown}");
+}
+
 /// Its past conversations being chosen from, a session is up still, out of
 /// sight: its issue does not read as closed, to be finished or resumed
 /// beside it.

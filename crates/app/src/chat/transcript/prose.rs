@@ -41,7 +41,7 @@ pub(super) fn agent(
         .as_ref()
         .filter(|t| t.is_last && !t.is_active)
         .map(|t| {
-            let said = timed && t.ending == TurnEnding::Finished && t.reply != Reply::None;
+            let said = timed && t.ending == TurnEnding::Finished;
             (t.reply, t.closing_line().filter(|_| !said))
         })
         .filter(|(reply, closing)| *reply != Reply::None || closing.is_some());

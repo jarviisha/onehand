@@ -144,17 +144,31 @@ fn followed_tail_stays(zoom: f32, cx: &mut TestAppContext) {
     still(frames[0], &frames, &what);
 }
 
+/// Where in a long answer its reader is.
+#[derive(Clone, Copy, Debug)]
+enum Read {
+    /// Its first line is on screen, under the block.
+    Top,
+    /// Its first line has gone up out of sight.
+    Middle,
+}
+
 /// A reader part way down a long answer keeps the line they are on.
-fn long_answer_read_stays(zoom: f32, cx: &mut TestAppContext) {
-    let what = format!("read, zoomed {zoom}");
-    let (shell, mut events, cx) = pane(&format!("read-{zoom}"), cx);
+fn long_answer_read_stays(above: Above, read: Read, zoom: f32, cx: &mut TestAppContext) {
+    let what = format!("{read:?} of it read, {above:?} above, zoomed {zoom}");
+    let name = format!("read-{read:?}-{above:?}-{zoom}").to_lowercase();
+    let (shell, mut events, cx) = pane(&name, cx);
     cx.simulate_resize(gpui::size(px(1400.), px(1000.)));
     zoom_pane(&shell, zoom_steps(zoom), cx);
     let answer: String = (0..60).map(|i| format!("Answer {i}\n\n")).collect();
-    answered(Above::Much, &answer, &shell, &mut events, cx);
-    // Up from the tail until the answer's top is in the panel.
+    answered(above, &answer, &shell, &mut events, cx);
+    let least = match read {
+        Read::Top => px(300.),
+        Read::Middle => px(-500.),
+    };
+    // Up from the tail until that much of the answer is in the panel.
     for _ in 0..200 {
-        if bounds(cx, "agent-words").top() > px(300.) {
+        if bounds(cx, "agent-words").top() > least {
             break;
         }
         cx.simulate_event(gpui::ScrollWheelEvent {
@@ -165,7 +179,18 @@ fn long_answer_read_stays(zoom: f32, cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     let at = bounds(cx, "agent-words").top();
-    assert!(at > px(300.), "{what}: {at:?}");
+    assert!(at > least, "{what}: {at:?}");
+    if let Read::Middle = read {
+        assert!(at < px(0.), "{what}: {at:?}");
+        events
+            .try_send(AcpEvent::TurnEnded {
+                stop_reason: "end_turn".into(),
+            })
+            .unwrap();
+        cx.run_until_parked();
+        still(at, &[bounds(cx, "agent-words").top()], &what);
+        return;
+    }
     let (_, frames) = close(&mut events, cx);
     println!("{what}: at {at:?}, {frames:?}");
     still(at, &frames, &what);
@@ -198,5 +223,8 @@ at_every_zoom! {
     a_short_answer_stays_under_little: short_answer_stays(Above::Little);
     a_short_answer_stays_under_nothing: short_answer_stays(Above::Nothing);
     a_followed_tail_stays: followed_tail_stays();
-    a_long_answer_being_read_stays: long_answer_read_stays();
+    a_long_answer_being_read_stays: long_answer_read_stays(Above::Much, Read::Top);
+    it_stays_under_little: long_answer_read_stays(Above::Little, Read::Top);
+    it_stays_under_nothing: long_answer_read_stays(Above::Nothing, Read::Top);
+    its_middle_being_read_stays: long_answer_read_stays(Above::Much, Read::Middle);
 }

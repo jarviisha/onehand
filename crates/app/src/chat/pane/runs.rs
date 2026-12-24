@@ -301,10 +301,13 @@ impl ChatPane {
         // The run layout already classified every run's cadence, so the space
         // above this one is decided by the pair it forms with the run before it
         // rather than by this run's opinion of itself.
-        let lead = lead_gap(
-            conv.and_then(|conv| conv.viewport.kind_before(ix)),
-            plan.head_kind(),
-        );
+        let lead = match (ix, conv) {
+            (0, Some(conv)) => rems(conv.viewport.lift() / window.rem_size()),
+            _ => lead_gap(
+                conv.and_then(|conv| conv.viewport.kind_before(ix)),
+                plan.head_kind(),
+            ),
+        };
         let margin = match room.narrow {
             true => SIDE_MARGIN_NARROW,
             false => SIDE_MARGIN,
@@ -489,7 +492,10 @@ impl ChatPane {
         let (open, anchor) = (run.open, block.anchor);
         let read = session.read(cx);
         let held = open.then(|| {
-            let inner = room.clone().within(transcript::Within::Cluster);
+            let inner = transcript::Room {
+                timed: true,
+                ..room.clone().within(transcript::Within::Cluster)
+            };
             let steps = viewport::StepRows::of_block(block, &run.members, |anchor| {
                 read.section_is_open(anchor)
             });
@@ -522,6 +528,8 @@ impl ChatPane {
                 });
                 let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
             },
+            // It says it whole at work, and changes every second.
+            !block.going,
             ("block", transcript::fold_key(anchor)).into(),
             &read.block_focus(anchor, cx),
             held,

@@ -4,7 +4,7 @@
 //! What the facts are is said here; whether anything is open is the front
 //! end's.
 
-use super::{aside, left_behind, reply, starts, End};
+use super::{aside, left_behind, reply, sent, starts, End};
 use crate::acp::ToolStatus;
 use crate::chat::activity::{self, ActivityKind};
 use crate::chat::model::{
@@ -148,6 +148,33 @@ impl Chat {
         out
     }
 
+    /// What began the cycle that holds `at`; `None` for a subagent's row, or
+    /// where the transcript opens in the middle of the cycle.
+    pub fn cycle_began(&self, at: TranscriptItemId) -> Option<TranscriptItemId> {
+        let (items, id): (_, fn(usize) -> TranscriptItemId) = match at {
+            TranscriptItemId::History(_) => (&self.history, TranscriptItemId::History),
+            TranscriptItemId::Live(_) => (&self.items, TranscriptItemId::Live),
+            TranscriptItemId::InCard { .. } => return None,
+        };
+        let upto = items.get(..=at.index())?;
+        upto.iter().rposition(starts).map(id)
+    }
+
+    /// Whether the cycle that starts at `at`, `cycle` in its list, is of the
+    /// turn the agent is at work on: nothing sent since, and no end told.
+    fn in_open_turn(&self, at: TranscriptItemId, cycle: &Range<usize>) -> bool {
+        let sent = self.items.iter().rposition(|item| sent(item).is_some());
+        let open = sent.is_some_and(|sent| {
+            cycle.start > sent
+                && matches!(&self.items[sent], ChatItem::User(user) if user.completed_at.is_none())
+        });
+        self.busy
+            && matches!(at, TranscriptItemId::Live(_))
+            && open
+            // A failure or a stop told inside it is the end of its part.
+            && super::super::turn::ending(&self.items[cycle.clone()]) == TurnEnding::Finished
+    }
+
     fn cycle_parts(
         &self,
         list: &[ChatItem],
@@ -155,7 +182,11 @@ impl Chat {
         cycle: Range<usize>,
         at: fn(usize) -> TranscriptItemId,
     ) -> CycleParts {
-        let end = self.cycle_end(at(cycle.start), &cycle);
+        let end = match self.cycle_end(at(cycle.start), &cycle) {
+            // A prompt the agent put inside its own turn ends nothing.
+            End::Broken if self.in_open_turn(at(cycle.start), &cycle) => End::Running,
+            end => end,
+        };
         let items = &list[cycle.clone()];
         let (reply, held) = reply(items, end);
         let running = end == End::Running;
@@ -231,6 +262,19 @@ fn summary(began: Option<&ChatItem>, items: &[ChatItem], end: End, reply: Reply)
 
 /// What can be said of the last test command among `items`, if anything can.
 fn last_test(items: &[ChatItem]) -> Option<LastTest> {
+    let test = |item: &ChatItem| match item {
+        ChatItem::Tool(tool) => activity::presentation(tool).kind == ActivityKind::Test,
+        _ => false,
+    };
+    let helped = |items: &[ChatItem]| {
+        items
+            .iter()
+            .any(|item| matches!(item, ChatItem::Subagent(_)))
+    };
+    // It can have run them again since, or mended what they found.
+    if helped(&items[items.iter().rposition(test)?..]) {
+        return None;
+    }
     let steps: Vec<&ToolItem> = items
         .iter()
         .filter_map(|item| match item {
@@ -262,9 +306,7 @@ fn last_test(items: &[ChatItem]) -> Option<LastTest> {
             .iter()
             .all(|&(at, tool)| passed(tool) || (failed(tool) && made_good(at, tool)))
         // A subagent edits beside these steps, so one of them says nothing.
-        && !items
-            .iter()
-            .any(|item| matches!(item, ChatItem::Subagent(card) if !card.items.is_empty()))
+        && !helped(items)
         && !steps[last + 1..].iter().any(|tool| {
             activity::presentation(tool).kind == ActivityKind::Change
                 || !tool.diff_summary.is_empty()

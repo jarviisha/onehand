@@ -29,6 +29,11 @@ use std::path::PathBuf;
 /// trade taken on purpose: a name cut to two characters names nothing, while a
 /// panel this narrow has already stopped being a place a conversation is read.
 const HEADER_NAME_MIN: Rems = rems(8.);
+/// The narrowest pane whose header holds the switch between the two views
+/// beside the name, an issue's mark and the count of background work; and
+/// beside what a worker's header says of its lead as well.
+const VIEWS_MIN: Rems = rems(38.);
+const VIEWS_MIN_WORKER: Rems = rems(46.);
 /// The dot on a toggle saying something is alive behind a closed region:
 /// small enough to sit on the glyph's corner without covering it.
 pub(crate) const LIVE_DOT: Rems = rems(0.375);
@@ -109,6 +114,12 @@ impl ChatPane {
         // the project, and every entry behind it would be about something that
         // does not exist yet.
         let live = chat.is_some();
+        let standing = self.worker_standing(cx);
+        let least = match standing.is_some() {
+            true => VIEWS_MIN_WORKER,
+            false => VIEWS_MIN,
+        };
+        let views = self.width.is_none_or(|width| width.0 >= least.0);
 
         // **A strip, at a fixed height rather than one the tallest control
         // happens to make.** It is the one row that never scrolls, so it is
@@ -159,13 +170,13 @@ impl ChatPane {
                     .flex_initial()
                     .min_w(HEADER_NAME_MIN)
                     .debug_selector(|| "header-name".into())
-                    .child(self.title_control(title, stays, run, archive, cx)),
+                    .child(self.title_control(title, stays, run, archive, !views, cx)),
             )
             .child(div().flex_1())
             // How the conversation is read, the furthest in: it is about the
-            // words under it. In a narrow panel its row in the menu stands
-            // for it, and the name keeps the room.
-            .when(live && !self.narrow, |header| {
+            // words under it. Where there is no room its row in the menu
+            // stands for it.
+            .when(live && views, |header| {
                 header.child(
                     div()
                         .flex_none()
@@ -173,6 +184,7 @@ impl ChatPane {
                         .child(crate::controls::transcript_views(
                             "transcript-view",
                             onehand_ui::ControlSize::Short,
+                            true,
                             cx,
                         )),
                 )
@@ -183,7 +195,7 @@ impl ChatPane {
             // On a worker: who holds it, and the way back to its lead or to
             // give it back, about the session the name names, so in the
             // cluster reading outward from it, first.
-            .children(self.worker_standing(cx))
+            .children(standing)
             // Absent while the agent runs nothing on its own, so a quiet
             // session carries no extra chrome; it reads outward with history,
             // both being about this session.
@@ -320,7 +332,13 @@ impl ChatPane {
                 cx.notify();
             });
         });
-        Some(div().flex_none().child(menu).into_any_element())
+        Some(
+            div()
+                .flex_none()
+                .debug_selector(|| "header-background".into())
+                .child(menu)
+                .into_any_element(),
+        )
     }
 
     /// The name of the conversation on screen, and everything done *to* it.
@@ -354,6 +372,8 @@ impl ChatPane {
         stays: bool,
         run: bool,
         archive: Option<PathBuf>,
+        // Whether the switch between the views is in the menu.
+        views: bool,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let live = self.active_chat(cx).is_some();
@@ -399,10 +419,7 @@ impl ChatPane {
         let project = project.map(|project| project.facts);
         let this = cx.entity();
         let session = self.session();
-        // The header's own switch has no room here.
-        let view = self
-            .narrow
-            .then(|| crate::state::Shared::global(cx).settings.transcript.other());
+        let view = views.then(|| crate::state::Shared::global(cx).settings.transcript.other());
         // A host's session is ended there, which closing it here is not.
         let on_host = self
             .active_conversation()

@@ -156,7 +156,13 @@ impl ChatSession {
             .iter()
             .filter(|(anchor, _)| is_before(anchor, target))
             .max_by_key(|(anchor, _)| anchor.index());
-        if let Some((_, scroll)) = block {
+        // The nearest one drawn, which can be an earlier cycle's.
+        if let Some((anchor, scroll)) = block
+            && self
+                .chat
+                .cycle_began(target)
+                .is_none_or(|began| began == *anchor)
+        {
             scroll.stay();
         }
     }

@@ -340,10 +340,12 @@ pub struct Viewport {
     /// A block that closed by itself in the last replan, and how much height
     /// it lost.
     closing: Option<(TranscriptItemId, Pixels)>,
-    /// How much further down its first row starts, for the one frame a block
-    /// closes in: a conversation shorter than the panel has no row to come
-    /// in over it for the height that went.
+    /// Room over the first row, where a block closed with less over the view
+    /// than it lost: what is read under it stays, and the room goes with the
+    /// next prompt.
     lift: Pixels,
+    /// The room the list last laid that row out with.
+    lift_told: Pixels,
     /// The list's padding, over and under its rows together.
     pad: Pixels,
     /// How much of the list's foot the composer and its cards lie over.
@@ -360,9 +362,8 @@ pub struct Viewport {
     /// said how much height that took: what its box is known by, and its first
     /// item.
     folded: Option<(TranscriptItemId, TranscriptItemId)>,
-    /// The item at the top of the view as the view was switched, to be put
-    /// back there.
-    reading: Option<TranscriptItemId>,
+    /// Where the reader was at the first replan since the list was last told.
+    reading: Option<Reading>,
     /// The runs holding a working subagent card or a running step at the last
     /// replan.
     working_cards: Vec<usize>,
@@ -599,6 +600,37 @@ impl StepRows {
     }
 }
 
+/// What a row is known by from one plan to the next.
+#[derive(Clone, Copy, PartialEq)]
+enum RowKey {
+    /// By its first item.
+    Items(TranscriptItemId),
+    Block(TranscriptItemId),
+    Changes(TranscriptItemId),
+}
+
+impl RowKey {
+    /// None for the line that says a turn is running.
+    fn of(run: &RunPlan) -> Option<Self> {
+        match (&run.block, &run.changes) {
+            (Some(block), _) => Some(Self::Block(block.anchor)),
+            (_, Some(changes)) => Some(Self::Changes(changes.anchor)),
+            _ => run.members.first().copied().map(Self::Items),
+        }
+    }
+}
+
+/// Where a reader is: the row the view starts in, and how far into it.
+#[derive(Clone, Copy)]
+struct Reading {
+    row: RowKey,
+    /// An item to be found by where the row itself is gone.
+    item: TranscriptItemId,
+    offset: Pixels,
+    /// The view was switched, so every row may be another.
+    switched: bool,
+}
+
 /// The block open in `was` and closed in `now`, by its anchor and its first
 /// item.
 fn folded(
@@ -647,9 +679,20 @@ impl Viewport {
         }
         let refold = self.planned.is_some_and(|was| was.folds != folds);
         let switched = self.planned.is_some_and(|was| was.view != view);
+        if self.reading.is_none() {
+            self.reading = self.place_read();
+        }
         if switched {
             self.turns.clear();
-            self.reading = self.item_at_top();
+            // The first row holds the room, which goes.
+            let first = self.list_top_row() == Some(0);
+            if let Some(reading) = &mut self.reading {
+                reading.switched = true;
+                if first {
+                    reading.offset = (reading.offset - self.lift).max(px(0.));
+                }
+            }
+            self.lift = px(0.);
         }
         // Whether this session has ever been laid out. A transcript adopted
         // from an archive arrives whole, and its last question is not a
@@ -676,14 +719,24 @@ impl Viewport {
             })
         };
         // Turn by turn, the last always anew: it is the one written into, and
-        // what opens by itself in it is decided by its being the last.
+        // what opens by itself in it is decided by its being the last. So is
+        // every one since the prompt being worked on, which the agent can have
+        // split with prompts of its own: they end together.
         let mut before = std::mem::take(&mut self.turns).into_iter();
         let turns = turns_of(&addressed);
         let last = turns.len().saturating_sub(1);
+        let sent = |turn: &std::ops::Range<usize>| match addressed[turn.start].1 {
+            ChatItem::User(user) => user.is_sent(),
+            _ => false,
+        };
+        let worked_on = match chat.busy {
+            true => turns.iter().rposition(sent).unwrap_or(last),
+            false => last,
+        };
         let mut plan: Vec<Rc<RunPlan>> = Vec::new();
         for (at, turn) in turns.into_iter().enumerate() {
             let turn = &addressed[turn];
-            let from = (at < last).then(|| marked(turn, folds));
+            let from = (at < worked_on).then(|| marked(turn, folds));
             let was = before.next();
             let planned = match was.filter(|was| from.is_some() && was.from == from) {
                 Some(was) => was,
@@ -752,6 +805,8 @@ impl Viewport {
         if newest != self.newest_prompt {
             self.newest_prompt = newest;
             if let Some(prompt) = newest.filter(|_| !first) {
+                self.reading = None;
+                self.lift = px(0.);
                 self.hold = Some(Hold {
                     row: prompt,
                     at: None,
@@ -879,7 +934,6 @@ impl Viewport {
     /// first chunk's, and a spliced run is an unmeasured one -- so asked after,
     /// the growth this watches for is the one thing missing from the answer.
     fn settle_hold(&mut self, room: TopRoom) {
-        let lift = std::mem::take(&mut self.lift);
         let Some(held) = self
             .hold
             .as_ref()
@@ -923,7 +977,7 @@ impl Viewport {
                 None => top.item_ix == run && top.offset_in_item <= AT_REST_SLACK,
                 Some(at) => {
                     let row = offset_of(&state, start_of(run));
-                    let stands = room.head + lift + row - offset_of(&state, top);
+                    let stands = room.head + row - offset_of(&state, top);
                     (stands - at).abs() <= AT_REST_SLACK
                 }
             };
@@ -967,19 +1021,48 @@ impl Viewport {
         self.folded.take()
     }
 
-    /// The item the top of the view is in, or the last one over it; none where
-    /// the view is not the reader's: the end is followed, or a prompt held.
-    pub fn item_at_top(&self) -> Option<TranscriptItemId> {
+    /// The row the list starts at.
+    fn list_top_row(&self) -> Option<usize> {
+        Some(self.list.as_ref()?.0.logical_scroll_top().item_ix)
+    }
+
+    /// Where the reader is; none where the view is not theirs: the end is
+    /// followed, or a prompt held.
+    fn place_read(&self) -> Option<Reading> {
         let (state, _) = self.list.as_ref()?;
         if state.is_following_tail() || self.holding() {
             return None;
         }
-        let top = state.logical_scroll_top().item_ix;
-        let over = self.plan.get(..=top).unwrap_or(&self.plan);
-        over.iter()
-            .rev()
-            .find_map(|run| run.members.first())
-            .copied()
+        let top = state.logical_scroll_top();
+        let run = self.plan.get(top.item_ix)?;
+        let row = RowKey::of(run)?;
+        let (RowKey::Items(item) | RowKey::Block(item) | RowKey::Changes(item)) = row;
+        Some(Reading {
+            row,
+            item: run.members.first().copied().unwrap_or(item),
+            offset: top.offset_in_item,
+            switched: false,
+        })
+    }
+
+    /// Where `reading` is in the plan as it is now: in the same row, or at the
+    /// start of the one that took what it held.
+    fn place_of(&self, reading: Reading) -> Option<ListOffset> {
+        let same = |run: &Rc<RunPlan>| RowKey::of(run) == Some(reading.row);
+        let (item_ix, offset_in_item) = match self.plan.iter().position(same) {
+            Some(run) => (run, reading.offset),
+            None => (self.run_of(reading.item)?, px(0.)),
+        };
+        Some(ListOffset {
+            item_ix,
+            offset_in_item,
+        })
+    }
+
+    /// The item the view starts in, for a test.
+    #[cfg(test)]
+    pub fn item_at_top(&self) -> Option<TranscriptItemId> {
+        self.place_read().map(|reading| reading.item)
     }
 
     /// The block holding `block` has closed by itself, losing `lost` of
@@ -1014,7 +1097,7 @@ impl Viewport {
             return None;
         }
         let place = self.place_at(state, (now - lost).max(px(0.)));
-        self.lift = (lost - now).max(px(0.));
+        self.lift += (lost - now).max(px(0.));
         if view - at - below > room.floor {
             state.set_follow_mode(FollowMode::Normal);
             self.hold = Some(Hold {
@@ -1028,11 +1111,8 @@ impl Viewport {
                 // the words down, where room past it is never seen.
                 room: Some(view - at),
             });
-        } else {
-            self.lift = px(0.);
-            if self.hold.is_some() {
-                self.release(state, None);
-            }
+        } else if self.hold.is_some() {
+            self.release(state, None);
         }
         Some(place)
     }
@@ -1138,14 +1218,18 @@ impl Viewport {
         for ix in self.card_remeasure.drain(..).filter(|ix| *ix < count) {
             state.remeasure_items(ix..ix + 1);
         }
+        if self.lift != self.lift_told && count > 0 {
+            state.remeasure_items(0..1);
+            self.lift_told = self.lift;
+        }
         let state = state.clone();
-        let reading = self.reading.take().and_then(|item| self.run_of(item));
+        // A row told of anew takes the place in it away, whether or not it is
+        // another row.
         let place = place.or_else(|| {
-            reading.map(|run| ListOffset {
-                item_ix: run,
-                offset_in_item: px(0.),
-            })
+            let reading = self.reading.filter(|was| lost_position || was.switched)?;
+            self.place_of(reading)
         });
+        self.reading = None;
         if let Some(place) = place {
             // After the rows are told of, which can take the place away.
             state.scroll_to(place);
@@ -1266,7 +1350,7 @@ impl Viewport {
         state.logical_scroll_top()
     }
 
-    /// What this frame puts over the first row besides the list's own padding.
+    /// The room to draw over the first row.
     pub fn lift(&self) -> Pixels {
         self.lift
     }

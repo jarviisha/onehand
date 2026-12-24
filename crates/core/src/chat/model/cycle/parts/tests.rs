@@ -230,3 +230,50 @@ fn files_are_counted_as_the_changes_row_counts_them() {
     assert_eq!(over.summary.files, 1);
     assert_eq!(over.summary.line(), "Worked for 3m 12s · edited 1 file");
 }
+
+/// A prompt the agent puts inside its own turn ends nothing: until the turn
+/// does, what stands before it is at work too.
+#[test]
+fn a_turn_with_a_prompt_inside_it_runs_whole() {
+    let mut chat = working(vec![
+        step("1"),
+        AcpEvent::UserChunk("a task ended".into()),
+        step("2"),
+        AcpEvent::UserChunk("another did".into()),
+        step("3"),
+    ]);
+    let states = |chat: &Chat| {
+        cycles(chat)
+            .iter()
+            .map(|cycle| cycle.state)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(states(&chat), [CycleState::Running; 3]);
+    assert!(cycles(&chat)
+        .iter()
+        .all(|cycle| cycle.summary.ended.is_none()));
+    chat.busy = false;
+    chat.apply(AcpEvent::Disconnected("gone".into()));
+    assert!(!states(&chat).contains(&CycleState::Running));
+}
+
+/// What a subagent ran after them is not seen, so nothing is said of them.
+#[test]
+fn a_subagent_after_the_last_test_takes_back_its_failure() {
+    let mut test = call("cargo test", ToolKind::Execute, ToolStatus::Failed);
+    test.id = "t".into();
+    let failed = vec![AcpEvent::ToolCall(test)];
+    let said = |events: Vec<AcpEvent>| {
+        let mut chat = working(events);
+        end(&mut chat);
+        cycles(&chat)[0].summary.tests
+    };
+    assert_eq!(said(failed.clone()), Some(LastTest::Failed));
+    let mut then = failed;
+    then.push(AcpEvent::SubagentSpawned {
+        id: "a".into(),
+        name: "Fixer".into(),
+        task: String::new(),
+    });
+    assert_eq!(said(then), None);
+}

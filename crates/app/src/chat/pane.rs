@@ -331,9 +331,9 @@ pub struct ChatPane {
     /// is silent: focus handed to an input that is not on screen leaves the
     /// window with nothing focused at all.
     composer_drawn: bool,
-    /// Whether the conversation was last drawn in a narrow panel, which its
-    /// header gives way in too.
-    narrow: bool,
+    /// How wide the conversation was last drawn, which decides what its header
+    /// has room for.
+    width: Option<Rems>,
     /// When the turn on screen started, and the ticker keeping its clock true.
     ///
     /// **Stamped here because the model does not carry it.** A turn's start is
@@ -442,7 +442,7 @@ impl ChatPane {
                 composer_h: Default::default(),
                 cards_h: Default::default(),
                 composer_drawn: false,
-                narrow: false,
+                width: None,
                 turn_began: None,
                 ticker: None,
             }

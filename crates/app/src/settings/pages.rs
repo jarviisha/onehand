@@ -89,6 +89,7 @@ pub(super) fn appearance_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::transcript_views(
                         "settings-transcript",
                         onehand_ui::ControlSize::Tall,
+                        false,
                         cx,
                     ),
                     cx,

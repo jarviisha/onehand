@@ -78,23 +78,29 @@ pub fn cluster(
 }
 
 /// A cycle's whole work: one line saying `words`, which opens into its rows,
-/// `held` to a ceiling as a cluster's are.
+/// `held` to a ceiling as a cluster's are. Its words are said whole on a
+/// hover where they `can_be_cut`.
+#[allow(clippy::too_many_arguments)]
 pub fn block(
     words: String,
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    can_be_cut: bool,
     id: gpui::ElementId,
     focus: &gpui::FocusHandle,
     held: Option<Held>,
     cx: &App,
 ) -> gpui::AnyElement {
     let body = held.map(|held| held.under(&id).debug_selector(|| "block-box".into()));
-    let whole = SharedString::from(words);
+    let name = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "words".into());
+    let words = match can_be_cut {
+        true => onehand_ui::cut_name(name, words).into_any_element(),
+        false => div().min_w_0().truncate().child(words).into_any_element(),
+    };
     let line = pressed_by_key(fold_line(id, open, cx), focus, cx)
         .debug_selector(|| "block-line".into())
         .on_click(on_click)
-        .child(div().min_w_0().truncate().child(whole.clone()))
-        .tooltip(onehand_ui::wrapping_tip(whole));
+        .child(words);
     fold_box().child(line).children(body).into_any_element()
 }
 
@@ -238,8 +244,8 @@ const RATIO_W: Rems = rems(3.);
 /// on. A file written three times is three entries up there and one row here,
 /// deliberately: the two are not the same list drawn twice.
 ///
-/// How long the turn took is not said here: the footer under its answer
-/// already says it.
+/// How long the turn took is not said here: the line over its work, or the
+/// footer under its answer, already says it.
 pub(in crate::chat) fn turn_summary(
     session: &Entity<ChatSession>,
     plan: &crate::chat::viewport::ChangePlan,
