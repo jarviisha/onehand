@@ -205,9 +205,9 @@ pub struct ChatPane {
     float_focus: FocusHandle,
     /// A tab stop for each row the resume picker can list.
     resume_rows: Vec<FocusHandle>,
-    /// The keys last scrolled the conversation, so what held them may have
-    /// gone off the screen with it.
-    travelled: bool,
+    /// What held the keyboard when a key last scrolled, which may have gone
+    /// off the screen with what it scrolled.
+    travelled: Option<FocusHandle>,
     /// The float was just opened and takes the keys on its next frame.
     focus_float: bool,
     /// Every session the user has opened, in whatever phase it has reached.
@@ -400,7 +400,7 @@ impl ChatPane {
                 float: None,
                 float_focus: cx.focus_handle(),
                 resume_rows: resume_picker::focus_rows(cx),
-                travelled: false,
+                travelled: None,
                 focus_float: false,
                 conversations: HashMap::new(),
                 host_asks: 0,
@@ -474,6 +474,14 @@ impl ChatPane {
         cx.notify();
     }
 
+    /// The row at the top of the conversation and how far past it the view
+    /// stands, for a test: past the last row while it rests at its end.
+    #[cfg(test)]
+    pub(crate) fn conversation_top(&self) -> gpui::ListOffset {
+        let conv = self.active_conversation().expect("a conversation");
+        conv.viewport.top()
+    }
+
     /// Whether the caret is in the composer, for a test.
     #[cfg(test)]
     pub(crate) fn composer_focused(&self, window: &Window, cx: &gpui::App) -> bool {
@@ -509,17 +517,21 @@ impl ChatPane {
         cx.notify();
     }
 
-    /// The keyboard was on something that is no longer drawn. The keys that
-    /// scrolled it away go on scrolling, from the pane itself; anything else
-    /// is [`Self::reclaim_focus`]'s.
+    /// The keyboard was on something that is no longer drawn. Scrolled away
+    /// by a key, the next key goes on scrolling the same thing, the float or
+    /// the conversation; anything else is [`Self::reclaim_focus`]'s.
     pub fn catch_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match std::mem::take(&mut self.travelled) {
-            true => {
-                self.focus_handle.clone().focus(window, cx);
-                cx.notify();
-            }
-            false => self.reclaim_focus(window, cx),
+        let travelled = self.travelled.take();
+        if travelled.is_none() || travelled != window.focused(cx) {
+            self.reclaim_focus(window, cx);
+            return;
         }
+        let next = match self.float.is_some() {
+            true => &self.float_focus,
+            false => &self.focus_handle,
+        };
+        next.clone().focus(window, cx);
+        cx.notify();
     }
 
     /// Told by the shell when a shell starts or dies on the active project.
@@ -710,14 +722,14 @@ impl Render for ChatPane {
             .key_context("Chat")
             // Past what scrolls by itself, and with the keyboard on nothing
             // that does. Over a page, each key is left be.
-            .on_action(
-                cx.listener(move |pane: &mut Self, key: &transcript::Scroll, _, cx| {
-                    match pane.travel(key.to, line_h) {
+            .on_action(cx.listener(
+                move |pane: &mut Self, key: &transcript::Scroll, window, cx| {
+                    match pane.travel(key.to, line_h, window, cx) {
                         true => cx.notify(),
                         false => cx.propagate(),
                     }
-                }),
-            )
+                },
+            ))
             .on_action(
                 cx.listener(|pane: &mut Self, _: &transcript::ToComposer, window, cx| {
                     match pane.composer_drawn {

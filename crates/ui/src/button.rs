@@ -40,10 +40,10 @@ const ICON_XS: gpui::Rems = gpui::rems(0.75);
 pub(crate) const ICON_S: gpui::Rems = gpui::rems(0.875);
 const ICON_M: gpui::Rems = gpui::rems(1.);
 
-/// How far into a keyboard-focused button its ring reaches from its edge, how
-/// far on a link or words alone, and how strongly it shows.
+/// How far into a keyboard-focused button its ring reaches from its edge, and
+/// how strongly it shows. On a link or words alone it is
+/// [`tokens::BARE_RING_W`](crate::tokens::BARE_RING_W).
 const RING_W: gpui::Pixels = px(3.);
-const BARE_RING_W: gpui::Pixels = px(1.);
 const RING_ALPHA: f32 = 0.5;
 
 /// A button Onehand draws, made by [`action`]: its words, its icon, what it
@@ -346,7 +346,7 @@ impl RenderOnce for Action {
             root = root.border_color(p.ring);
         }
         let ring_w = match variant.bare() {
-            true => BARE_RING_W,
+            true => crate::tokens::BARE_RING_W,
             false => RING_W,
         };
         let ring = focused.then(|| ring(root.style(), ring_w, variant.ring(&p).alpha(RING_ALPHA)));

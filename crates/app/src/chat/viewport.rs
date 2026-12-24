@@ -255,8 +255,10 @@ pub struct Viewport {
     scroll_hooked: bool,
     /// The prompt held at the top of the panel, while one is.
     hold: Option<Hold>,
-    /// How much of the panel's foot the composer lies over, as last asked for.
-    floor: Pixels,
+    /// The list's padding, over and under its rows together.
+    pad: Pixels,
+    /// How much of the list's foot the composer and its cards lie over.
+    covered: Pixels,
     /// The newest prompt the layout has drawn, which is how the next one is
     /// spotted.
     ///
@@ -298,6 +300,9 @@ struct PlanKey {
     /// integrations can settle their final tool status immediately before
     /// clearing `busy`, without adding another transcript item.
     busy: bool,
+    /// Whether the agent is writing with no turn open, for the same reason:
+    /// silence alone ends that.
+    by_itself: bool,
 }
 
 /// Group `addressed` into the runs the transcript draws: a cluster of steps as
@@ -336,7 +341,7 @@ fn plan_clusters(
                 // moment took what was being read with it.
                 let last = addressed.last().map(|(last, _)| last);
                 let going = summary.running.is_some()
-                    || (members.last() == last && chat.in_running_turn(anchor));
+                    || (members.last() == last && chat.worked_on_now(anchor));
                 let open = is_open(anchor, going);
                 RunPlan {
                     strip: Some(ActivityPlan {
@@ -514,6 +519,7 @@ impl Viewport {
             items: chat.items.len(),
             folds,
             busy: chat.busy,
+            by_itself: chat.writing_by_itself(),
         };
         if self.planned == Some(key) {
             return;
@@ -790,7 +796,6 @@ impl Viewport {
     /// The list state, brought back into step with the plan.
     pub fn list_state(&mut self, busy: bool, room: TopRoom) -> ListState {
         let count = self.plan.len();
-        self.floor = room.floor;
         self.settle_hold(room);
         let held = self.hold.as_ref().and_then(|hold| self.run_of(hold.prompt));
         let (state, known) = self.list.get_or_insert_with(|| {
@@ -961,27 +966,64 @@ impl Viewport {
         self.release(&state, None);
     }
 
+    #[cfg(test)]
+    pub fn top(&self) -> ListOffset {
+        let (state, _) = self.list.as_ref().expect("drawn");
+        state.logical_scroll_top()
+    }
+
+    /// What the list is being drawn with: the padding over and under its
+    /// rows, and how much of its foot is covered.
+    pub fn drawn_with(&mut self, pad: Pixels, covered: Pixels) {
+        self.pad = pad;
+        self.covered = covered;
+    }
+
     /// Scroll where a key says, by lines `line` apart.
+    ///
+    /// The end is worked out here, as the list's wheel does it: what it tells
+    /// its bar of its length leaves out the padding, which under a held
+    /// question is most of a panel.
     pub fn travel(&mut self, to: onehand_ui::Travel, line: Pixels) {
-        use onehand_ui::Travel;
         let Some((state, _)) = &self.list else {
             return;
         };
-        // What the composer lies over is not read.
-        let page = state.viewport_bounds().size.height - self.floor;
-        match to.distance(page, line) {
-            Some(by) => {
-                // Through the list as its bar moves it, which knows the end
-                // from the middle; by no more than it has measured past the
-                // edge, since a row it has not counts for nothing.
-                let by = by.clamp(-OVERDRAW, OVERDRAW);
-                let end = state.max_offset_for_scrollbar().y.max(px(0.));
-                let now = (-state.scroll_px_offset_for_scrollbar().y).min(end);
-                let to = (now + by).clamp(px(0.), end);
-                state.set_offset_from_scrollbar(gpui::point(px(0.), -to));
+        let state = state.clone();
+        let view = state.viewport_bounds().size.height;
+        if view <= px(0.) {
+            return;
+        }
+        let Some(by) = to.distance(view - self.covered, line) else {
+            match to {
+                onehand_ui::Travel::Start => state.scroll_to(ListOffset::default()),
+                _ => self.jump_to_latest(),
             }
-            None if to == Travel::End => self.jump_to_latest(),
-            None => state.scroll_to(ListOffset::default()),
+            return;
+        };
+        let count = state.item_count();
+        let tail = ListOffset {
+            item_ix: count,
+            offset_in_item: px(0.),
+        };
+        let at = |place: ListOffset| {
+            state.scroll_to(place);
+            -state.scroll_px_offset_for_scrollbar().y
+        };
+        let top = state.logical_scroll_top();
+        let resting = top.item_ix >= count;
+        // A row further down than the list has measured counts for nothing in
+        // its height, so the end is known only with the last of them.
+        let known = resting || count == 0 || state.bounds_for_item(count - 1).is_some();
+        let height = at(tail);
+        let end = (height + self.pad - view).max(px(0.));
+        let now = if resting { end } else { at(top) };
+        let wanted = (now + by).max(px(0.));
+        at(tail);
+        if !(known && wanted >= end - AT_REST_SLACK) {
+            state.scroll_by(wanted - height);
+        } else if self.hold.is_none() {
+            // Follows on from there, as a wheel that reaches it does.
+            self.release(&state, None);
         }
     }
 

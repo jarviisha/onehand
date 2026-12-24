@@ -399,7 +399,9 @@ impl RowScroll {
         if !room {
             return false;
         }
-        match to.distance(self.handle.bounds().size.height, line) {
+        // A page overlaps the last by a line more than elsewhere: a row at an
+        // edge is faded there, and has to be read whole once.
+        match to.distance(self.handle.bounds().size.height - line, line) {
             Some(by) => {
                 let mut offset = self.handle.offset();
                 offset.y -= by;

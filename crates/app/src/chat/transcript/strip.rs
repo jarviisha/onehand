@@ -1,7 +1,7 @@
 use super::fold_key;
 use super::metrics::{
     CLUSTER_INSET, CLUSTER_INSET_END, CLUSTER_INSET_END_NARROW, CLUSTER_INSET_NARROW, COUNTS_W,
-    FOLD_INDENT, RING_W, TEXT_SM, TIGHT_GAP,
+    FOLD_INDENT, TEXT_SM, TIGHT_GAP,
 };
 use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
@@ -128,7 +128,7 @@ fn cluster_line(
         .focus_visible(move |line| {
             line.shadow(vec![
                 gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring)
-                    .spread_radius(RING_W)
+                    .spread_radius(crate::tokens::BARE_RING_W)
                     .inset(),
             ])
         })

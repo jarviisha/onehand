@@ -69,6 +69,26 @@ fn press(keys: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
+/// What one line's key scrolls by.
+const ROW: Pixels = px(28.);
+
+/// The keyboard on the conversation, as a press on a blank part of it leaves.
+fn on_pane(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    let pane = crate::shell::rig::pane(shell, cx);
+    cx.update(|window, cx| {
+        let focus = gpui::Focusable::focus_handle(pane.read(cx), cx);
+        focus.focus(window, cx);
+    });
+    cx.run_until_parked();
+}
+
+/// Where the conversation stands.
+fn top(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> (usize, Pixels) {
+    let pane = crate::shell::rig::pane(shell, cx);
+    let top = pane.read_with(cx, |pane, _| pane.conversation_top());
+    (top.item_ix, top.offset_in_item)
+}
+
 /// Whether the caret is in the composer.
 fn in_composer(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> bool {
     let pane = crate::shell::rig::pane(shell, cx);
@@ -90,7 +110,7 @@ fn the_keys_move_the_box_and_past_its_end_the_conversation(cx: &mut TestAppConte
 
     press("up", cx);
     let moved = bounds(cx, "cluster-line").top();
-    assert!(moved > at, "the conversation comes down: {moved:?} {at:?}");
+    assert!(same(moved, at + ROW), "the conversation comes down a row");
     press("down", cx);
     assert!(inside(&shell, cx) < px(0.), "back in the box first");
     assert!(same(bounds(cx, "cluster-line").top(), moved));
@@ -99,6 +119,77 @@ fn the_keys_move_the_box_and_past_its_end_the_conversation(cx: &mut TestAppConte
     press("end", cx);
     assert!(same(bounds(cx, "cluster-line").top(), at), "then its end");
     assert!(cx.update(|window, _| line.is_focused(window)));
+}
+
+/// With the keyboard on the conversation itself: at its end a key down stays
+/// and goes on following, and from anywhere else it gets back there.
+#[gpui::test]
+fn the_conversations_end_is_reached_and_followed(cx: &mut TestAppContext) {
+    let (shell, mut events, _line, cx) = at_work("keys-tail", cx);
+    on_pane(&shell, cx);
+    let at = |cx: &mut VisualTestContext| bounds(cx, "cluster-line").top();
+    let end = at(cx);
+    for key in ["down", "pagedown"] {
+        press(key, cx);
+        assert!(same(at(cx), end), "{key} at the end: {:?} {end:?}", at(cx));
+    }
+    press("up", cx);
+    assert!(same(at(cx), end + ROW));
+    press("down", cx);
+    assert!(same(at(cx), end));
+    press("pageup", cx);
+    press("pageup", cx);
+    for _ in 0..4 {
+        press("pagedown", cx);
+    }
+    assert!(same(at(cx), end), "{:?} {end:?}", at(cx));
+    events
+        .try_send(AcpEvent::AgentChunk {
+            text: "Line\n\n".repeat(6),
+            message: None,
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let top = top(&shell, cx);
+    press("down", cx);
+    assert_eq!(self::top(&shell, cx), top, "it followed what arrived");
+}
+
+/// A question held at the top, the room for its answer under it, stays there
+/// for a key down and moves a row for a key up.
+#[gpui::test]
+fn a_held_question_is_the_conversations_end(cx: &mut TestAppContext) {
+    let (shell, mut events, _line, cx) = at_work("keys-held", cx);
+    events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        })
+        .unwrap();
+    cx.run_until_parked();
+    say(&shell, "again", cx);
+    on_pane(&shell, cx);
+    let at = |cx: &mut VisualTestContext| bounds(cx, "prompt").top();
+    let held = at(cx);
+    press("down", cx);
+    press("pagedown", cx);
+    assert!(same(at(cx), held), "{:?} {held:?}", at(cx));
+    press("up", cx);
+    assert!(same(at(cx), held + ROW), "{:?} {held:?}", at(cx));
+    press("down", cx);
+    assert!(same(at(cx), held), "{:?} {held:?}", at(cx));
+}
+
+/// Scrolling by key is no reason for the pane to keep the keyboard that
+/// something else loses later.
+#[gpui::test]
+fn focus_lost_after_scrolling_goes_to_the_composer(cx: &mut TestAppContext) {
+    let (shell, _events, _line, cx) = at_work("keys-lost", cx);
+    on_pane(&shell, cx);
+    press("pageup", cx);
+    // Something that is in no frame.
+    cx.update(|window, cx| cx.focus_handle().focus(window, cx));
+    cx.run_until_parked();
+    assert!(in_composer(&shell, cx));
 }
 
 /// Kept down, the key goes on past where the line leaves the screen, rather
@@ -165,6 +256,14 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
     let (shell, mut events, cx) = pane("keys-float", cx);
     cx.update(|_, cx| crate::keymap::init(cx));
     say(&shell, "go", cx);
+    let text = (0..60).map(|i| format!("Line {i}\n\n")).collect();
+    events
+        .try_send(AcpEvent::AgentChunk {
+            text,
+            message: None,
+        })
+        .unwrap();
+    cx.run_until_parked();
     let child = |event: AcpEvent, events: &mut Events, cx: &mut VisualTestContext| {
         events
             .try_send(AcpEvent::InChild {
@@ -207,9 +306,12 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
     assert!(at(cx) > end);
     press("home", cx);
     assert!(same(at(cx), px(0.)));
+    let conversation = top(&shell, cx);
     press("up", cx);
     press("end", cx);
     assert!(same(at(cx), end));
+    press("down", cx);
+    assert_eq!(top(&shell, cx), conversation, "nothing behind it moves");
     press("escape", cx);
     assert!(
         cx.debug_bounds("subagent-float").is_none(),

@@ -445,7 +445,7 @@ pub const COMMANDS: &[Command] = &[
         crate::chat::transcript::Scroll {
             to: onehand_ui::Travel::Up
         },
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(
@@ -455,7 +455,7 @@ pub const COMMANDS: &[Command] = &[
         crate::chat::transcript::Scroll {
             to: onehand_ui::Travel::Down
         },
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(
@@ -465,7 +465,7 @@ pub const COMMANDS: &[Command] = &[
         crate::chat::transcript::Scroll {
             to: onehand_ui::Travel::PageUp
         },
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(
@@ -475,7 +475,7 @@ pub const COMMANDS: &[Command] = &[
         crate::chat::transcript::Scroll {
             to: onehand_ui::Travel::PageDown
         },
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(
@@ -485,7 +485,7 @@ pub const COMMANDS: &[Command] = &[
         crate::chat::transcript::Scroll {
             to: onehand_ui::Travel::Start
         },
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(
@@ -495,7 +495,7 @@ pub const COMMANDS: &[Command] = &[
         crate::chat::transcript::Scroll {
             to: onehand_ui::Travel::End
         },
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(
@@ -503,7 +503,7 @@ pub const COMMANDS: &[Command] = &[
         "Go back to the composer",
         ["escape"],
         crate::chat::transcript::ToComposer,
-        "Chat && !Dialog && !Input",
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
         "Conversation, the caret outside the composer"
     ),
     command!(

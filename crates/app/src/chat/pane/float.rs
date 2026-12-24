@@ -312,9 +312,12 @@ impl ChatPane {
                 .track_focus(&self.float_focus)
                 // Its end is where the keys stop: what lies behind it is not
                 // what is being read.
-                .on_action(move |key: &transcript::Scroll, window, _| {
-                    scroll.travel(key.to, line_h, window);
-                })
+                .on_action(
+                    cx.listener(move |this, key: &transcript::Scroll, window, cx| {
+                        this.travelled = window.focused(cx);
+                        scroll.travel(key.to, line_h, window);
+                    }),
+                )
                 .on_action(cx.listener(|this, _: &CloseSubagent, window, cx| {
                     this.close_subagent(window, cx)
                 }))

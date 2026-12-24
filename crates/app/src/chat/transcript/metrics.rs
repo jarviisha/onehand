@@ -44,8 +44,6 @@ pub(in crate::chat) const PART_GAP: Rems = rems(0.5);
 /// Between two rows that are read as one list, and between a line and the
 /// caption belonging to it.
 pub(in crate::chat) const TIGHT_GAP: Rems = rems(0.25);
-/// The keyboard's ring on a line that has no border to turn into one.
-pub(super) const RING_W: gpui::Pixels = gpui::px(1.);
 /// A caption sitting directly over the thing it captions, where anything wider
 /// would read as two lines rather than one two-line thing.
 pub(super) const HAIR_GAP: Rems = rems(0.125);

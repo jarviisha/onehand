@@ -463,6 +463,11 @@ impl ChatPane {
             list_state.viewport_bounds().size.height,
             LIST_HEAD.to_pixels(window.rem_size()),
         );
+        let covered = (floor - cut).max(px(0.)) + self.cards_h.get();
+        let head = LIST_HEAD.to_pixels(window.rem_size()) * self.zoom.factor();
+        if let Some(conv) = self.active_conversation_mut() {
+            conv.viewport.drawn_with(head + tail_pad, covered);
+        }
         // How much room a composer popup has to open into: the well, less what
         // the composer and its rest already stand in.
         //

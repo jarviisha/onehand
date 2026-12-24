@@ -223,11 +223,17 @@ impl ChatPane {
     }
 
     /// Scroll the conversation where a key says; whether one is on screen.
-    pub(super) fn travel(&mut self, to: onehand_ui::Travel, line: gpui::Pixels) -> bool {
+    pub(super) fn travel(
+        &mut self,
+        to: onehand_ui::Travel,
+        line: gpui::Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
         if !self.composer_drawn {
             return false;
         }
-        self.travelled = true;
+        self.travelled = window.focused(cx);
         self.active_conversation_mut()
             .map(|conv| conv.viewport.travel(to, line))
             .is_some()
@@ -370,6 +376,7 @@ impl ChatPane {
         let anchor = run.members[0];
         let this = self.handle.clone();
         let folded = session.clone();
+        let pane = self.handle.clone();
         let focus = session.read(cx).cluster_focus(anchor, cx);
         let line_h = key_line(window);
 
@@ -419,8 +426,12 @@ impl ChatPane {
             // At its end the key goes on to the conversation.
             Some(scroll) => div()
                 .on_action(move |key: &transcript::Scroll, window, cx| {
-                    if !scroll.travel(key.to, line_h, window) {
-                        cx.propagate();
+                    let held = window.focused(cx);
+                    match scroll.travel(key.to, line_h, window) {
+                        true => {
+                            let _ = pane.update(cx, |pane: &mut Self, _| pane.travelled = held);
+                        }
+                        false => cx.propagate(),
                     }
                 })
                 .child(cluster)
