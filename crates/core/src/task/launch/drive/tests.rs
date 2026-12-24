@@ -43,12 +43,21 @@ fn opened() -> LaunchDrive {
     drive
 }
 
-fn press(drive: &mut LaunchDrive) -> Stop {
-    let mut fx = drive.commit(Ok(cuts("Go")), StartFrom::Default);
-    match (fx.pop(), fx.is_empty()) {
-        (Some(Effect::Settle { stop, .. }), true) => stop,
-        (last, _) => panic!("{fx:?} {last:?}"),
+/// What stops the settling that is all `fx` asks for.
+fn stop_of(fx: &[Effect]) -> Stop {
+    assert_eq!(fx.len(), 1, "{fx:?}");
+    match &fx[0] {
+        Effect::Settle { stop, .. } => stop.clone(),
+        Effect::Cut { .. }
+        | Effect::Close
+        | Effect::Keep { .. }
+        | Effect::Start(_)
+        | Effect::NotCut(_) => panic!("{fx:?}"),
     }
+}
+
+fn press(drive: &mut LaunchDrive) -> Stop {
+    stop_of(&drive.commit(Ok(cuts("Go")), StartFrom::Default))
 }
 
 #[test]
@@ -67,13 +76,13 @@ fn one_on_a_branch_settles_then_cuts_then_starts_as_written_last() {
     let mut drive = opened();
     drive.pick_base(StartFrom::Current);
     let fx = drive.commit(Ok(cuts("Go")), StartFrom::Default);
-    let [Effect::Settle { root, from, stop }] = &fx[..] else {
-        panic!("{fx:?}");
+    let stop = &stop_of(&fx);
+    let settle = Effect::Settle {
+        root: "/a".into(),
+        from: StartFrom::Current,
+        stop: stop.clone(),
     };
-    assert_eq!(
-        (root.as_path(), from),
-        (Path::new("/a"), &StartFrom::Current)
-    );
+    assert_eq!(fx, [settle]);
     assert!(drive.commit(Ok(cuts("Go")), StartFrom::Default).is_empty());
     assert!(!drive.picks_workflow());
     drive.pick_base(StartFrom::Default);
@@ -129,9 +138,13 @@ fn what_cannot_go_is_said_and_starts_nothing() {
     assert!(drive.settled(&stop, Ok(point()), no_title()).is_empty());
     assert_eq!(drive.error(), Some("Say what to do in the title"));
     assert!(!drive.press().under_way());
-    // git failing leaves the launcher up, to be pressed again.
+    // git failing leaves the launcher up, to be pressed again; what was said
+    // of it while the base was fetched is over once it is cut.
     let stop = press(&mut drive);
+    drive.commit(no_title(), StartFrom::Default);
+    assert!(drive.error().is_some());
     drive.settled(&stop, Ok(point()), Ok(cuts("Go")));
+    assert_eq!(drive.error(), None);
     let fx = drive.cut("/a".into(), cuts("Go"), Err("no room".into()));
     assert_eq!(fx, [Effect::NotCut("no room".into())]);
     press(&mut drive);

@@ -256,11 +256,23 @@ fn says(said: &str, stops: bool) -> Effect {
 fn fetching(issue: Option<bool>) -> (PageStarts, Stop) {
     let mut starts = PageStarts::default();
     let fx = send_again(&mut starts, issue);
-    let [said, Effect::Settle { stop, .. }] = &fx[..] else {
-        panic!("{fx:?}");
+    assert_eq!(fx.len(), 2, "{fx:?}");
+    assert_eq!(fx[0], says("Fetching origin/main…", true));
+    let stop = match &fx[1] {
+        Effect::Settle { stop, .. } => stop.clone(),
+        Effect::Busy { .. }
+        | Effect::Failed { .. }
+        | Effect::Sent { .. }
+        | Effect::Show { .. }
+        | Effect::Close { .. }
+        | Effect::GiveBack { .. }
+        | Effect::Cut { .. }
+        | Effect::Keep { .. }
+        | Effect::Open { .. }
+        | Effect::Start { .. }
+        | Effect::StartIn { .. } => panic!("{fx:?}"),
     };
-    assert_eq!(*said, says("Fetching origin/main…", true));
-    (starts, stop.clone())
+    (starts, stop)
 }
 
 fn send_again(starts: &mut PageStarts, issue: Option<bool>) -> Vec<Effect> {
@@ -313,8 +325,13 @@ fn a_branch_that_stands_is_cut_at_once_and_works_no_issue() {
     let fetches = Some("origin/main");
     let standing = Wanted::Standing;
     let fx = starts.cut(&p("/a"), "feat/x".into(), standing, None, fetches);
-    assert_eq!(fx[0], says("Making worktree feat/x…", false));
-    assert!(matches!(&fx[1..], [Effect::Cut { start: None, .. }]));
+    let cut = Effect::Cut {
+        root: p("/a"),
+        branch: "feat/x".into(),
+        parent: None,
+        start: None,
+    };
+    assert_eq!(fx, [says("Making worktree feat/x…", false), cut]);
     let opened = Effect::Open {
         root: p("/a"),
         worktree: worktree(false),

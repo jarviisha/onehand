@@ -467,7 +467,9 @@ impl Shell {
                     self.carry_page(fx, window, cx)
                 }
                 PageEffect::Start { root, folder } => {
-                    if let Some(ask) = self.page_asks.remove(&root) {
+                    let ask = self.page_asks.remove(&root);
+                    debug_assert!(ask.is_some(), "a start nobody asked for");
+                    if let Some(ask) = ask {
                         self.start_unshown(root, folder, ask, window, cx)
                     }
                 }

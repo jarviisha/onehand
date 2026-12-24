@@ -348,11 +348,10 @@ fn a_long_branch_stays_inside_the_form(cx: &mut TestAppContext) {
         strain::unbroken(),
     ] {
         up.act(|shell, _, cx| {
-            let on = onehand_core::base::Choices {
-                current: Some(branch),
-                ..Default::default()
-            };
-            shell.split.read(&main, Some(&wt), None, on);
+            let form = shell.split.form().unwrap();
+            let (top, mut on) = (form.top.clone(), form.bases.clone().unwrap());
+            on.current = Some(branch);
+            shell.split.read(&main, Some(&wt), top, on);
             cx.notify();
         });
         for width in [strain::NARROWEST, px(1400.)] {

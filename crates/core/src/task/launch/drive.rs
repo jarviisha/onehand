@@ -161,11 +161,14 @@ impl LaunchDrive {
         };
         match self.press.settled(stop, settled) {
             None => Vec::new(),
-            Some(Ok((launch, start))) => vec![Effect::Cut {
-                root: self.root.clone(),
-                launch: Box::new(launch),
-                start,
-            }],
+            Some(Ok((launch, start))) => {
+                self.answered();
+                vec![Effect::Cut {
+                    root: self.root.clone(),
+                    launch: Box::new(launch),
+                    start,
+                }]
+            }
             Some(Err((why, kept))) => {
                 self.error = Some(why);
                 self.kept = kept.map(|kept| *kept);

@@ -52,9 +52,12 @@ fn here() -> SplitDrive {
 
 /// Press for `feat/x`, and what stops what it fetches.
 fn press(drive: &mut SplitDrive) -> Stop {
-    let effect = drive.commit("feat/x".into(), StartFrom::Default);
-    match effect.expect("settles first") {
-        Effect::Settle { stop, .. } | Effect::SettleHere { stop, .. } => stop,
+    stop_of(&drive.commit("feat/x".into(), StartFrom::Default))
+}
+
+fn stop_of(effect: &Option<Effect>) -> Stop {
+    match effect.as_ref().expect("settles first") {
+        Effect::Settle { stop, .. } | Effect::SettleHere { stop, .. } => stop.clone(),
         other @ (Effect::Cut { .. }
         | Effect::Switch { .. }
         | Effect::Keep { .. }
@@ -77,18 +80,15 @@ fn a_press_settles_then_cuts_then_opens() {
     let mut drive = split();
     drive.pick_base(StartFrom::Current);
     let effect = drive.commit("feat/x".into(), StartFrom::Default);
-    let Some(Effect::Settle {
-        root,
-        branch,
-        parent,
-        from,
-        stop,
-    }) = effect
-    else {
-        panic!("{effect:?}");
+    let stop = stop_of(&effect);
+    let settle = Effect::Settle {
+        root: p("/a"),
+        branch: "feat/x".into(),
+        parent: Some(p("/w")),
+        from: StartFrom::Current,
+        stop: stop.clone(),
     };
-    assert_eq!((root, branch.as_str()), (p("/a"), "feat/x"));
-    assert_eq!((parent, from), (Some(p("/w")), StartFrom::Current));
+    assert_eq!(effect, Some(settle));
     assert_eq!(drive.commit("feat/x".into(), StartFrom::Default), None);
     // What is under way was asked for as the form then stood.
     drive.pick_parent(p("/elsewhere"));
@@ -204,6 +204,35 @@ fn what_is_made_for_a_project_gone_is_kept() {
         worktree: worktree(),
     };
     assert_eq!(drive.cut(&p("/a"), Ok(worktree()), false), Some(kept));
+}
+
+/// The project removed while its base is fetched stops the fetch.
+#[test]
+fn a_form_that_goes_stops_what_it_fetches() {
+    let mut drive = split();
+    let stop = press(&mut drive);
+    drive.forget(&p("/a"));
+    assert!(stop.load(Ordering::SeqCst));
+}
+
+/// An answer to a press whose form went, its project added back since, is not
+/// the new form's: neither one being fetched nor one of another kind.
+#[test]
+fn what_an_older_press_made_leaves_another_form_be() {
+    let mut fetching = split();
+    press(&mut fetching);
+    let mut of_the_one_here = here();
+    let stop = press(&mut of_the_one_here);
+    of_the_one_here.settled(&stop, Ok(point()));
+    for mut drive in [fetching, of_the_one_here] {
+        assert!(drive.cut(&p("/a"), Ok(worktree()), true).is_some());
+        assert_eq!(drive.cut(&p("/a"), Err("no".into()), true), None);
+        assert_eq!(error(&drive), None, "still up, and told nothing");
+    }
+    let mut drive = here();
+    press(&mut drive);
+    assert!(drive.switched(&p("/a-w"), Ok(made())).is_some());
+    assert!(drive.form().unwrap().press.settling());
 }
 
 /// What was read of one repository is not said of another, and the branch
