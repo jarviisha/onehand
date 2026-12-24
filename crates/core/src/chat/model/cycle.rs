@@ -17,6 +17,9 @@ use super::{Chat, ChatItem, Link, NoticeLevel, Replay, Reply, UserMsg};
 use crate::acp::{AcpEvent, Phase};
 use std::ops::Range;
 
+mod parts;
+pub use parts::{CycleParts, CycleState, CycleSummary, LastTest};
+
 /// Where the agent started writing with no turn open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Woke {
