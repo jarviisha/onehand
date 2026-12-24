@@ -20,6 +20,7 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::wait::Said;
 use std::path::{Path, PathBuf};
 
 /// A page's project files and folders for `@`, scanned off the UI loop.
@@ -686,12 +687,19 @@ impl ChatPane {
         let kept = self.page_drafts.get(root);
         let start = kept.map(|kept| kept.start.clone()).unwrap_or_default();
         let busy = kept.and_then(|kept| kept.busy.clone());
-        // Its line keeps its place from the first, and is read once it is due.
-        let says = onehand_ui::wait::waiting(
+        // Its line keeps its place from the first, is read once it is due,
+        // and once read stands long enough to be.
+        let said = onehand_ui::wait::said(
             SharedString::from(format!("{}-{}-busy", cx.entity_id(), root.display())),
-            busy.is_some(),
+            (busy.as_ref()).map(|busy| SharedString::from(busy.said.clone())),
             cx,
         );
+        let line = match (said, &busy) {
+            (Said::Shows(words), _) => Some((words, true)),
+            (Said::Due, Some(busy)) => Some((SharedString::from(busy.said.clone()), false)),
+            (Said::Due, None) | (Said::Done, _) => None,
+        };
+        let stops = busy.is_some_and(|busy| busy.stops);
         // What becomes of the changes, while an issue is worked there.
         let place = self.page_issue(root, cx).map(|on| {
             let place = on.place(&start, |folder| {
@@ -702,7 +710,10 @@ impl ChatPane {
             });
             place.line()
         });
-        let failure = kept.and_then(|kept| kept.failure.clone());
+        // Never under a line saying the same work still runs.
+        let failure = kept
+            .and_then(|kept| kept.failure.clone())
+            .filter(|_| line.is_none());
         let ink = crate::theme::status_ink(cx);
         let muted = cx.palette().muted_foreground;
         let branch = self.page_branch.value(cx).trim().to_string();
@@ -762,8 +773,9 @@ impl ChatPane {
                     .child(line)
             }))
             .children(invalid.map(|why| div().text_xs().text_color(ink.danger).child(why)))
-            .children(busy.map(|busy| {
+            .children(line.map(|(words, shows)| {
                 div()
+                    .debug_selector(|| "page-busy".into())
                     .h_flex()
                     .items_center()
                     .gap_2()
@@ -772,9 +784,9 @@ impl ChatPane {
                     .min_h(crate::tokens::CONTROL_H)
                     .text_xs()
                     .text_color(muted)
-                    .when(!says, |line| line.invisible())
-                    .child(div().min_w_0().child(busy.said))
-                    .children(busy.stops.then(|| stop_fetch(root, cx)))
+                    .when(!shows, |line| line.invisible())
+                    .child(div().min_w_0().child(words))
+                    .children(stops.then(|| stop_fetch(root, cx)))
             }))
             .children(failure.map(|failure| {
                 div()

@@ -373,10 +373,17 @@ fn what_neovim_holds_unsaved_refuses_it() {
         said
     };
     let (here, main) = (rig.here.display(), rig.main.display());
-    let new = format!("printf '%s\\n' '{here}/sub/a.txt' '{here}/no/such/new.txt' '{main}/b.txt'");
+    // One written through a link that stands elsewhere is here too.
+    let link = dir.join("link.txt");
+    std::os::unix::fs::symlink(rig.here.join("sub/a.txt"), &link).unwrap();
+    assert!(link.exists(), "links to a file there is");
+    let link = link.display();
+    let new = format!(
+        "printf '%s\\n' '{here}/sub/a.txt' '{here}/no/such/new.txt' '{link}' '{main}/b.txt'"
+    );
     assert_eq!(
         refused(&on(&rig.here.join("sub"), new)),
-        "2 files from here are edited in Neovim and not saved: save or close them first"
+        "3 files from here are edited in Neovim and not saved: save or close them first"
     );
     let gone = refused(&on(&rig.here, "exit 2".into()));
     assert!(gone.contains("could not be asked"), "{gone}");

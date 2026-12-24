@@ -185,13 +185,22 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
             ));
         }
     }
+    // Its pull request is looked for by the branch checked out.
+    if let Some(number) = held_blocking(place, &top)? {
+        return Err(format!(
+            "A session here is on issue #{number}: finish work on the issue first"
+        ));
+    }
+    // Asked last: it goes on taking keys meanwhile.
     let mut unsaved = 0;
     for neovim in &place.neovims {
         // One opened elsewhere is not asked: it could keep this waiting on
         // something that has nothing to do with it.
         if under_blocking(&top, &neovim.folder)?.is_some() {
             for file in neovim.unsaved_blocking()? {
-                // Where it is to be written: the file may be a new one.
+                // Where it is to be written: through a link where the file
+                // is one, and the file may be a new one.
+                let file = std::fs::canonicalize(&file).unwrap_or(file);
                 let at = file.ancestors().skip(1).find(|at| at.is_dir());
                 unsaved += usize::from(match at {
                     Some(at) => under_blocking(&top, at)?.is_some(),
@@ -200,14 +209,8 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
             }
         }
     }
-    if let Some(why) = unsaved_refuses(unsaved, " in Neovim") {
-        return Err(why);
-    }
-    match held_blocking(place, &top)? {
-        // Its pull request is looked for by the branch checked out.
-        Some(number) => Err(format!(
-            "A session here is on issue #{number}: finish work on the issue first"
-        )),
+    match unsaved_refuses(unsaved, " in Neovim") {
+        Some(why) => Err(why),
         None => Ok(()),
     }
 }

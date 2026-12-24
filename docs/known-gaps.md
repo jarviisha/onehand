@@ -1,13 +1,13 @@
 # Known gaps in this build
 
-What this build does not do, by choice or not yet, and why: an unwritten gap reads as a bug.
+What this build does not do, by choice or not yet: an unwritten gap reads as a bug.
 
 ## Runs
 
 - **A step's session lost while the run is elsewhere loses its context.** The next visit opens a
   new session, with a note, without what the agent knew or the lane's baseline of settings.
-- **Resume is not offered for a run whose step's agent will not start.** It is a configuration
-  failure; the way out is *Retry with current settings*.
+- **Resume is not offered for a run whose step's agent will not start.** The way out is *Retry
+  with current settings*.
 - **A step waiting its turn cannot be told from one in hand.** The default agent reports each
   step pending until it ends.
 - **A workflow being written is lost to a signal or a logout.** Closing a window asks first; GPUI
@@ -20,9 +20,10 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A default branch renamed on `origin` is not noticed** while the repository keeps the old name:
   pick the new one as *Base branch*.
 - **No cap on concurrency across every task.** A task waits only for its place.
-- **Removing a worktree**, unlike *Rename branch…*, holds no agent off.
-- ***New branch here…* updates no submodule** by itself.
-- **No arbitrary commands as tasks.** Only the project's check command, until a need shows.
+- **Removing a worktree**, unlike *Rename branch…*, holds off no agent.
+- ***New branch here…* updates no submodule**, nor sees files unsaved in a Neovim in a
+  terminal or on another folder.
+- **No arbitrary commands as tasks.** Only the project's check command.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.
 
 ## Look and accessibility

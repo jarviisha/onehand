@@ -15,9 +15,14 @@ use std::time::Duration;
 /// How long one is given to answer; one that does takes milliseconds.
 const LIMIT: Duration = Duration::from_secs(2);
 
-/// The full names of its files with changes not written, one a line: no
-/// buffer without a name, and none that is no file (a help page, a terminal).
-const UNSAVED: &str = r#"join(map(filter(getbufinfo({"bufmodified":1}),{_,b->b.name!=""&&getbufvar(b.bufnr,"&buftype")==""}),{_,b->b.name}),"\n")"#;
+/// The longest name a socket is given: past what every system takes, Neovim
+/// ends as it starts.
+const SOCKET_MAX: usize = 100;
+
+/// The full names of its files with changes not written, one a line, those a
+/// plugin writes among them: no buffer without a name, and none that is no
+/// file (a help page, a terminal).
+const UNSAVED: &str = r#"join(map(filter(getbufinfo({"bufmodified":1}),{_,b->b.name!=""&&index(["","acwrite"],getbufvar(b.bufnr,"&buftype"))>=0}),{_,b->b.name}),"\n")"#;
 
 /// A Neovim running on a project folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,11 +39,11 @@ impl Neovim {
     pub fn on(folder: &Path) -> Self {
         static SEQ: AtomicU64 = AtomicU64::new(0);
         let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR").filter(|dir| !dir.is_empty());
-        let runtime = runtime.map_or_else(std::env::temp_dir, PathBuf::from);
+        let name = format!("onehand-nvim-{}-{seq}.sock", std::process::id());
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
         Self {
             folder: folder.to_path_buf(),
-            server: runtime.join(format!("onehand-nvim-{}-{seq}.sock", std::process::id())),
+            server: socket(runtime.into_iter().chain([std::env::temp_dir()]), &name),
             program: "nvim".into(),
         }
     }
@@ -51,7 +56,8 @@ impl Neovim {
         ask.args(["--remote-expr", UNSAVED]);
         let out = output_within(&mut ask, LIMIT).map_err(|why| match why {
             Failure::TimedOut(_) => {
-                "Neovim is waiting for a key here: answer it, then try again".to_string()
+                "Neovim here is waiting for a key or running a command: try again once it is done"
+                    .to_string()
             }
             Failure::Missing | Failure::Unstarted(_) | Failure::Cancelled => {
                 format!("Neovim here could not be asked what is not saved: nvim {why}")
@@ -59,7 +65,8 @@ impl Neovim {
         })?;
         if !out.status.success() {
             let said = String::from_utf8_lossy(&out.stderr);
-            let said = said.lines().next().unwrap_or("it did not say why").trim();
+            let said = said.lines().next().unwrap_or("it did not say why");
+            let said = said.trim().trim_end_matches('.');
             return Err(format!(
                 "Neovim here could not be asked what is not saved: {said}"
             ));
@@ -71,6 +78,16 @@ impl Neovim {
             .map(PathBuf::from)
             .collect())
     }
+}
+
+/// The socket `name` in the first of `folders` that is there and leaves it
+/// short enough, else in `/tmp`.
+fn socket(folders: impl IntoIterator<Item = PathBuf>, name: &str) -> PathBuf {
+    (folders.into_iter())
+        .filter(|folder| folder.is_absolute() && folder.is_dir())
+        .map(|folder| folder.join(name))
+        .find(|at| at.as_os_str().len() <= SOCKET_MAX)
+        .unwrap_or_else(|| Path::new("/tmp").join(name))
 }
 
 #[cfg(all(test, unix))]
@@ -111,10 +128,23 @@ pub(crate) mod tests {
         let said = asked("[ \"$1\" = --server ] && [ \"$3\" = --remote-expr ] && printf %s \"$2\"");
         let at = said.unwrap().remove(0);
         assert!(at.to_string_lossy().contains("onehand-nvim-"), "{at:?}");
-        let gone = asked("echo 'E247: refused' >&2; echo more >&2; exit 2").unwrap_err();
+        let gone = asked("echo 'E247: refused.' >&2; echo more >&2; exit 2").unwrap_err();
         assert!(gone.ends_with("not saved: E247: refused"), "{gone}");
         let silent = asked("sleep 30").unwrap_err();
         assert!(silent.contains("waiting for a key"), "{silent}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Neovim would not start at all, listening at a name it cannot have.
+    #[test]
+    fn it_listens_where_a_socket_can_be_made() {
+        let dir = std::env::temp_dir().join(format!("onehand-socket-{}", std::process::id()));
+        let long = dir.join("d".repeat(SOCKET_MAX));
+        std::fs::create_dir_all(&long).unwrap();
+        let gone = dir.join("gone");
+        let at = |folders: &[&PathBuf]| socket(folders.iter().copied().cloned(), "s");
+        assert_eq!(at(&[&gone, &long, &dir]), dir.join("s"));
+        assert_eq!(at(&[&gone, &PathBuf::new()]), Path::new("/tmp/s"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

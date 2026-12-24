@@ -390,6 +390,11 @@ fn cancel_calls_the_pages_fetch_off(cx: &mut TestAppContext) {
     up.drawn_once_due("page-stop-fetch");
     up.press_at_once("page-stop-fetch");
     assert!(!up.page(|pane, _, _| pane.page_locked(&root)), "at once");
+    up.cx.update(|window, _| window.refresh());
+    assert!(
+        up.cx.debug_bounds("page-busy").is_some(),
+        "long enough read"
+    );
     up.settle();
     assert!(up.worktrees().is_empty());
     assert_eq!(up.page(|pane, _, _| pane.page_failure(&root)), None);
