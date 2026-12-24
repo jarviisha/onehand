@@ -292,12 +292,26 @@ impl Chat {
         let segment = &stash[seg..];
         let kept = segment
             .iter()
-            .filter(|it| !matches!(it, ChatItem::Switched(_)))
+            .filter(|it| !matches!(it, ChatItem::Switched(_) | ChatItem::Woke(_)))
             .count();
         // A replay never holds a subagent's card (its end is not part of it),
         // so a file that has one keeps its copy however long the replay ran.
         let has_card = segment.iter().any(|it| matches!(it, ChatItem::Subagent(_)));
-        if replayed < kept || self.bounded || has_card {
+        // Nor where a cycle began. What the file says of that is put back into
+        // the replay, and one it has no place in gives way to the file, unless
+        // it holds more.
+        let mut short = replayed < kept || self.bounded || has_card;
+        if !short {
+            match super::cycle::put_back(segment, std::mem::take(&mut self.items), replayed > kept)
+            {
+                Ok(items) => self.items = items,
+                Err(items) => {
+                    self.items = items;
+                    short = true;
+                }
+            }
+        }
+        if short {
             self.persisted = stash.len();
             self.items
                 .retain(|it| matches!(it, ChatItem::Notice { .. }));
@@ -446,7 +460,8 @@ fn same_notice(a: &ChatItem, b: &ChatItem) -> bool {
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
             | ChatItem::Subagent(_)
-            | ChatItem::Switched(_) => None,
+            | ChatItem::Switched(_)
+            | ChatItem::Woke(_) => None,
         }
     }
     text(a).is_some_and(|a| text(b) == Some(a))

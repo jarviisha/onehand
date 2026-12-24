@@ -350,6 +350,15 @@ pub struct ToolCallUpdate {
     pub content: Option<Vec<ToolContent>>,
 }
 
+impl ToolCallUpdate {
+    /// Whether it says enough to draw a step nothing announced: a title or
+    /// some content.
+    pub(crate) fn draws(&self) -> bool {
+        self.title.as_deref().is_some_and(|t| !t.is_empty())
+            || self.content.as_ref().is_some_and(|c| !c.is_empty())
+    }
+}
+
 // ── Permission (permission buttons) ─────────────────────────────
 
 /// One choice the agent offers for a permission request.

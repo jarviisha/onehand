@@ -39,6 +39,11 @@ running while it lives, and while the agent answers it once it ends, and it can 
 item at a time without stopping the turn.
 _Avoid_: task, job, process
 
+**Cycle**:
+One unbroken run of an agent: a turn, or what it does by itself after one, answering background work
+that ended. Each has its own answer, length and *Copy*.
+_Avoid_: turn (for the agent's own)
+
 **Card**:
 A permission or a question an agent parked in its session, waiting for a person to answer.
 _Avoid_: prompt, dialog, popup

@@ -147,7 +147,8 @@ pub fn press(session: &mut SessionDrive, press: Press) -> (String, Vec<Effect>) 
                     | ChatItem::Ask(_)
                     | ChatItem::Subagent(_)
                     | ChatItem::Notice { .. }
-                    | ChatItem::Switched(_),
+                    | ChatItem::Switched(_)
+                    | ChatItem::Woke(_),
                 )
                 | None => return said(SETTLED),
             };

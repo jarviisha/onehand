@@ -14,11 +14,22 @@ pub enum Cluster {
 }
 
 /// Split the transcript into clusters: either a single item, or a stretch of
-/// adjacent steps that folds into one line.
+/// adjacent steps that folds into one line. Where the agent woke by itself
+/// draws nothing, so it is in none of them.
 pub fn clusters(items: &[(TranscriptItemId, &ChatItem)]) -> Vec<Cluster> {
     let mut out: Vec<Cluster> = Vec::new();
+    // Work after the agent woke by itself is not one stretch with the turn's.
+    let mut parted = false;
     for &(target, item) in items {
-        match (is_activity(item), out.last_mut()) {
+        if matches!(item, ChatItem::Woke(_)) {
+            parted = true;
+            continue;
+        }
+        let last = match std::mem::take(&mut parted) {
+            true => None,
+            false => out.last_mut(),
+        };
+        match (is_activity(item), last) {
             // Still the same stretch of work: extend it.
             (true, Some(Cluster::Activity { members })) => members.push(target),
             (true, _) => out.push(Cluster::Activity {
@@ -52,6 +63,7 @@ fn is_activity(item: &ChatItem) -> bool {
         | ChatItem::Ask(_)
         | ChatItem::Subagent(_)
         | ChatItem::Notice { .. }
+        | ChatItem::Woke(_)
         | ChatItem::Switched(_) => false,
     }
 }

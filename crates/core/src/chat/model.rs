@@ -14,6 +14,7 @@ use std::path::PathBuf;
 
 mod apply;
 mod background;
+mod cycle;
 mod fork;
 mod items;
 mod meta;
@@ -24,6 +25,7 @@ mod switch;
 mod turn;
 pub use apply::{ApplyOutcome, Away, UserAsk};
 pub use background::{BackgroundItem, Level, Meter};
+pub use cycle::Woke;
 pub use fork::{fork_seed, ForkPoint, ForkSeed};
 pub(crate) use items::line_change_counts;
 pub use items::{
@@ -267,6 +269,12 @@ pub struct Chat {
     /// What the agent is doing by itself between turns, as far as its reports
     /// let onehand tell.
     own_cycle: background::OwnCycle,
+    /// The agent's own cycle is marked in the transcript and not yet known to
+    /// be over: what it writes next belongs to it. Outlives `own_cycle`, which
+    /// a silence ends on a guess.
+    woken: bool,
+    /// When the agent last wrote anything, as its events say the time.
+    wrote_at: u64,
     /// What onehand is doing to the checkout the agent works in, while it is:
     /// no prompt goes meanwhile.
     pub(crate) changing: Option<String>,

@@ -519,6 +519,7 @@ impl Chat {
         self.prompts_sent += 1;
         self.cancelled = false;
         self.cut_off = false;
+        self.woken = false;
         self.push_user(text, attachments, sent_at);
         self.busy = true;
     }
@@ -593,70 +594,67 @@ impl Chat {
                 .is_some_and(|after| !after.iter().any(|it| matches!(it, ChatItem::User(_))))
     }
 
-    /// For the agent block at `idx`, describe its turn for the Copy affordance
-    /// (see [`TurnAnswer`]). `None` when `idx` is not an agent block. Turns are
-    /// delimited by user prompts: the range runs from just after the previous
-    /// `User` item up to the next one (or the transcript end).
+    /// Where the cycle holding the item at `idx` of `items` runs from and to,
+    /// its prompt or its [`Woke`](super::Woke) left out.
+    fn cycle_around(items: &[ChatItem], idx: usize) -> std::ops::Range<usize> {
+        let idx = idx.min(items.len());
+        let start = items[..idx]
+            .iter()
+            .rposition(super::cycle::starts)
+            .map_or(0, |at| at + 1);
+        let end = items
+            .get(idx + 1..)
+            .and_then(|rest| rest.iter().position(super::cycle::starts))
+            .map_or(items.len(), |at| idx + 1 + at);
+        start..end
+    }
+
+    /// For the agent block at `idx`, describe its cycle for the Copy affordance
+    /// (see [`TurnAnswer`]). `None` when `idx` is not an agent block. A cycle is
+    /// a turn, or what the agent did by itself after one: words it writes later
+    /// take a foot of their own and leave the answer's where it is.
     pub fn turn_answer(&self, target: TranscriptItemId) -> Option<TurnAnswer> {
         let items = self.list(target);
         let idx = target.index();
         if !matches!(items.get(idx), Some(ChatItem::Agent(_))) {
             return None;
         }
-        let user_index = items[..idx]
-            .iter()
-            .rposition(|it| matches!(it, ChatItem::User(_)));
-        let start = user_index.map(|p| p + 1).unwrap_or(0);
-        let elapsed_secs = user_index.and_then(|p| match &items[p] {
+        let cycle = Self::cycle_around(items, idx);
+        let began = cycle.start.checked_sub(1).map(|at| &items[at]);
+        let elapsed_secs = began.and_then(|item| match item {
             ChatItem::User(user) => user
                 .sent_at
                 .zip(user.completed_at)
                 .map(|(start, end)| end.saturating_sub(start)),
+            ChatItem::Woke(woke) => woke.secs,
             _ => None,
         });
-        let end = items[idx + 1..]
+        let own = matches!(began, Some(ChatItem::Woke(_)));
+        let last_agent = items[cycle.clone()]
             .iter()
-            .position(|it| matches!(it, ChatItem::User(_)))
-            .map(|p| idx + 1 + p)
-            .unwrap_or(items.len());
-
-        let mut last_agent = idx;
-        for (i, it) in items[start..end].iter().enumerate() {
-            if matches!(it, ChatItem::Agent(_)) {
-                last_agent = start + i;
-            }
-        }
+            .rposition(|it| matches!(it, ChatItem::Agent(_)))
+            .map(|at| cycle.start + at);
         Some(TurnAnswer {
-            is_last: idx == last_agent,
-            // The active turn is the trailing region (no user prompt after it)
-            // while a turn is in flight — Copy waits for it to settle.
+            is_last: last_agent == Some(idx),
+            // The active cycle is the trailing region (nothing begins after it)
+            // while the agent is at work — Copy waits for it to settle.
             is_active: match target {
-                TranscriptItemId::Live(_) => end == self.items.len() && self.busy,
+                TranscriptItemId::Live(_) => {
+                    cycle.end == self.items.len() && (self.busy || own && self.writing_by_itself())
+                }
                 TranscriptItemId::History(_) => false,
                 TranscriptItemId::InCard { .. } => self.in_running_turn(target),
             },
             elapsed_secs,
-            ending: ending(&items[start..end]),
+            ending: ending(&items[cycle]),
         })
     }
 
-    /// Every agent block of `target`'s turn, joined: what the turn's closing
+    /// Every agent block of `target`'s cycle, joined: what its closing
     /// paragraph is looked for in.
     pub(super) fn turn_prose(&self, target: TranscriptItemId) -> String {
         let items = self.list(target);
-        let idx = target.index();
-        let start = items[..idx.min(items.len())]
-            .iter()
-            .rposition(|it| matches!(it, ChatItem::User(_)))
-            .map(|p| p + 1)
-            .unwrap_or(0);
-        let end = items
-            .get(idx + 1..)
-            .and_then(|rest| rest.iter().position(|it| matches!(it, ChatItem::User(_))))
-            .map(|p| idx + 1 + p)
-            .unwrap_or(items.len());
-
-        items[start..end]
+        items[Self::cycle_around(items, target.index())]
             .iter()
             .filter_map(|it| match it {
                 ChatItem::Agent(md) => Some(md.source.as_str()),
@@ -680,26 +678,48 @@ impl Chat {
     /// Counted from where the prompt went rather than back from the last
     /// item, so a turn that said nothing answers nothing instead of reading
     /// as the turn before it.
+    ///
+    /// **What a workflow judges a step by, so it reads as it did before cycles
+    /// were marked**: a [`Woke`](super::Woke) is no work, nor is a plan the
+    /// agent went on changing, which used to change in place. Words after
+    /// either were part of the block before them, or a block apart once that
+    /// one was on disk.
     pub fn answer_since(&self, from: usize) -> String {
         let items = self.items.get(from..).unwrap_or_default();
-        let last = items
+        let mut parts: Vec<&str> = Vec::new();
+        let mut between = None;
+        for (at, item) in items.iter().enumerate().rev() {
+            match item {
+                ChatItem::Agent(md) => {
+                    if !parts.is_empty() {
+                        parts.push(between.take().unwrap_or("\n\n"));
+                    }
+                    parts.push(&md.source);
+                }
+                _ if parts.is_empty() => {}
+                ChatItem::Woke(_) => {
+                    between = Some(match self.store {
+                        Some(_) => "\n\n",
+                        None => "",
+                    })
+                }
+                ChatItem::Plan(_) if Self::plan_goes_on(&items[..at]) => {
+                    between = between.or(Some(""));
+                }
+                _ => break,
+            }
+        }
+        parts.reverse();
+        parts.concat()
+    }
+
+    /// Whether the turn `before` ends in already had a plan.
+    fn plan_goes_on(before: &[ChatItem]) -> bool {
+        before
             .iter()
-            .rposition(|it| matches!(it, ChatItem::Agent(_)));
-        let Some(last) = last else {
-            return String::new();
-        };
-        let first = items[..last]
-            .iter()
-            .rposition(|it| !matches!(it, ChatItem::Agent(_)))
-            .map_or(0, |at| at + 1);
-        items[first..=last]
-            .iter()
-            .filter_map(|it| match it {
-                ChatItem::Agent(md) => Some(md.source.as_str()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("\n\n")
+            .rev()
+            .take_while(|item| !matches!(item, ChatItem::User(_)))
+            .any(|item| matches!(item, ChatItem::Plan(_)))
     }
 
     /// Whether a prompt went out beyond the first `sent`: what a lead reads

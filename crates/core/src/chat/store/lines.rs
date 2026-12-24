@@ -83,6 +83,13 @@ pub(super) enum Line {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         secs: Option<u64>,
     },
+    /// Where the agent started writing with no turn open.
+    Woke {
+        at: u64,
+        /// How long it ran; absent where it was never seen to end.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        secs: Option<u64>,
+    },
     /// Where the session moved to another agent entry.
     Switched {
         n: u32,
@@ -179,6 +186,10 @@ pub(super) fn restore_line(dir: &Path, line: &Line) -> ChatItem {
             level: NoticeLevel::parse(level),
             detail: detail.clone(),
         },
+        Line::Woke { at, secs } => ChatItem::Woke(crate::chat::model::Woke {
+            at: *at,
+            secs: *secs,
+        }),
         Line::Switched {
             n,
             from,
@@ -370,6 +381,10 @@ fn to_line(chat: &Chat, item: &ChatItem, blobs: &mut Vec<Blob>) -> Option<Line> 
             text: text.clone(),
             level: level.as_str().to_string(),
             detail: detail.clone(),
+        },
+        ChatItem::Woke(woke) => Line::Woke {
+            at: woke.at,
+            secs: woke.secs,
         },
         ChatItem::Switched(note) => Line::Switched {
             n: note.n,
