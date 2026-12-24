@@ -89,7 +89,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   rate-limited notice would not.
 - **The keyboard reaches into the transcript in part**: a cluster's line takes Tab, the other fold
   lines and the activity rows do not, and nothing does off screen.
-- **On X11 a touchpad scrolls as a wheel does**: GPUI tells the two apart on Wayland alone.
+- **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**, deliberately: the removed one matched whole items and
   counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets through the
   Markdown renderer, as cross-block selection does.
@@ -100,7 +100,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   cap opens whole in a dialog.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
-- **A subagent's words all read alike in its float**: its answer has no ink of its own.
+- **A subagent's answer has no ink of its own** in its float.
 - **A turn's closing summary has no renames, test results, undo or suggested commit**: the protocol
   carries none. Its *Deleted* is a guess: an emptied and a removed file arrive alike.
 - **An exit status shows only for a command run through ACP's terminal extension**, or in a
