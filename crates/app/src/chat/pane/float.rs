@@ -161,37 +161,37 @@ impl ChatPane {
         let steps = viewport::StepRows::of_card(key, card.items.len(), &runs, |anchor| {
             read.section_is_open(anchor)
         });
-        let rows = read
-            .card_scroll(
-                key,
-                matches!(standing, Standing::Running | Standing::Waiting),
-            )
-            .show_at(&steps.places, steps.end, |ix| {
-                let (run, part) = steps.rows[ix];
-                let run = &runs[run];
-                match (&run.strip, part) {
-                    (Some(strip), viewport::RowPart::Run) => {
-                        self.cluster_element(run, strip, session, &room, window, cx)
-                    }
-                    (Some(strip), part) => div()
-                        .w_full()
-                        .min_w_0()
-                        .pl(transcript::FOLD_INDENT)
-                        .child(self.step_element(strip, part, session, &room, window, cx))
-                        .into_any_element(),
-                    (None, _) => div()
-                        .v_flex()
-                        .gap_1()
-                        .w_full()
-                        .min_w_0()
-                        .children(
-                            run.members
-                                .iter()
-                                .map(|at| item_element(*at, session, &room, window, cx)),
-                        )
-                        .into_any_element(),
+        let scroll = read.card_scroll(
+            key,
+            matches!(standing, Standing::Running | Standing::Waiting),
+        );
+        let line_h = super::runs::key_line(window) * self.zoom.factor();
+        let rows = scroll.show_at(&steps.places, steps.end, |ix| {
+            let (run, part) = steps.rows[ix];
+            let run = &runs[run];
+            match (&run.strip, part) {
+                (Some(strip), viewport::RowPart::Run) => {
+                    self.cluster_element(run, strip, session, &room, window, cx)
                 }
-            });
+                (Some(strip), part) => div()
+                    .w_full()
+                    .min_w_0()
+                    .pl(transcript::FOLD_INDENT)
+                    .child(self.step_element(strip, part, session, &room, window, cx))
+                    .into_any_element(),
+                (None, _) => div()
+                    .v_flex()
+                    .gap_1()
+                    .w_full()
+                    .min_w_0()
+                    .children(
+                        run.members
+                            .iter()
+                            .map(|at| item_element(*at, session, &room, window, cx)),
+                    )
+                    .into_any_element(),
+            }
+        });
 
         let icon = |id: &'static str, icon: Icon, name: &'static str| {
             crate::controls::action(id)
@@ -310,6 +310,11 @@ impl ChatPane {
                 .debug_selector(|| "subagent-float".into())
                 .key_context("SubagentFloat")
                 .track_focus(&self.float_focus)
+                // Its end is where the keys stop: what lies behind it is not
+                // what is being read.
+                .on_action(move |key: &transcript::Scroll, window, _| {
+                    scroll.travel(key.to, line_h, window);
+                })
                 .on_action(cx.listener(|this, _: &CloseSubagent, window, cx| {
                     this.close_subagent(window, cx)
                 }))

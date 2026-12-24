@@ -16,7 +16,7 @@ use onehand_core::workspace::Workspace;
 
 /// A window whose pane is at its least beside the narrowest rail, a session
 /// shown in it, and the agent's channel.
-fn pane<'a>(
+pub(super) fn pane<'a>(
     name: &str,
     cx: &'a mut TestAppContext,
 ) -> (
@@ -230,7 +230,7 @@ fn the_time_a_prompt_was_sent_stands_over_its_right_edge(cx: &mut TestAppContext
 
 /// Step `i` of a stretch of work, a read or a command in turn, having printed
 /// thirty lines, one of them far wider than any pane.
-fn step(
+pub(super) fn step(
     i: usize,
     status: onehand_core::acp::ToolStatus,
     events: &mut futures::channel::mpsc::Sender<AcpEvent>,
@@ -258,7 +258,7 @@ fn step(
 }
 
 /// `n` steps, the last still running.
-fn work(
+pub(super) fn work(
     n: usize,
     events: &mut futures::channel::mpsc::Sender<AcpEvent>,
     cx: &mut VisualTestContext,
@@ -274,7 +274,7 @@ fn work(
     }
 }
 
-fn say(shell: &Entity<crate::shell::Shell>, words: &str, cx: &mut VisualTestContext) {
+pub(super) fn say(shell: &Entity<crate::shell::Shell>, words: &str, cx: &mut VisualTestContext) {
     use onehand_core::chat::drive::{Code, Origin};
     cx.update(|_, cx| {
         let uid = shell.read(cx).active_session_uid().expect("a session");

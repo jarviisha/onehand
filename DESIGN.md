@@ -158,7 +158,9 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   edges. Its rows fade where more lies past an edge, and its bar shows only while the pointer is
   over it. At its end it follows what arrives; once the reader scrolls up or opens a row in it,
   nothing arriving moves it until they are back at its end: a mark at its foot counts it, *3 new
-  rows*, and a press goes there. In a subagent's float, which scrolls itself the same way, its rows
+  rows*, and a press goes there. Its line takes Tab: Enter opens or closes it; the arrows, Page Up
+  and Down, Home and End scroll its box, and at the box's end the conversation; Escape goes back to
+  the composer. In a subagent's float, which scrolls itself the same way, its rows
   are the float's.
 - **No more than 200 rows of a cluster or a float stand at once, and all can be reached**, each step
   of an opened *Read 300 files* being a row of its own. At a cut

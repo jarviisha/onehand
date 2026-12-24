@@ -205,6 +205,9 @@ pub struct ChatPane {
     float_focus: FocusHandle,
     /// A tab stop for each row the resume picker can list.
     resume_rows: Vec<FocusHandle>,
+    /// The keys last scrolled the conversation, so what held them may have
+    /// gone off the screen with it.
+    travelled: bool,
     /// The float was just opened and takes the keys on its next frame.
     focus_float: bool,
     /// Every session the user has opened, in whatever phase it has reached.
@@ -397,6 +400,7 @@ impl ChatPane {
                 float: None,
                 float_focus: cx.focus_handle(),
                 resume_rows: resume_picker::focus_rows(cx),
+                travelled: false,
                 focus_float: false,
                 conversations: HashMap::new(),
                 host_asks: 0,
@@ -470,6 +474,16 @@ impl ChatPane {
         cx.notify();
     }
 
+    /// Whether the caret is in the composer, for a test.
+    #[cfg(test)]
+    pub(crate) fn composer_focused(&self, window: &Window, cx: &gpui::App) -> bool {
+        self.composer
+            .read(cx)
+            .state
+            .focus_handle(cx)
+            .is_focused(window)
+    }
+
     /// Take focus back from a panel that is being unmounted.
     ///
     /// **A window with nothing focused answers no shortcut at all.** GPUI
@@ -493,6 +507,19 @@ impl ChatPane {
         }
         self.focus_handle.clone().focus(window, cx);
         cx.notify();
+    }
+
+    /// The keyboard was on something that is no longer drawn. The keys that
+    /// scrolled it away go on scrolling, from the pane itself; anything else
+    /// is [`Self::reclaim_focus`]'s.
+    pub fn catch_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match std::mem::take(&mut self.travelled) {
+            true => {
+                self.focus_handle.clone().focus(window, cx);
+                cx.notify();
+            }
+            false => self.reclaim_focus(window, cx),
+        }
     }
 
     /// Told by the shell when a shell starts or dies on the active project.
@@ -674,12 +701,31 @@ impl Render for ChatPane {
     /// itself: an inner focusable takes the click first and stops it.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let zoom = self.zoom;
+        let line_h = runs::key_line(window) * zoom.factor();
         self.track_turn(window, cx);
         let body = self.body(window, cx);
         let pane = div()
             .size_full()
             .track_focus(&self.focus_handle)
             .key_context("Chat")
+            // Past what scrolls by itself, and with the keyboard on nothing
+            // that does. Over a page, each key is left be.
+            .on_action(
+                cx.listener(move |pane: &mut Self, key: &transcript::Scroll, _, cx| {
+                    match pane.travel(key.to, line_h) {
+                        true => cx.notify(),
+                        false => cx.propagate(),
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|pane: &mut Self, _: &transcript::ToComposer, window, cx| {
+                    match pane.composer_drawn {
+                        true => pane.focus_composer(window, cx),
+                        false => cx.propagate(),
+                    }
+                }),
+            )
             // The pinned card's answers with the modifier, wherever the
             // keyboard is in the conversation.
             .on_action(

@@ -83,8 +83,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
   said nowhere: a desktop notice would repeat at every reconnection attempt; a header mark or a
   rate-limited notice would not.
-- **The keyboard barely reaches into the transcript.** Fold lines and activity rows take no
-  focus; buttons take Tab only while drawn, since the list draws only visible rows.
+- **The keyboard reaches into the transcript in part.** A cluster's line takes Tab; the other fold
+  lines and the activity rows do not. All of it only while drawn: the list draws visible rows.
 - **On X11 a touchpad scrolls as a wheel does**: GPUI tells the two apart on Wayland alone.
 - **There is no search in the transcript**, deliberately: the removed one matched whole items and
   counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets through the

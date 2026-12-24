@@ -255,6 +255,8 @@ pub struct Viewport {
     scroll_hooked: bool,
     /// The prompt held at the top of the panel, while one is.
     hold: Option<Hold>,
+    /// How much of the panel's foot the composer lies over, as last asked for.
+    floor: Pixels,
     /// The newest prompt the layout has drawn, which is how the next one is
     /// spotted.
     ///
@@ -788,6 +790,7 @@ impl Viewport {
     /// The list state, brought back into step with the plan.
     pub fn list_state(&mut self, busy: bool, room: TopRoom) -> ListState {
         let count = self.plan.len();
+        self.floor = room.floor;
         self.settle_hold(room);
         let held = self.hold.as_ref().and_then(|hold| self.run_of(hold.prompt));
         let (state, known) = self.list.get_or_insert_with(|| {
@@ -956,6 +959,30 @@ impl Viewport {
             return;
         }
         self.release(&state, None);
+    }
+
+    /// Scroll where a key says, by lines `line` apart.
+    pub fn travel(&mut self, to: onehand_ui::Travel, line: Pixels) {
+        use onehand_ui::Travel;
+        let Some((state, _)) = &self.list else {
+            return;
+        };
+        // What the composer lies over is not read.
+        let page = state.viewport_bounds().size.height - self.floor;
+        match to.distance(page, line) {
+            Some(by) => {
+                // Through the list as its bar moves it, which knows the end
+                // from the middle; by no more than it has measured past the
+                // edge, since a row it has not counts for nothing.
+                let by = by.clamp(-OVERDRAW, OVERDRAW);
+                let end = state.max_offset_for_scrollbar().y.max(px(0.));
+                let now = (-state.scroll_px_offset_for_scrollbar().y).min(end);
+                let to = (now + by).clamp(px(0.), end);
+                state.set_offset_from_scrollbar(gpui::point(px(0.), -to));
+            }
+            None if to == Travel::End => self.jump_to_latest(),
+            None => state.scroll_to(ListOffset::default()),
+        }
     }
 
     /// Which run draws `target`.

@@ -70,6 +70,16 @@ impl ChatSession {
             .clone()
     }
 
+    /// What the line of the cluster anchored at `anchor` takes the keyboard
+    /// with, kept here so it outlives the row, which is drawn anew each frame.
+    pub fn cluster_focus(&self, anchor: TranscriptItemId, cx: &gpui::App) -> gpui::FocusHandle {
+        self.line_focus
+            .borrow_mut()
+            .entry(anchor)
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
+    }
+
     /// Where the float on subagent `card` is scrolled to, made as a cluster's
     /// is. Its clusters have no box of their own: their rows are the float's.
     pub fn card_scroll(&self, card: u64, going: bool) -> onehand_ui::RowScroll {
@@ -244,6 +254,7 @@ impl ChatSession {
         self.item_open.clear();
         self.out_open.clear();
         self.row_scroll.borrow_mut().clear();
+        self.line_focus.borrow_mut().clear();
         self.fold_changed();
     }
 }
