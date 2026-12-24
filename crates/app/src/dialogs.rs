@@ -501,7 +501,9 @@ impl BaseField {
         cx: &App,
         then: impl Fn(&mut Shell, StartFrom, &mut Context<Shell>) + 'static,
     ) -> gpui::Div {
-        let about = match (self.choices.fetched(&self.from), self.fetching) {
+        let key = gpui::SharedString::from(format!("{}-{}-fetch", handle.entity_id(), self.id));
+        let says = onehand_ui::wait::waiting(key, self.fetching, cx);
+        let about = match (self.choices.fetched(&self.from), says) {
             (Some(name), true) => format!("Fetching {name}…"),
             (Some(_), false) => "Where its new branch starts, fetched first".to_string(),
             (None, _) => "Where its new branch starts".to_string(),

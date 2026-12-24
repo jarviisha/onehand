@@ -21,6 +21,7 @@ use gpui::{AnyView, App, Window};
 /// Where a mode's files are, re-exported so a mode that reads none of them
 /// still names the type its `set_root` is handed without depending on core.
 pub use onehand_core::disk::Disk;
+pub use onehand_core::editor::neovim::Neovim;
 pub use onehand_core::workbench::{
     Ask, ModeId, Request, TERMINAL_KEY_CONTEXT, WORKBENCH_KEY_CONTEXT, WorkbenchModeSpec,
 };
@@ -91,6 +92,13 @@ pub trait WorkbenchMode {
     /// away, which the shell asks before it removes a project.
     fn unsaved(&self, _root: &Path, _cx: &App) -> usize {
         0
+    }
+
+    /// The Neovims this mode keeps running, each to be asked off the UI
+    /// thread what it holds edited and not saved, which [`Self::unsaved`]
+    /// cannot say.
+    fn neovims(&self, _cx: &App) -> Vec<Neovim> {
+        Vec::new()
     }
 
     /// The processes this mode keeps running, each with what a person calls

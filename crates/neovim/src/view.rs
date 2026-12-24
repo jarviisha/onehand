@@ -15,9 +15,22 @@ use onehand_ui::Layout;
 use onehand_ui::Paint as _;
 use onehand_ui::Short as _;
 use onehand_ui::{action, hint, status_ink, status_line};
-use onehand_workbench::{Ask, Asker};
+use onehand_workbench::{Ask, Asker, Neovim};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+/// A Neovim in its grid, and how it is asked what it holds.
+struct Running {
+    tab: PtyTab,
+    neovim: Neovim,
+}
+
+impl Drop for Running {
+    /// One that is killed leaves its socket behind.
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.neovim.server);
+    }
+}
 
 pub(crate) struct NeovimView {
     root: Option<PathBuf>,
@@ -27,7 +40,7 @@ pub(crate) struct NeovimView {
     /// quick editor's buffers are — closing the panel is putting work aside,
     /// not discarding it. It ends when the project root leaves the workspace,
     /// or when the window does.
-    tabs: HashMap<PathBuf, PtyTab>,
+    tabs: HashMap<PathBuf, Running>,
     /// The reading size for the grid.
     ///
     /// A font size and not the panel's rem scale: the grid is *measured* from a
@@ -70,11 +83,18 @@ impl NeovimView {
         })
     }
 
+    /// Each Neovim running, to be asked what it holds.
+    pub(crate) fn neovims(&self) -> Vec<Neovim> {
+        (self.tabs.values())
+            .map(|running| running.neovim.clone())
+            .collect()
+    }
+
     /// Each Neovim running, by its process id.
     pub(crate) fn processes(&self) -> Vec<onehand_ui::Process> {
         self.tabs
             .values()
-            .filter_map(|tab| {
+            .filter_map(|Running { tab, .. }| {
                 Some(onehand_ui::Process {
                     what: "A Neovim".to_string(),
                     pid: tab.process_id()?,
@@ -86,7 +106,7 @@ impl NeovimView {
     /// Which folders nothing may be typed into now, whole.
     pub(crate) fn set_locked(&mut self, locks: &HashMap<PathBuf, String>) {
         self.locked = locks.clone();
-        for (root, tab) in &self.tabs {
+        for (root, Running { tab, .. }) in &self.tabs {
             tab.set_locked(self.locked.contains_key(root));
         }
     }
@@ -125,9 +145,10 @@ impl NeovimView {
             return;
         }
         let ask = self.ask.clone();
+        let neovim = Neovim::on(&root);
         let spawned = spawn_pty(
             &root,
-            Program::Neovim,
+            Program::Neovim(&neovim.server),
             self.font_size,
             onehand_ui::dock_surface(cx),
             cx,
@@ -136,7 +157,7 @@ impl NeovimView {
         match spawned {
             Ok(tab) => {
                 tab.set_locked(self.locked.contains_key(&root));
-                self.tabs.insert(root, tab);
+                self.tabs.insert(root, Running { tab, neovim });
                 self.status = None;
             }
             Err(e) => self.status = Some(e),
@@ -159,7 +180,7 @@ impl NeovimView {
     /// collected too, and reaped rather than left a zombie.
     pub(crate) fn reap(&mut self, cx: &mut Context<Self>) -> bool {
         let before = self.tabs.len();
-        self.tabs.retain(|_, tab| !tab.finished());
+        self.tabs.retain(|_, running| !running.tab.finished());
         let reaped = self.tabs.len() != before;
         if reaped {
             cx.notify();
@@ -170,7 +191,7 @@ impl NeovimView {
     /// Re-measure a live grid at a new reading size.
     pub(crate) fn set_font_size(&mut self, size: Pixels, cx: &mut Context<Self>) {
         self.font_size = size;
-        for tab in self.tabs.values() {
+        for Running { tab, .. } in self.tabs.values() {
             tab.set_font_size(size, cx);
         }
         cx.notify();
@@ -184,8 +205,8 @@ impl NeovimView {
     /// focused here, since focusing needs the window and reading the handle
     /// needs this view — and holding both at once is one borrow too many.
     pub(crate) fn caret(&self, cx: &App) -> Option<FocusHandle> {
-        let tab = self.root.as_ref().and_then(|root| self.tabs.get(root))?;
-        Some(tab.view().read(cx).focus_handle().clone())
+        let running = self.root.as_ref().and_then(|root| self.tabs.get(root))?;
+        Some(running.tab.view().read(cx).focus_handle().clone())
     }
 
     /// Recolour a live grid after an app appearance change.
@@ -200,7 +221,7 @@ impl NeovimView {
         }
         self.theme = current;
         let colors = terminal_palette(onehand_ui::dock_surface(cx), cx);
-        for tab in self.tabs.values() {
+        for Running { tab, .. } in self.tabs.values() {
             tab.set_palette(colors.clone(), cx);
         }
     }
@@ -239,7 +260,7 @@ impl NeovimView {
             return hint("No project selected", cx);
         };
 
-        let Some(tab) = self.tabs.get(&root) else {
+        let Some(Running { tab, .. }) = self.tabs.get(&root) else {
             // The button and not an automatic spawn, for the same reason
             // switching to this mode does not spawn: arriving at a tab should
             // not start a process. It also gives the failure somewhere to be

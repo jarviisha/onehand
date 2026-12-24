@@ -18,20 +18,9 @@ use std::path::{Path, PathBuf};
 /// What it does to its checkout, as whoever meets it is told.
 const MAKING: &str = "a new branch is being checked out";
 
-/// Why a new branch is not checked out in `top` over what is edited there and
-/// not saved, in any window: git knows nothing of it.
-fn unsaved(top: &Path, cx: &App) -> Option<String> {
-    match crate::shell::cleanup::open_anywhere(top, cx).unsaved {
-        0 => None,
-        1 => Some("1 file from here is edited and not saved: save or close it first".to_string()),
-        n => Some(format!(
-            "{n} files from here are edited and not saved: save or close them first"
-        )),
-    }
-}
-
 /// The worktree at `folder`, as core is asked about it, with the folders and
-/// the issues of every project kept here.
+/// the issues of every project kept here, and the Neovims of every window.
+/// From inside no shell's own update, as it reads them all.
 fn place(folder: &Path, cx: &App) -> Place {
     Place {
         folder: folder.to_path_buf(),
@@ -39,6 +28,9 @@ fn place(folder: &Path, cx: &App) -> Place {
             .projects
             .folders_here()
             .cloned()
+            .collect(),
+        neovims: (crate::windows::live(cx).iter())
+            .flat_map(|(_, shell)| shell.read(cx).workbench.read(cx).neovims(cx))
             .collect(),
         issues: (Shared::global(cx).projects.iter())
             .filter_map(|project| Some(onehand_core::board::local(project).ok()?.1))
@@ -85,7 +77,6 @@ impl Shell {
         from: StartFrom,
         cx: &mut Context<Self>,
     ) {
-        let place = place(&folder, cx);
         let Some(draft) = self.worktree_draft.as_mut() else {
             return;
         };
@@ -103,12 +94,17 @@ impl Shell {
                     async move { top_blocking(&folder) }
                 })
                 .await;
-            let unsaved = |cx: &App| unsaved(&top, cx);
+            // What is edited and not saved, in any window: a Neovim's is asked
+            // of it by core.
+            let unsaved = |cx: &App| {
+                in_place::edited_refuses(crate::shell::cleanup::open_anywhere(&top, cx).unsaved)
+            };
             // Taken and let go at once: whether it could be taken now.
             let free = change(&folder, MAKING, unsaved, || Ok(()), |(), _| (), cx).await;
             let settled = match free {
                 Err(why) => Err(why.into()),
                 Ok(()) => {
+                    let place = cx.update(|cx| place(&folder, cx));
                     let (branch, flag) = (branch.clone(), flag.clone());
                     cx.background_executor()
                         .spawn(async move {
@@ -122,8 +118,9 @@ impl Shell {
             let Ok(Some(start)) = start else {
                 return;
             };
-            // Read again: a project may have taken in a folder meanwhile.
-            let place = cx.update(|cx| self::place(&folder, cx));
+            // Read again: a project may have taken in a folder meanwhile, or
+            // a Neovim been started.
+            let place = cx.update(|cx| place(&folder, cx));
             // Once git is asked it runs to its end, and what it made is
             // recorded whatever became of the window it was asked in.
             let work = move || in_place::switch_blocking(&place, branch, start);

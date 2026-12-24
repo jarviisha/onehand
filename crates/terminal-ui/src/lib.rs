@@ -28,11 +28,11 @@ const SCROLLBACK: usize = 2000;
 /// reaping below are the same question whichever program it is, and answering
 /// them twice is how the two answers start to differ.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Program {
+pub enum Program<'a> {
     /// The user's login shell.
     Shell,
-    /// Neovim, opened on a project root.
-    Neovim,
+    /// Neovim, opened on a project root and listening at this socket.
+    Neovim(&'a Path),
 }
 
 /// One live terminal: its grid and, for a PTY of this machine, the child and
@@ -268,7 +268,7 @@ impl TerminalThemeKey {
 /// told is *which* file. It is a plain `nvim` and not `$EDITOR` — this is the
 /// Neovim key, and honouring `$EDITOR` would make it open `vi` or `nano` for
 /// someone who set that variable years ago for `git commit`.
-fn command(program: Program) -> Result<(CommandBuilder, SharedString), String> {
+fn command(program: Program<'_>) -> Result<(CommandBuilder, SharedString), String> {
     match program {
         Program::Shell => {
             let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
@@ -278,14 +278,17 @@ fn command(program: Program) -> Result<(CommandBuilder, SharedString), String> {
                 .unwrap_or_else(|| shell.clone());
             Ok((CommandBuilder::new(&shell), label.into()))
         }
-        Program::Neovim => {
+        Program::Neovim(server) => {
             let found = std::env::var_os("PATH")
                 .into_iter()
                 .flat_map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
                 .map(|dir| dir.join("nvim"))
                 .find(|candidate| candidate.is_file())
                 .ok_or_else(|| "Neovim is not installed, or `nvim` is not on PATH".to_string())?;
-            Ok((CommandBuilder::new(found), "nvim".into()))
+            let mut command = CommandBuilder::new(found);
+            command.arg("--listen");
+            command.arg(server);
+            Ok((command, "nvim".into()))
         }
     }
 }
@@ -302,7 +305,7 @@ fn command(program: Program) -> Result<(CommandBuilder, SharedString), String> {
 /// `on_exit` runs once the child is gone (see [`grid`]).
 pub fn spawn_pty(
     cwd: &PathBuf,
-    program: Program,
+    program: Program<'_>,
     font_size: gpui::Pixels,
     surface: gpui::Hsla,
     cx: &mut App,
