@@ -1,4 +1,4 @@
-use super::{DiffRow, diff_rows, line_counts};
+use super::{DiffRow, diff_rows, line_counts, side};
 use gpui::TestAppContext;
 
 /// Files drawn one after another spend one budget, a line each, a skipped
@@ -21,7 +21,7 @@ fn files_share_one_budget_of_lines(cx: &mut TestAppContext) {
     });
 }
 
-/// A change of no lines draws no counts; one side alone draws them.
+/// A change of no lines draws no counts, and a side of none is not said.
 #[gpui::test]
 fn no_counts_where_no_line_changed(cx: &mut TestAppContext) {
     cx.update(crate::init);
@@ -29,4 +29,6 @@ fn no_counts_where_no_line_changed(cx: &mut TestAppContext) {
         assert!(line_counts(0, 0, cx).is_none());
         assert!(line_counts(0, 3, cx).is_some());
     });
+    assert_eq!(side("−", 0), None);
+    assert_eq!(side("−", 3).as_deref(), Some("−3"));
 }

@@ -7,7 +7,7 @@ use gpui::{AnyElement, App, Div, IntoElement as _, ParentElement as _, Styled as
 use onehand_core::diff::Row as DiffRow;
 
 /// One diff, a row per line: a muted line number, the sign, and the text,
-/// added and removed lines on their state's ink thinned to a fill.
+/// added and removed lines on a fill of their state's hue.
 ///
 /// The number is the line's in the file as it is now, so a removed line has
 /// none and a skipped run moves the count on by what it skipped.
@@ -17,7 +17,8 @@ use onehand_core::diff::Row as DiffRow;
 /// says nothing.
 ///
 /// `budget` is the lines still to draw, less what this drew: several files
-/// share one. The box they lie in sets their face and size.
+/// share one. The box they lie in sets their face, and the size of all but a
+/// skipped run's line.
 pub fn diff_rows(hunks: &[DiffRow], budget: &mut usize, fresh: bool, cx: &App) -> Vec<AnyElement> {
     let status = crate::status_ink(cx);
     let muted = cx.palette().muted_foreground;
@@ -111,13 +112,14 @@ pub fn line_counts(added: usize, removed: usize, cx: &App) -> Option<Div> {
             .flex_none()
             .whitespace_nowrap()
             .font_family(cx.palette().mono_font_family.clone())
-            .children(
-                (added > 0).then(|| div().text_color(status.success).child(format!("+{added}"))),
-            )
-            .children(
-                (removed > 0).then(|| div().text_color(status.danger).child(format!("−{removed}"))),
-            ),
+            .children(side("+", added).map(|words| div().text_color(status.success).child(words)))
+            .children(side("−", removed).map(|words| div().text_color(status.danger).child(words))),
     )
+}
+
+/// One side's count as it is said, nothing for a side with no lines.
+fn side(sign: &str, lines: usize) -> Option<String> {
+    (lines > 0).then(|| format!("{sign}{lines}"))
 }
 
 #[cfg(test)]
