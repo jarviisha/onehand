@@ -269,6 +269,11 @@ impl Project {
         Some(worktree.build_pin.as_ref())
     }
 
+    /// Its own folder and each of its worktrees'.
+    fn folders(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.path).chain(self.worktrees.iter().map(|w| &w.path))
+    }
+
     /// Each folder pinned to `host` and not yet marked removed.
     pub(crate) fn folders_pinned_to(&self, host: &HostName) -> Vec<PathBuf> {
         let live = |pin: &Option<BuildPin>| matches!(pin, Some(BuildPin::Host { host: on, removed: false }) if on == host);
@@ -321,17 +326,20 @@ impl Projects {
         self.0.values()
     }
 
+    /// Every folder a project here has, its own and its worktrees'.
+    pub fn folders_here(&self) -> impl Iterator<Item = &PathBuf> {
+        self.iter()
+            .filter(|project| project.host.is_none())
+            .flat_map(Project::folders)
+    }
+
     /// The names of the projects here, but `except`, that have a folder, their
     /// own or a worktree's, inside the checkout at `top`: what keeps it from
     /// being removed for one of them alone.
     pub fn sharing(&self, top: &Path, except: Option<&ProjectId>) -> Vec<String> {
         self.iter()
             .filter(|project| Some(&project.id) != except && project.host.is_none())
-            .filter(|project| {
-                std::iter::once(&project.path)
-                    .chain(project.worktrees.iter().map(|w| &w.path))
-                    .any(|path| path.starts_with(top))
-            })
+            .filter(|project| project.folders().any(|path| path.starts_with(top)))
             .map(|project| project.name.clone())
             .collect()
     }

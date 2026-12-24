@@ -130,7 +130,7 @@ async fn begin(
                     Seat {
                         name,
                         folders: session.folders_here(),
-                        works: session.chat().running(),
+                        works: session.chat().at_work(),
                     }
                 })
                 .collect();
