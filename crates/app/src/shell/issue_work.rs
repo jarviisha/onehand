@@ -37,6 +37,11 @@ impl Owed {
         }
     }
 
+    /// Its number in that file.
+    pub(super) fn number(&self) -> u64 {
+        self.number
+    }
+
     /// The issues file it is kept in.
     pub(super) fn file(&self) -> &Path {
         &self.kept.file

@@ -180,6 +180,7 @@ fn turning_a_column_to_a_persons_refuses_while_a_task_works_there(cx: &mut TestA
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         };
         let task = onehand_core::task::Task::new("busy".into(), template, brief, setup);
         crate::task::hold_place(task, handle, cx);

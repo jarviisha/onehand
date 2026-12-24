@@ -6,7 +6,7 @@
 
 use super::{Act, Around, Delivered, Held, PrSeen, Stand, Work};
 use crate::board::line::Line;
-use crate::connector::PrState;
+use crate::connector::{PrState, PullRequest};
 use crate::issues::pulls::Lookup;
 use crate::issues::standing::Standing;
 use crate::task::Group;
@@ -485,9 +485,11 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
         (PrSeen::Unread, None) if work.is_some_and(|work| work.opened_pull_request) => {
             row(Some("Pull request opened, not read yet".into()), None, back)
         }
-        (PrSeen::Unread | PrSeen::Read(None), None) if several(done).is_some() => {
-            let fit = several(done).unwrap_or_default();
-            let said = format!("Finished: {fit} pull requests fit");
+        (PrSeen::Unread | PrSeen::Read(None), None) if !offered(done).is_empty() => {
+            let said = match offered(done) {
+                [one] => format!("Finished: is #{} its pull request?", one.number),
+                fit => format!("Finished: {} pull requests fit", fit.len()),
+            };
             row(Some(said), Some(Act::LinkPull), back)
         }
         (PrSeen::Unread | PrSeen::Read(None), None) => {
@@ -495,7 +497,7 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
                 Some(Lookup::Failed(why)) => {
                     format!("Finished, looking for its pull request failed: {why}")
                 }
-                Some(Lookup::None | Lookup::One(_) | Lookup::Several(_)) | None => {
+                Some(Lookup::None | Lookup::One(_) | Lookup::Offered(_)) | None => {
                     "Finished, no pull request".into()
                 }
             });
@@ -537,12 +539,12 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
     }
 }
 
-/// How many pull requests fit what `done` delivered, when that is for a person
-/// to pick from.
-fn several(done: Delivered<'_>) -> Option<usize> {
-    match done.looked.filter(|_| done.pull.is_none())? {
-        Lookup::Several(found) => Some(found.len()),
-        Lookup::None | Lookup::One(_) | Lookup::Failed(_) => None,
+/// The pull requests that may be what `done` delivered, for a person to
+/// confirm or pick from.
+fn offered(done: Delivered<'_>) -> &[PullRequest] {
+    match done.looked.filter(|_| done.pull.is_none()) {
+        Some(Lookup::Offered(found)) => found,
+        Some(Lookup::None | Lookup::One(_) | Lookup::Failed(_)) | None => &[],
     }
 }
 
@@ -552,7 +554,7 @@ fn several(done: Delivered<'_>) -> Option<usize> {
 fn on_result(done: Delivered<'_>, pr: PrSeen<'_>) -> Vec<Act> {
     let merged = pr.pull().is_some_and(|pr| pr.state == PrState::Merged);
     let closes = done.closes.filter(|_| done.pull.is_some() && !merged);
-    let link = several(done).is_none().then_some(Act::LinkPull);
+    let link = offered(done).is_empty().then_some(Act::LinkPull);
     (link.into_iter())
         .chain(closes.map(|on| match on {
             true => Act::KeepWhenMerged,

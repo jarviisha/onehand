@@ -99,6 +99,7 @@ fn task(id: &str, project: &str, step: usize, outcome: Option<Outcome>) -> Task 
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     };
     let mut task = Task::new(id.into(), template(Place::Worktree), brief, setup);
     task.origin = Some(Origin::Board {

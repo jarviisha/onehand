@@ -118,6 +118,7 @@ pub(crate) fn with_setup(setup: &Setup, workflow: Result<Template, String>, cx: 
         native: spec.and_then(|spec| config::native_of(&shared.settings.agents, &spec.name)),
         has_check: setup.check.is_some(),
         in_git: true,
+        no_base: false,
         forge: setup.forge.as_deref().map(|name| forge_named(name, cx)),
         queued_behind: None,
         shared_checkout: None,

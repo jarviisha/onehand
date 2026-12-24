@@ -151,7 +151,7 @@ pub(super) fn picker_rows(
         Overlay::Effort => Some(effort_rows(session, cx)),
         Overlay::Fast => Some(fast_rows(session, cx)),
         Overlay::Add => Some(add_rows(session, cx)),
-        Overlay::Branch => Some(branch_rows()),
+        Overlay::Branch => Some(branch_rows(session, cx)),
         Overlay::Completion | Overlay::Attachments => None,
     }
 }

@@ -935,7 +935,9 @@ fn told_a_project_relabels_its_row_and_tells_its_folders_again() {
     p.worktrees.push(crate::project::Worktree {
         path: "/code/a-y".into(),
         branch: "y".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -1112,7 +1114,9 @@ fn with_worktree(path: &str) -> crate::project::Project {
     p.worktrees.push(crate::project::Worktree {
         path: format!("{path}-x").into(),
         branch: "x".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -1382,7 +1386,9 @@ fn a_worktree_the_record_drops_is_let_go_of_unless_a_session_runs_there() {
     p.worktrees.push(crate::project::Worktree {
         path: "/code/a-y".into(),
         branch: "y".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
         build_pin: None,

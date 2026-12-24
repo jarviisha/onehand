@@ -202,13 +202,18 @@ fn row(handle: &Entity<Shell>, project: &Project, idx: usize, line: &Line, cx: &
         }
     };
     let control = match line.kind {
-        // *Remove worktree…* behind the row's ⋯, as a past conversation's
-        // *Delete…* is.
+        // *New branch here…* where it takes one and *Remove worktree…*
+        // behind the row's ⋯, as a past conversation's *Delete…* is.
         Kind::Recorded { .. } => {
-            let remove = Rc::new(ask(WorktreeAct::Remove(folder.clone())))
-                as Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-            let acts: Rc<[onehand_ui::RowAct]> =
-                Rc::new([onehand_ui::RowAct::new("Remove worktree…", remove).danger()]);
+            let act = |label: &'static str, act| {
+                let press = Rc::new(ask(act)) as Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+                onehand_ui::RowAct::new(label, press)
+            };
+            let acts: Rc<[onehand_ui::RowAct]> = (project.takes_new_branch(&folder))
+                .map(|_| act("New branch here…", WorktreeAct::NewBranch(folder.clone())))
+                .into_iter()
+                .chain([act("Remove worktree…", WorktreeAct::Remove(folder.clone())).danger()])
+                .collect();
             // A folder going is pinned no more.
             let pin = (!removing)
                 .then(|| crate::chat::pane::pin_picker(project, &folder, idx, cx))

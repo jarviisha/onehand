@@ -211,11 +211,12 @@ impl ChatPane {
     }
 
     /// Whether session `uid` has a failed turn whose prompt can go again:
-    /// not while its agent is still owed the conversation.
+    /// not while its agent is still owed the conversation, nor while its
+    /// checkout is being changed.
     pub fn can_resend(&self, uid: u64, cx: &App) -> bool {
         self.session_of(uid).is_some_and(|session| {
             let chat = session.read(cx).chat();
-            chat.resend_text().is_some() && !chat.carrying_on_waits()
+            chat.resend_text().is_some() && chat.carrying_on_waits().is_none()
         })
     }
 

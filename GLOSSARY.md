@@ -19,11 +19,14 @@ The folder a project was added from. Renaming the project leaves it as it is.
 _Avoid_: root, home
 
 **Worktree**:
-A further checkout of a project folder's repository, recorded in the project with its branch and
-what cut it: a split, a run, a worker, or git listing one onehand did not cut. One the project
+A further checkout of a project folder's repository, recorded in the project with its branch, the
+issue that was cut for, where it started, and what cut it: a split, a run, a worker, or git listing one onehand did not cut. One the project
 records that git no longer lists is *missing*; one git lists that no project records is offered to
 the project whose folder it holds.
 _Avoid_: clone, copy
+
+**Base branch**:
+The branch a new branch starts from: `origin`'s default unless one is chosen.
 
 **Session**:
 One conversation with one agent on one project, carried over the Agent Client Protocol. A run
@@ -251,12 +254,13 @@ _Avoid_: baseline, checkpoint, snapshot (that is what a build carries to a host)
 **Place**:
 Where a run's work happens: the checkout the project is open on, left uncommitted, or a new
 branch in a worktree of its own, committed there. Also what the queue locks: the checkout git sees
-(its canonical top level, or a folder's own path outside git), held by one task at a time.
+(its canonical top level, or a folder's own path outside git), held by one task, or a change of
+onehand's to that checkout, at a time.
 _Avoid_: mode, target
 
 **Queued**:
-A task waiting for its place while another task works there. It starts by itself, first in first
-out, once that task's work has stopped; *Stop* calls the start off.
+A task waiting for its place while it is taken. It starts by itself, first in first out, once the
+place is free; *Stop* calls the start off.
 _Avoid_: pending, scheduled
 
 **Check command**:

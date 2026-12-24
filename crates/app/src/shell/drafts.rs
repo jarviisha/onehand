@@ -1,11 +1,21 @@
 use super::Shell;
 use super::storage::pick_folder;
 use gpui::{App, BorrowAppContext as _, Context, Window};
+use onehand_core::base::{self, Choices, Point, StartFrom, UnderWay};
+use onehand_core::git::worktree::removal::top_blocking;
 use onehand_core::git::{branch, repo, worktree};
-use onehand_core::project::{MadeBy, Worktree};
+use onehand_core::project::Worktree;
+use onehand_core::project::split::{self, Unsettled, Wanted, WayOn};
 use onehand_core::workspace::{self};
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+mod here;
+
+/// What *Rename branch* does to its checkout, as whoever meets it is told.
+const RENAMING: &str = "the branch is being renamed";
 
 /// A worktree being set up: which project is being split, where its second
 /// checkout goes, and how the last attempt went.
@@ -90,6 +100,9 @@ fn dismiss<D: std::ops::Deref<Target = Draft>>(
 /// A `git branch -m` waiting on a name.
 pub struct BranchDraft {
     pub form: Draft,
+    /// The folder it is checked out in: the project's own, or the worktree
+    /// the session on screen is in.
+    pub folder: PathBuf,
     /// What the branch is called now, which is what the form is about and what
     /// its field opens on.
     pub from: String,
@@ -111,6 +124,9 @@ impl std::ops::DerefMut for BranchDraft {
 
 pub struct WorktreeDraft {
     pub form: Draft,
+    /// The worktree the branch is checked out in, with the one it stands on:
+    /// *New branch here…*. `None` for a worktree of its own.
+    pub here: Option<(PathBuf, String)>,
     /// That project's label, for saying out loud what is being split.
     pub label: String,
     /// The repository the project sits in, which is what git will actually
@@ -127,6 +143,29 @@ pub struct WorktreeDraft {
     /// A folder the user chose to put the worktree under. `None` ⇒ beside the
     /// repository it came from, which is what `onehand_core::git::worktree` decides.
     pub parent: Option<PathBuf>,
+    /// What the person picked for the new branch to start from; `None` for
+    /// what the project says.
+    pub from: Option<StartFrom>,
+    /// What it may start from; `None` until the repository was read.
+    pub bases: Option<Choices>,
+    /// The one way on past what [`Draft::error`] says, and gone with it.
+    pub way: Option<WayOn>,
+    /// The branch it starts from being fetched, the part of the work that can
+    /// be called off.
+    pub fetching: Option<UnderWay>,
+}
+
+impl WorktreeDraft {
+    /// What the new branch starts from, as picked or as the project says.
+    pub fn start_from(&self, cx: &App) -> StartFrom {
+        (self.from.clone()).unwrap_or_else(|| crate::projects::start_from(&self.root, cx))
+    }
+
+    /// What was refused is being answered.
+    pub(super) fn answered(&mut self) {
+        self.form.error = None;
+        self.way = None;
+    }
 }
 
 impl std::ops::Deref for WorktreeDraft {
@@ -140,18 +179,6 @@ impl std::ops::Deref for WorktreeDraft {
 impl std::ops::DerefMut for WorktreeDraft {
     fn deref_mut(&mut self) -> &mut Draft {
         &mut self.form
-    }
-}
-
-/// The worktree at `dir` on `branch`, split off here from `from`.
-pub(super) fn split_worktree(dir: PathBuf, branch: String, from: Option<String>) -> Worktree {
-    Worktree {
-        path: dir,
-        branch,
-        from,
-        made_by: MadeBy::Split,
-        offload: None,
-        build_pin: None,
     }
 }
 
@@ -176,16 +203,37 @@ impl Shell {
             return;
         };
         let label = self.window.workspace.roots[root_idx].label.clone();
-        self.remember_focus(window, cx);
-        self.worktree_branch.set_value("", window, cx);
         // Where the project puts its worktrees, set on its page; beside the
         // repository with none.
         let parent = crate::projects::of(&root, cx).and_then(|project| project.worktree_parent);
+        self.open_worktree_form(root, label, parent, None, window, cx);
+    }
+
+    /// Put the form up for a branch of the project at `root`: in a worktree
+    /// of its own, or in the one of `here`.
+    fn open_worktree_form(
+        &mut self,
+        root: PathBuf,
+        label: String,
+        parent: Option<PathBuf>,
+        here: Option<(PathBuf, String)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.remember_focus(window, cx);
+        self.worktree_branch.set_value("", window, cx);
+        // What it starts from is read where it will be checked out.
+        let folder = here.as_ref().map(|(folder, _)| folder.clone());
         self.worktree_draft = Some(WorktreeDraft {
             form: Draft::new(root.clone()),
+            here,
             label,
             top: None,
             parent,
+            from: None,
+            bases: None,
+            way: None,
+            fetching: None,
         });
         self.worktree_branch.focus_handle(cx).focus(window, cx);
         cx.notify();
@@ -195,11 +243,19 @@ impl Shell {
         // folder line stays blank until a branch is named -- so it lands well
         // before it is read.
         cx.spawn(async move |shell, cx| {
-            let found = cx
+            let (found, bases) = cx
                 .background_executor()
                 .spawn({
-                    let root = root.clone();
-                    async move { repo::repo_top_blocking(&root) }
+                    let (root, folder) = (root.clone(), folder.clone());
+                    async move {
+                        match folder {
+                            Some(at) => (Some(top_blocking(&at)), base::choices_blocking(&at)),
+                            None => (
+                                repo::repo_top_blocking(&root),
+                                base::choices_blocking(&root),
+                            ),
+                        }
+                    }
                 })
                 .await;
             shell
@@ -208,12 +264,15 @@ impl Shell {
                     // closed and reopened on another project in the meantime,
                     // and a repository answered for one project is not an
                     // answer about another.
-                    if let Some(draft) = shell
-                        .worktree_draft
-                        .as_mut()
-                        .filter(|draft| draft.root == root)
-                    {
+                    if let Some(draft) = shell.worktree_draft.as_mut().filter(|draft| {
+                        draft.root == root
+                            && draft.here.as_ref().map(|(at, _)| at) == folder.as_ref()
+                    }) {
+                        if let (Some((_, was)), Some(now)) = (&mut draft.here, &bases.current) {
+                            was.clone_from(now);
+                        }
                         draft.top = found;
+                        draft.bases = Some(bases);
                         cx.notify();
                     }
                 })
@@ -234,34 +293,25 @@ impl Shell {
     /// this one is editing something that does, and a blank field would make the
     /// user retype the part they are keeping to change the part they are not.
     pub fn begin_branch_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // Not on an offloaded project, whose git is its host's to write.
-        if !self
-            .window
-            .workspace
-            .active_root()
-            .is_some_and(|r| r.runs_here())
-        {
-            return;
-        }
-        let Some(root) = self
-            .local_root(self.window.workspace.active_root)
-            .map(Path::to_path_buf)
-        else {
+        let workspace = &self.window.workspace;
+        // The branch the chip names, that of the folder on screen; not in an
+        // offloaded one, whose git is its host's to write, nor one that is a
+        // task's to name.
+        let Some(row) = (workspace.active_root()).filter(|r| {
+            let folder = r.folder_on_screen();
+            r.runs_here_in(folder) && crate::projects::branch_acts(folder, cx).0
+        }) else {
             return;
         };
-        let Some(from) = self
-            .window
-            .workspace
-            .git()
-            .get(&root)
-            .map(|status| status.branch.clone())
-        else {
+        let Some(from) = (workspace.git_on_screen(row)).map(|status| status.branch.clone()) else {
             return;
         };
+        let (root, folder) = (row.path.clone(), row.folder_on_screen().to_path_buf());
         self.remember_focus(window, cx);
         self.branch_input.set_value(&from, window, cx);
         self.branch_draft = Some(BranchDraft {
             form: Draft::new(root),
+            folder,
             from,
         });
         self.branch_input.focus_handle(cx).focus(window, cx);
@@ -299,9 +349,9 @@ impl Shell {
         if draft.busy {
             return;
         }
-        let (root, from) = (draft.root.clone(), draft.from.clone());
+        let (root, folder) = (draft.root.clone(), draft.folder.clone());
         let name = self.branch_input.value(cx).trim().to_string();
-        if name == from {
+        if name == draft.from {
             self.branch_draft = None;
             cx.notify();
             return;
@@ -319,16 +369,23 @@ impl Shell {
         cx.notify();
 
         cx.spawn(async move |shell, cx| {
-            let done = {
-                let (root, name) = (root.clone(), name.clone());
-                cx.background_executor()
-                    .spawn(async move { branch::rename_branch_blocking(&root, &name) })
-                    .await
+            let rename = {
+                let (folder, name) = (folder.clone(), name.clone());
+                move || branch::rename_branch_blocking(&folder, &name)
             };
+            // Kept whatever became of the window it was asked in.
+            let keep = {
+                let (folder, name) = (folder.clone(), name.clone());
+                move |was: &String, cx: &mut App| {
+                    crate::projects::branch_renamed(&folder, was, &name, cx)
+                }
+            };
+            let done =
+                crate::checkouts::change(&folder, RENAMING, |_| None, rename, keep, cx).await;
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     match done {
-                        Ok(()) => {
+                        Ok(from) => {
                             // Only the form this was started from, for the
                             // reason the worktree commit says: the form refuses
                             // to close while it is working, so in every ordinary
@@ -405,9 +462,10 @@ impl Shell {
             };
             shell
                 .update(cx, |shell: &mut Self, cx| {
-                    if let Some(draft) = shell.worktree_draft.as_mut() {
+                    // One being made goes where it was asked for.
+                    if let Some(draft) = shell.worktree_draft.as_mut().filter(|draft| !draft.busy) {
                         draft.parent = Some(dir);
-                        draft.error = None;
+                        draft.answered();
                     }
                     cx.notify();
                 })
@@ -416,20 +474,64 @@ impl Shell {
         .detach();
     }
 
-    /// Close the form without creating anything.
+    /// Start the form's new branch from `from`. What is being fetched for a
+    /// start is what it was asked for, so none is taken meanwhile.
+    pub fn pick_worktree_base(&mut self, from: StartFrom, cx: &mut Context<Self>) {
+        if let Some(draft) = self.worktree_draft.as_mut().filter(|draft| !draft.busy) {
+            draft.from = Some(from);
+            draft.answered();
+        }
+        cx.notify();
+    }
+
+    /// Close the form without creating anything, or call its fetch off, the
+    /// form staying as it was written.
     ///
-    /// **Refused while git is working**, and refused here rather than at each
-    /// control, because there are three ways out of this form -- the button,
-    /// Esc, and the dialog's own ✕ -- and a rule held in one of them is a rule
-    /// two ways round it. A `git worktree add` in flight cannot be called back:
-    /// it is a process already writing a checkout to disk. Letting the form go
-    /// would leave that checkout to finish into a workspace with nowhere to put
-    /// it -- a folder that appeared on disk, on a branch, belonging to nothing.
+    /// **Refused while the worktree is made**, and refused here rather than at
+    /// each control, because there are three ways out of this form -- the
+    /// button, Esc, and the dialog's own ✕ -- and a rule held in one of them is
+    /// a rule two ways round it. A `git worktree add` in flight cannot be
+    /// called back: it is a process already writing a checkout to disk. Letting
+    /// the form go would leave that checkout to finish into a workspace with
+    /// nowhere to put it -- a folder that appeared on disk, on a branch,
+    /// belonging to nothing.
     pub fn cancel_worktree(&mut self, cx: &mut Context<Self>) {
+        if let Some(draft) = self.worktree_draft.as_mut()
+            && draft.fetching.take().is_some()
+        {
+            draft.busy = false;
+            return cx.notify();
+        }
         dismiss(&mut self.worktree_draft, cx);
     }
 
-    /// Create the worktree, then adopt it as a project root of its own.
+    /// Create the worktree on a new branch, then adopt it as a project root of
+    /// its own.
+    pub fn commit_worktree(&mut self, cx: &mut Context<Self>) {
+        let Some(from) = self
+            .worktree_draft
+            .as_ref()
+            .map(|draft| draft.start_from(cx))
+        else {
+            return;
+        };
+        self.split_onto(Wanted::New(from), cx);
+    }
+
+    /// Take the way on the form offers past what it was refused.
+    pub fn take_worktree_way(&mut self, cx: &mut Context<Self>) {
+        let way = (self.worktree_draft.as_mut()).and_then(|draft| draft.way.take());
+        let Some(wanted) = way.map(WayOn::wanted) else {
+            return;
+        };
+        // *From* says what it is made from.
+        if let Wanted::New(from) = &wanted {
+            self.pick_worktree_base(from.clone(), cx);
+        }
+        self.split_onto(wanted, cx);
+    }
+
+    /// Make the form's worktree on the branch `wanted`, then adopt it.
     ///
     /// A root, not a mode of the project it came from: a worktree is a whole
     /// second checkout, so its file tree, its terminal, its git status and its
@@ -441,52 +543,77 @@ impl Shell {
     /// error can be shown against the name that caused it, and a dialog that
     /// closed on the press would have to report a failure as a toast about a
     /// folder the user can no longer see the name of.
-    pub fn commit_worktree(&mut self, cx: &mut Context<Self>) {
-        let Some(draft) = self.worktree_draft.as_mut() else {
-            return;
-        };
-        if draft.busy {
-            return;
-        }
+    fn split_onto(&mut self, wanted: Wanted, cx: &mut Context<Self>) {
         let branch = self.worktree_branch.value(cx).trim().to_string();
+        let Some(draft) = (self.worktree_draft.as_mut()).filter(|draft| !draft.busy) else {
+            return;
+        };
+        draft.way = None;
+        // Said at once, with nothing to wait for.
         if let Err(why) = branch::validate_branch(&branch) {
-            if let Some(draft) = self.worktree_draft.as_mut() {
-                draft.refuse(why.to_string());
-            }
-            cx.notify();
-            return;
+            draft.refuse(why);
+            return cx.notify();
         }
-        let Some(dir) = self.worktree_target(cx) else {
-            return;
-        };
-        let Some(draft) = self.worktree_draft.as_mut() else {
-            return;
-        };
-        let root = draft.root.clone();
-        let top = draft.top.clone();
-        let parent = draft.parent.clone();
+        if let Some((folder, _)) = draft.here.clone() {
+            return match wanted {
+                Wanted::New(from) => self.branch_here(folder, branch, from, cx),
+                // Only ever offered for a worktree of its own.
+                Wanted::Standing => {}
+            };
+        }
+        let (root, parent) = (draft.root.clone(), draft.parent.clone());
         draft.start();
+        // Only a new branch waits on one to start from.
+        let new = match wanted {
+            Wanted::Standing => None,
+            Wanted::New(from) => {
+                let going = UnderWay::default();
+                let flag = going.flag();
+                draft.fetching = Some(going);
+                Some((from, flag))
+            }
+        };
         cx.notify();
 
         cx.spawn(async move |shell, cx| {
+            let start = match new {
+                None => None,
+                Some((from, flag)) => {
+                    let settled = {
+                        let (root, branch, parent) = (root.clone(), branch.clone(), parent.clone());
+                        let flag = flag.clone();
+                        cx.background_executor()
+                            .spawn(async move {
+                                let forges = crate::features::connectors();
+                                let parent = parent.as_deref();
+                                split::settle_blocking(&root, &branch, &from, parent, forges, &flag)
+                            })
+                            .await
+                    };
+                    let start = shell.update(cx, |shell, cx| shell.settled(&flag, settled, cx));
+                    let Ok(Some(start)) = start else {
+                        return;
+                    };
+                    Some(start)
+                }
+            };
             let made = {
-                let (root, branch, top) = (root.clone(), branch.clone(), top.clone());
+                let root = root.clone();
                 cx.background_executor()
-                    .spawn(async move {
-                        make_worktree_blocking(
-                            &root,
-                            &branch,
-                            &dir,
-                            top.as_deref(),
-                            parent.as_deref(),
-                        )
-                    })
+                    .spawn(
+                        async move { split::cut_blocking(&root, branch, parent.as_deref(), start) },
+                    )
                     .await
             };
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     match made {
-                        Ok((dir, from)) => {
+                        // The project left meanwhile: the worktree stands, so
+                        // it is recorded, but no row is opened on it.
+                        Ok(made) if !shell.holds_root(&root) => {
+                            crate::projects::record(&root, made, cx);
+                        }
+                        Ok(made) => {
                             // Only the draft this was started from. It is the
                             // one on screen in every ordinary case -- the form
                             // refuses to close while it is working -- and
@@ -495,15 +622,15 @@ impl Shell {
                             shell
                                 .worktree_draft
                                 .take_if(|draft| draft.root == root && draft.busy);
-                            let label = workspace::label_for(&dir);
-                            shell.open_split(&root, dir, branch.clone(), from, window, cx);
-                            window.toast(
-                                crate::toast::info(format!("Added {label}, on {branch}")),
-                                cx,
-                            );
+                            let label = workspace::label_for(&made.path);
+                            let said = format!("Added {label}, on {}", made.branch);
+                            shell.open_split(&root, made, window, cx);
+                            window.toast(crate::toast::info(said), cx);
                         }
                         Err(why) => {
-                            if let Some(draft) = shell.worktree_draft.as_mut() {
+                            if let Some(draft) = (shell.worktree_draft.as_mut())
+                                .filter(|draft| draft.root == root && draft.busy)
+                            {
                                 draft.refuse(why);
                             }
                         }
@@ -515,38 +642,60 @@ impl Shell {
         .detach();
     }
 
-    /// Open `dir`, a worktree just split off the row at `root` on `branch`,
-    /// as a worktree of that row's project, recorded there, and show that
+    /// Where the form's branch starts, the fetch `flag` stops having ended as
+    /// `settled`; none where it does not start, the form saying why.
+    ///
+    /// Only for the press it was: one called off, and pressed again since,
+    /// answers for itself.
+    fn settled(
+        &mut self,
+        flag: &Arc<AtomicBool>,
+        settled: Result<Point, Unsettled>,
+        cx: &mut Context<Self>,
+    ) -> Option<Point> {
+        let draft = (self.worktree_draft.as_mut())
+            .filter(|draft| draft.fetching.as_ref().is_some_and(|on| on.is(flag)))?;
+        draft.fetching = None;
+        cx.notify();
+        match settled {
+            Ok(start) => return Some(start),
+            Err(Unsettled::Refused { why, way }) => {
+                draft.refuse(why);
+                draft.way = way;
+            }
+            Err(Unsettled::CalledOff) => draft.busy = false,
+        }
+        None
+    }
+
+    /// Open `made`, a worktree just split off the row at `root`, as a
+    /// worktree of that row's project, recorded there, and show that
     /// project's page ready to start a session in it; one split off a row of
     /// no project comes in to be placed, as any folder does.
     pub(super) fn open_split(
         &mut self,
         root: &std::path::Path,
-        dir: PathBuf,
-        branch: String,
-        from: Option<String>,
+        made: Worktree,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         // Split to work in it: its project's page, ready to write there.
-        if let Some(idx) = self.record_split(root, dir.clone(), branch, from, window, cx) {
+        let dir = made.path.clone();
+        if let Some(idx) = self.record_split(root, made, window, cx) {
             self.page_to_start(idx, Some(dir), None, window, cx);
         }
     }
 
-    /// Record `dir`, a worktree just split off the row at `root` on
-    /// `branch`, in that row's project and open it there: the row it is a
-    /// folder of, if one holds it.
+    /// Record `worktree`, just split off the row at `root`, in that row's
+    /// project and open it there: the row it is a folder of, if one holds it.
     pub(super) fn record_split(
         &mut self,
         root: &std::path::Path,
-        dir: PathBuf,
-        branch: String,
-        from: Option<String>,
+        worktree: Worktree,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<usize> {
-        let worktree = split_worktree(dir.clone(), branch, from);
+        let dir = worktree.path.clone();
         let project = crate::projects::record(root, worktree, cx);
         let fx = self
             .window
@@ -667,33 +816,5 @@ impl Shell {
     }
 }
 
-/// Cut a worktree of `root` on `branch` at `dir`, `top` the repository's
-/// own folder where the project is a folder inside one and `parent` the
-/// folder chosen to hold it: the folder made, as the project is to adopt it,
-/// and the branch it was cut from. Blocking: it runs git.
-pub(super) fn make_worktree_blocking(
-    root: &std::path::Path,
-    branch: &str,
-    dir: &std::path::Path,
-    top: Option<&std::path::Path>,
-    parent: Option<&std::path::Path>,
-) -> Result<(PathBuf, Option<String>), String> {
-    // git makes a folder it is given that is not there, so one chosen and
-    // since gone is refused here.
-    if let Some(parent) = parent.filter(|parent| !parent.is_dir()) {
-        return Err(format!("{} is not there any more", parent.display()));
-    }
-    // The branch it is cut from, read before git moves anything: what the
-    // project records it came from.
-    let from = branch::current_branch_blocking(root).ok();
-    worktree::add_blocking(root, branch, dir).map(|made| {
-        // What git made is a checkout of the whole repository. What is
-        // adopted is the part of it the user actually split -- the same
-        // folder, in the new tree.
-        let made = match top {
-            Some(top) => worktree::subtree_or(made, top, root),
-            None => made,
-        };
-        (std::fs::canonicalize(&made).unwrap_or(made), from)
-    })
-}
+#[cfg(test)]
+mod tests;
