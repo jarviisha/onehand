@@ -20,6 +20,8 @@ use std::path::{Path, PathBuf};
 pub(crate) enum WorktreeAct {
     /// Start a session in this worktree.
     NewSession(PathBuf),
+    /// Check a new branch out in this worktree.
+    NewBranch(PathBuf),
     /// Ask whether to remove this worktree, and remove it.
     Remove(PathBuf),
     /// Take in this checkout git lists as the project's.
@@ -38,6 +40,8 @@ pub(super) struct WorktreesRead {
     asked: u64,
     /// What git answered; `None` until it has.
     found: Option<crate::settings::WorktreesFound>,
+    /// What its new work may start from; `None` until git has answered.
+    bases: Option<onehand_core::base::Choices>,
 }
 
 /// What a removal was judged on and came to, and whether its branch would go.
@@ -57,6 +61,15 @@ impl Shell {
             .as_ref()
     }
 
+    /// What new work of the project at `root` may start from, once read.
+    pub(crate) fn bases_read(&self, root: &Path) -> Option<&onehand_core::base::Choices> {
+        self.worktrees_read
+            .as_ref()
+            .filter(|read| read.root == root)?
+            .bases
+            .as_ref()
+    }
+
     /// Read git's worktrees of the project Settings' Projects page shows, off
     /// the UI loop. What was read of it before stays until the answer lands.
     pub(super) fn read_worktrees(&mut self, cx: &mut Context<Self>) {
@@ -68,30 +81,35 @@ impl Shell {
         let root = project.path.clone();
         let before = self.worktrees_read.take();
         let asked = before.as_ref().map_or(0, |read| read.asked) + 1;
+        let (found, bases) = before
+            .filter(|read| read.root == root)
+            .map_or((None, None), |read| (read.found, read.bases));
         self.worktrees_read = Some(WorktreesRead {
             recorded: recorded(&project),
             asked,
-            found: before
-                .filter(|read| read.root == root)
-                .and_then(|read| read.found),
+            found,
+            bases,
             root: root.clone(),
         });
         let others = (*crate::state::Shared::global(cx).projects).clone();
         let reading = cx.background_executor().spawn(async move {
-            onehand_core::git::worktree::list_blocking(&root).map(|listed| {
+            let bases = onehand_core::base::choices_blocking(&root);
+            let found = onehand_core::git::worktree::list_blocking(&root).map(|listed| {
                 onehand_core::project::worktrees::rows(
                     &project,
                     Some(&listed),
                     &others,
                     Path::is_dir,
                 )
-            })
+            });
+            (found, bases)
         });
         cx.spawn(async move |shell, cx| {
-            let found = reading.await;
+            let (found, bases) = reading.await;
             let _ = shell.update(cx, |shell: &mut Self, cx| {
                 if let Some(read) = shell.worktrees_read.as_mut().filter(|r| r.asked == asked) {
                     read.found = Some(found);
+                    read.bases = Some(bases);
                     cx.notify();
                 }
             });
@@ -146,6 +164,7 @@ impl Shell {
                     self.page_to_start(idx, Some(folder), None, window, cx);
                 }
             }
+            WorktreeAct::NewBranch(folder) => self.begin_branch_here(&folder, window, cx),
             WorktreeAct::Remove(folder) => self.ask_remove_worktree(root, folder, window, cx),
             WorktreeAct::Add(listed) => {
                 crate::projects::adopt_worktree(root, listed, cx);

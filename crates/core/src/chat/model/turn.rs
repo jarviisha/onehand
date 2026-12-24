@@ -418,7 +418,14 @@ impl Chat {
         if self.tx.is_none() {
             return Some(SubmitBlock::NotConnected);
         }
-        None
+        self.changing_block()
+    }
+
+    /// Why nothing goes to the agent while onehand changes the checkout it
+    /// works in, whoever sends it.
+    pub fn changing_block(&self) -> Option<SubmitBlock> {
+        let what = self.changing.as_ref()?;
+        Some(SubmitBlock::Waiting(format!("Wait a moment: {what}")))
     }
 
     /// Hold a prompt until the running turn ends.

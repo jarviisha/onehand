@@ -238,7 +238,7 @@ fn a_split_lands_on_the_page_in_the_new_worktree(cx: &mut gpui::TestAppContext) 
     let wt = worktree.clone();
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
-            shell.open_split(&home, wt, "feat".into(), None, window, cx)
+            shell.open_split(&home, crate::shell::rig::split(wt, "feat"), window, cx)
         })
     });
     cx.run_until_parked();
@@ -685,7 +685,7 @@ fn the_page_locks_while_a_worktree_is_cut(cx: &mut gpui::TestAppContext) {
     assert!(!cx.update(|_, cx| pane.read(cx).page_locked(&a)));
     cx.update(|_, cx| {
         pane.update(cx, |pane, cx| {
-            pane.page_busy(&a, Some("Making worktree x…".into()), cx)
+            pane.page_busy(&a, Some("Making worktree x…".into()), false, cx)
         })
     });
     assert!(cx.update(|_, cx| pane.read(cx).page_locked(&a)));

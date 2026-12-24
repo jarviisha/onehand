@@ -13,8 +13,8 @@ use crate::workflow::{Failure, Offer, Place, StepKind, Template};
 /// What kind of start is checked: each has its own configuration and place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// From the launcher: the workflow picked, cut off `HEAD` when it works
-    /// on a worktree.
+    /// From the launcher: the workflow picked, on a new branch when it
+    /// works on a worktree.
     NewRun,
     /// A run cut off, carried on where it stopped, on its own snapshot.
     Resume,
@@ -177,6 +177,9 @@ pub struct Facts {
     pub has_check: bool,
     /// The project is in git.
     pub in_git: bool,
+    /// Nobody chose a branch for new work to start from, and the project has
+    /// no remote whose default it could be.
+    pub no_base: bool,
     /// The forge the work goes to, `None` on a project no forge serves.
     pub forge: Option<Forge>,
     /// Which forge serves the project has been read: until it has, `None`
@@ -454,12 +457,16 @@ pub fn preflight(kind: Kind, facts: &Facts) -> Vec<Finding> {
             "The project is not in git, so no worktree can be cut for it.".to_string(),
             None,
         )),
-        Kind::NewRun if worktree => found.push(finding(
-            About::Base,
-            false,
-            "The branch is cut off `HEAD`.".to_string(),
-            None,
-        )),
+        Kind::NewRun if worktree => {
+            if facts.no_base {
+                found.push(finding(
+                    About::Base,
+                    true,
+                    format!("{}.", crate::base::NO_BASE),
+                    None,
+                ));
+            }
+        }
         // Only a workflow that reads is known to work in the checkout.
         Kind::NewRun if template.is_some() => {
             if let Some(session) = &facts.shared_checkout {

@@ -98,6 +98,27 @@ minor bump may break any of them.
 
 ### Workflows and tasks
 
+- A run's new branch starts from the project's base branch, fetched first, and no longer from whatever
+  branch the project folder stands on, whose commits went into its pull request. The base is the
+  default branch of `origin` unless *Base branch* in *Settings ▸ Projects* names another; *From* in
+  the launcher picks one for a single run, the current branch included. The pull request goes into the
+  branch of `origin` it was told to start from, else into the default one as before.
+- A run that cannot fetch its base does not start: the launcher offers *Start from the last copy*, and
+  a board, a schedule or a tool says why. A project with no `origin` runs no workflow on a branch until
+  its *Base branch* is set, or *From* picks one for that run.
+- *Cancel* in the launcher stops a fetch under way and keeps what was written.
+- A new worktree, from a project's page or the *New worktree* dialog, starts from the project's base
+  branch too, fetched first, and no longer from whatever branch the project folder stands on. *From*
+  beside the branch name picks another, the current branch included. While it fetches, *Cancel* calls
+  it off; a base that cannot be fetched is said, with *Start from the last copy*. A project with no
+  `origin` asks for a pick, or for its *Base branch*.
+- The name of a branch the repository has already is refused in both, with *Open it as it stands*, rather than
+  checked out without a word.
+- *New branch here…*, in the branch chip's menu and in Settings ▸ Projects ▸ Worktrees, starts the next
+  piece of work in a worktree at hand: a new branch from the project's base branch, checked out in the
+  same folder, so installed packages and build output are kept. The old branch stays. It is refused,
+  with the reason, while an agent or a task works there, while a session there holds an issue, and
+  over files not committed or not saved; a file git ignores there is never written over.
 - A board's workflow column hands its run what the task's run before it last answered, as the
   prompt variable `{handover}`, empty on a first run. A board task's detail labels each run by the
   column it ran in (*Run 2 · Ship*), and a held task between runs reads *on the board at
@@ -636,6 +657,16 @@ minor bump may break any of them.
   takes *Copy* and the length off the answer before it, nor changes that turn's plan. It is kept as a
   stretch of its own, with its own, and still is after a restart or a resume. An earlier build skips
   the line that marks it.
+- *Rename branch…* renames the branch its chip names: in a session on a worktree it used to rename the
+  project folder's instead. It is not offered on a task's or a worker's branch, whose work is found
+  by that name. Quitting while a branch is being renamed keeps the worktree's record right.
+- *Rename branch…* is refused while an agent or a task works in that checkout, naming it, where it
+  used to change the branch under them. While a branch is being renamed, a prompt to a session there
+  stays in the composer, and a task waits for its place.
+- *Finish work* finds the pull request of an issue renamed since its worktree was cut, or worked on a
+  branch of any name: the worktree keeps which issue its branch was cut for, and *Rename branch…*
+  keeps that with it. A branch that only reads like the issue's title is no longer linked by itself:
+  the issue asks *is #N its pull request?*, as it now does for one open from any other branch.
 - A pull request says the same everywhere: a task's detail and an issue's read it at the address its
   run recorded, not by a branch that may have been used again, and what one of them reads is what
   *To review*, the issue lists and the board go by. One left open there is read again every 2 minutes.

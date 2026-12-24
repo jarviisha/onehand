@@ -4,6 +4,7 @@
 //! effects out; it decides none of this.
 
 use crate::chat::Link;
+use crate::project::split::{Unsettled, WayOn};
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -46,10 +47,20 @@ impl Made {
 /// What the front end carries out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
-    /// Say `said` on `root`'s page, its words locked; none: done.
-    Busy { root: PathBuf, said: Option<String> },
-    /// Say on `root`'s page why its send started nothing; its words stay.
-    Failed { root: PathBuf, why: String },
+    /// Say `said` on `root`'s page, its words locked, with the way to call it
+    /// off while it `stops`; none: done.
+    Busy {
+        root: PathBuf,
+        said: Option<String>,
+        stops: bool,
+    },
+    /// Say on `root`'s page why its send started nothing, with the `way` on
+    /// there is; its words stay.
+    Failed {
+        root: PathBuf,
+        why: String,
+        way: Option<WayOn>,
+    },
     /// `root`'s send started its session: what was written there goes.
     Sent { root: PathBuf },
     /// Show session `uid`.
@@ -101,6 +112,33 @@ impl PageStarts {
         }
     }
 
+    /// The branch `name`, which the worktree of `root`'s send starts from, is
+    /// being fetched: the one wait of a send that can be called off.
+    pub fn fetching(&self, root: &Path, name: &str) -> Vec<Effect> {
+        vec![Effect::Busy {
+            root: root.to_path_buf(),
+            said: Some(format!("Fetching {name}…")),
+            stops: true,
+        }]
+    }
+
+    /// The worktree of `root`'s send is not cut. Called off, the page is as
+    /// it was before the send, unless its board may take the issue next.
+    pub fn unsettled(&mut self, root: &Path, why: Unsettled) -> Vec<Effect> {
+        let made = self.starting.remove(root).unwrap_or_default();
+        match why {
+            Unsettled::Refused { why, way } => came_to_nothing(root, made, why, way),
+            Unsettled::CalledOff if made.on_board => {
+                came_to_nothing(root, made, "Called off".to_string(), None)
+            }
+            Unsettled::CalledOff => {
+                let root = root.to_path_buf();
+                let back = (made.taken).then(|| Effect::GiveBack { root: root.clone() });
+                back.into_iter().chain([done(root)]).collect()
+            }
+        }
+    }
+
     /// A worktree on `branch` is being cut for `root`'s send.
     pub fn cutting(&self, root: &Path, branch: &str) -> Vec<Effect> {
         busy(root, format!("Making worktree {branch}…"))
@@ -121,7 +159,7 @@ impl PageStarts {
     /// `root`'s send started nothing, for `why`.
     pub fn gave_up(&mut self, root: &Path, why: String) -> Vec<Effect> {
         let made = self.starting.remove(root).unwrap_or_default();
-        came_to_nothing(root, made, why)
+        came_to_nothing(root, made, why, None)
     }
 
     /// Session `uid`'s link stands at `link`; `why` it was lost, if it was,
@@ -138,13 +176,7 @@ impl PageStarts {
         let made = self.starting.remove(&root).unwrap_or_default();
         match link {
             Link::Connected => {
-                let mut fx = vec![
-                    Effect::Busy {
-                        root: root.clone(),
-                        said: None,
-                    },
-                    Effect::Sent { root },
-                ];
+                let mut fx = vec![done(root.clone()), Effect::Sent { root }];
                 if stands {
                     fx.push(Effect::Show { uid });
                 }
@@ -155,7 +187,7 @@ impl PageStarts {
                 // Given back here, not by the close: a person looking at the
                 // session keeps it on screen.
                 let why = why.unwrap_or_else(|| "The agent did not start".to_string());
-                fx.extend(came_to_nothing(&root, made, why));
+                fx.extend(came_to_nothing(&root, made, why, None));
                 fx
             }
         }
@@ -169,7 +201,7 @@ impl PageStarts {
         };
         let made = self.starting.remove(&root).unwrap_or_default();
         let mut fx: Vec<Effect> = start_in(&root, made).into_iter().collect();
-        fx.push(Effect::Busy { root, said: None });
+        fx.push(done(root));
         fx
     }
 
@@ -184,14 +216,15 @@ impl PageStarts {
     }
 }
 
-/// `root`'s send, which had `made` that much, started nothing, for `why`.
-fn came_to_nothing(root: &Path, made: Made, why: String) -> Vec<Effect> {
+/// `root`'s send, which had `made` that much, started nothing, for `why`,
+/// with the `way` on there is.
+fn came_to_nothing(root: &Path, made: Made, why: String, way: Option<WayOn>) -> Vec<Effect> {
     let why = made.said(why);
     let root = root.to_path_buf();
     let back = (made.taken).then(|| Effect::GiveBack { root: root.clone() });
     (back.into_iter())
         .chain(start_in(&root, made))
-        .chain([Effect::Failed { root, why }])
+        .chain([Effect::Failed { root, why, way }])
         .collect()
 }
 
@@ -208,7 +241,17 @@ fn busy(root: &Path, said: String) -> Vec<Effect> {
     vec![Effect::Busy {
         root: root.to_path_buf(),
         said: Some(said),
+        stops: false,
     }]
+}
+
+/// Nothing is under way on `root`'s page any more.
+fn done(root: PathBuf) -> Effect {
+    Effect::Busy {
+        root,
+        said: None,
+        stops: false,
+    }
 }
 
 #[cfg(test)]

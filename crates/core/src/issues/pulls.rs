@@ -12,17 +12,20 @@
 use super::drive::Applied;
 use super::{prompt, Holder, Issues, LocalIssue, PullRef};
 use crate::connector::{self, Connector, PullRequest};
+use crate::project::Worktree;
 use std::path::Path;
 
 pub mod drive;
 
 /// What looking once for a session's pull request, as its work was finished,
-/// came to. Several are a person's to pick from; none is ever guessed.
+/// came to. None is ever guessed: one is linked only when it is surely the
+/// issue's, anything else open there is offered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Lookup {
     None,
     One(PullRef),
-    Several(Vec<PullRequest>),
+    /// For a person to confirm or pick from: at least one.
+    Offered(Vec<PullRequest>),
     /// The forge or the session's folder could not be read, and why.
     Failed(String),
 }
@@ -94,34 +97,45 @@ impl Typed {
 
 /// Look for the pull request of the session that worked issue `number` of
 /// `file` in `folder`: an open one of the repository at `root` itself, from
-/// the branch checked out there, when that branch was cut for the issue. A
-/// merged one never fits: a branch used again would bring the old merge
-/// back. Blocking.
+/// the branch checked out there. It is linked when it is the only one and
+/// that branch was cut for the issue ([`cut_for`], `worktrees` being what the
+/// issue's project records), and offered otherwise. A merged one never fits:
+/// a branch used again would bring the old merge back. Blocking.
 pub fn look_up_blocking(
     connectors: &'static [&'static dyn Connector],
     (root, file): (&Path, &Path),
     number: u64,
     folder: &Path,
+    worktrees: &[Worktree],
 ) -> Lookup {
-    let look = || -> Result<Vec<PullRequest>, String> {
+    let look = || -> Result<Lookup, String> {
         let issues = super::load_blocking(file)?;
-        // On no branch, or one cut for something else: nothing to ask by.
-        let Ok(branch) = crate::git::branch::current_branch_blocking(folder) else {
-            return Ok(Vec::new());
+        // On no branch, or its issue gone: nothing to ask by.
+        let (Some(issue), Ok(branch), Ok(forge)) = (
+            issues.get(number),
+            crate::git::branch::current_branch_blocking(folder),
+            connector::serving(connectors, root),
+        ) else {
+            return Ok(Lookup::None);
         };
-        let cut = (issues.get(number)).is_some_and(|issue| prompt::cut_for(&branch, issue));
-        let Some(forge) = connector::serving(connectors, root).ok().filter(|_| cut) else {
-            return Ok(Vec::new());
-        };
-        connectors[forge].open_pull_requests_blocking(root, &branch)
+        let found = connectors[forge].open_pull_requests_blocking(root, &branch)?;
+        Ok(match &found[..] {
+            [] => Lookup::None,
+            [one] if cut_for(issue, folder, &branch, worktrees) => Lookup::One(one.named()),
+            _ => Lookup::Offered(found),
+        })
     };
-    match look() {
-        Err(why) => Lookup::Failed(why),
-        Ok(mut found) => match found.len() {
-            0 => Lookup::None,
-            1 => Lookup::One(found.remove(0).named()),
-            _ => Lookup::Several(found),
-        },
+    look().unwrap_or_else(Lookup::Failed)
+}
+
+/// Whether `branch`, checked out in `folder`, was cut for `issue`: the record
+/// of that worktree says so of that very branch, or, where no issue was
+/// recorded, the branch carries the issue's number on its forge.
+fn cut_for(issue: &LocalIssue, folder: &Path, branch: &str, worktrees: &[Worktree]) -> bool {
+    let kept = worktrees.iter().find(|worktree| worktree.path == folder);
+    match kept.and_then(|kept| Some((kept.issue?, &kept.branch))) {
+        Some((number, on)) => number == issue.number && on == branch,
+        None => prompt::numbered_for(branch, issue),
     }
 }
 

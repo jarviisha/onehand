@@ -20,6 +20,8 @@ struct Forge {
     /// The run's work.
     dir: PathBuf,
     branch: String,
+    /// The branch its pull request goes into; none for the forge's default.
+    into: Option<String>,
     connector: &'static dyn Connector,
 }
 
@@ -38,6 +40,7 @@ fn forge_of(id: &str, cx: &App) -> Option<Result<Forge, String>> {
         Ok(Forge {
             dir: setup.dir.clone(),
             branch,
+            into: setup.into.clone(),
             connector,
         })
     })
@@ -93,7 +96,7 @@ pub(super) fn open(id: &str, cx: &mut App) {
         let (title, body) = brief.pull_request_text(&commits);
         let opened = f
             .connector
-            .open_pull_request_blocking(&f.dir, &f.branch, &title, &body)
+            .open_pull_request_blocking(&f.dir, &f.branch, f.into.as_deref(), &title, &body)
             .map(|()| f.connector.pull_request_for_blocking(&f.dir, &f.branch));
         Input::PullRequestOpened(opened)
     });
