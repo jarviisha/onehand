@@ -18,6 +18,7 @@ use onehand_core::chat::{
 mod plan;
 use plan::*;
 pub use plan::{is_record, item};
+use std::rc::Rc;
 
 /// How far below a row's top still counts as resting on it: under a pixel is
 /// the list's own rounding, not a reader's scroll.
@@ -115,6 +116,13 @@ pub struct ChangePlan {
     /// The turn's own items, so a file row opened later can be diffed without
     /// the whole conversation being diffed now.
     pub body: Vec<TranscriptItemId>,
+}
+
+/// One turn's rows, and what they were planned from. `None` for the last turn,
+/// which is planned anew whatever it holds.
+struct Planned {
+    from: Option<u64>,
+    runs: Vec<Rc<RunPlan>>,
 }
 
 impl RunPlan {
@@ -225,7 +233,10 @@ pub struct Viewport {
     /// `gpui::list` renders items lazily, *after* `render` has returned, so the
     /// closure it calls cannot borrow anything from this frame -- the plan has
     /// to be owned state it can read back through the entity.
-    plan: Vec<RunPlan>,
+    plan: Vec<Rc<RunPlan>>,
+    /// The turns of that plan as they were planned, by what each was planned
+    /// from: one nothing in has moved is not planned again.
+    turns: Vec<Planned>,
     /// What the plan was built from, so a frame that changed none of it can
     /// keep the plan it already has.
     planned: Option<PlanKey>,
@@ -510,7 +521,7 @@ impl Viewport {
         // One item's fold, asked with what the item does by itself.
         item_open: impl Fn(TranscriptItemId, bool) -> bool,
         // Asked with the default in hand, since what "untouched" means for a
-        // turn summary changes as the conversation grows. See `close_turns`.
+        // turn summary changes as the conversation grows. See `closing`.
         turn_open: impl Fn(TranscriptItemId, bool) -> bool,
     ) {
         let key = PlanKey {
@@ -532,16 +543,6 @@ impl Viewport {
         self.planned = Some(key);
         let addressed: Vec<(TranscriptItemId, &ChatItem)> = addressed(chat).collect();
 
-        let mut plan: Vec<RunPlan> = plan_clusters(chat, &addressed, &is_open, &item_open);
-
-        // **Accumulated, never overwritten.** A replan can find a divergence the
-        // list is not told about in the same breath -- a lone step settling
-        // turns its run from a card into an index row without changing how many
-        // runs there are -- and that row stays stale until something else moves
-        // the count. Written fresh each time, the later replan's answer painted
-        // over the earlier one and the splice began past the row that had
-        // actually changed, leaving the list holding a tall card's height for a
-        // row now one line high.
         // **A turn that is still going gets a row of its own, at the end.**
         // Empty members and no strip is what marks it: the renderer draws its
         // own line there rather than any transcript item, because there is no
@@ -552,23 +553,60 @@ impl Viewport {
         // taken deliberately. `busy` is already part of the key above, so the
         // row arrives and leaves with the turn and nothing else invalidates
         // for it.
-        if chat.busy {
-            plan.push(RunPlan {
+        let going = || {
+            Rc::new(RunPlan {
                 members: Vec::new(),
                 strip: None,
                 changes: None,
                 open: true,
                 kind: RunKind::Compact,
-            });
+            })
+        };
+        // Turn by turn, the last always anew: it is the one written into, and
+        // what opens by itself in it is decided by its being the last.
+        let mut before = std::mem::take(&mut self.turns).into_iter().peekable();
+        let turns = turns_of(&addressed);
+        let last = turns.len().saturating_sub(1);
+        let mut plan: Vec<Rc<RunPlan>> = Vec::new();
+        for (at, turn) in turns.into_iter().enumerate() {
+            let turn = &addressed[turn];
+            let from = marked(turn, folds);
+            let was = before.next();
+            let planned = match was.filter(|was| at < last && was.from == Some(from)) {
+                Some(was) => was,
+                None => {
+                    let newest = at == last;
+                    let mut runs = plan_clusters(chat, turn, &is_open, &item_open);
+                    runs.extend(match newest && chat.busy {
+                        true => None,
+                        false => closing(chat, turn, newest, &turn_open),
+                    });
+                    Planned {
+                        from: (!newest).then_some(from),
+                        runs: runs.into_iter().map(Rc::new).collect(),
+                    }
+                }
+            };
+            plan.extend(planned.runs.iter().cloned());
+            self.turns.push(planned);
+        }
+        if chat.busy {
+            plan.push(going());
         }
 
-        let plan = close_turns(chat, plan, &turn_open);
-
+        // **Accumulated, never overwritten.** A replan can find a divergence the
+        // list is not told about in the same breath -- a lone step settling
+        // turns its run from a card into an index row without changing how many
+        // runs there are -- and that row stays stale until something else moves
+        // the count. Written fresh each time, the later replan's answer painted
+        // over the earlier one and the splice began past the row that had
+        // actually changed, leaving the list holding a tall card's height for a
+        // row now one line high.
         let diverged = self
             .plan
             .iter()
             .zip(plan.iter())
-            .position(|(was, now)| !draws_the_same(was, now))
+            .position(|(was, now)| !Rc::ptr_eq(was, now) && !draws_the_same(was, now))
             .unwrap_or_else(|| self.plan.len().min(plan.len()));
         let diverged = with_record_above(chat, &plan, diverged);
         self.changed_from = self.changed_from.min(diverged);
@@ -628,13 +666,13 @@ impl Viewport {
     }
 
     pub fn run(&self, ix: usize) -> Option<&RunPlan> {
-        self.plan.get(ix)
+        self.plan.get(ix).map(Rc::as_ref)
     }
 
     /// The cadence of the run above `ix`, or `None` at the top of the
     /// transcript.
     pub fn kind_before(&self, ix: usize) -> Option<RunKind> {
-        self.plan.get(ix.checked_sub(1)?).map(RunPlan::tail_kind)
+        self.plan.get(ix.checked_sub(1)?).map(|run| run.tail_kind())
     }
 
     /// Whether a prompt is being held at the top of the panel *and* the view is

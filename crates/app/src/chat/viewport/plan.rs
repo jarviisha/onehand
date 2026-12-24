@@ -2,7 +2,80 @@
 
 use super::*;
 
-/// Put a row closing every finished turn into `plan`.
+/// `addressed` split into its turns, a prompt opening each; what stands before
+/// the first prompt is one too.
+pub(super) fn turns_of(addressed: &[(TranscriptItemId, &ChatItem)]) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    for (at, (_, item)) in addressed.iter().enumerate() {
+        if at > from && matches!(item, ChatItem::User(_)) {
+            out.push(from..at);
+            from = at;
+        }
+    }
+    if from < addressed.len() {
+        out.push(from..addressed.len());
+    }
+    out
+}
+
+/// What a turn's rows are a function of, as one number: every item's place,
+/// kind and standing, and how much it holds, under the folds as they are.
+///
+/// Sizes stand for words and output. Those only ever grow, and the rows are
+/// planned from what a step is and how it ended, never from what it printed.
+pub(super) fn marked(turn: &[(TranscriptItemId, &ChatItem)], folds: u64) -> u64 {
+    use onehand_core::acp::ToolContent;
+    use std::hash::{Hash as _, Hasher as _};
+    fn mark(item: &ChatItem, to: &mut std::hash::DefaultHasher) {
+        std::mem::discriminant(item).hash(to);
+        match item {
+            ChatItem::User(user) => user.took().hash(to),
+            ChatItem::Agent(md) => md.source.len().hash(to),
+            ChatItem::Thought(thought) => (
+                thought.is_running(),
+                thought.elapsed_secs,
+                thought.md.source.len(),
+            )
+                .hash(to),
+            ChatItem::Tool(tool) => {
+                std::mem::discriminant(&tool.call.kind).hash(to);
+                std::mem::discriminant(&tool.call.status).hash(to);
+                (&tool.call.title, &tool.call.description).hash(to);
+                (tool.elapsed_secs, tool.exit_code, tool.opens_by_itself()).hash(to);
+                tool.diff_summary.hash(to);
+                for part in &tool.call.content {
+                    match part {
+                        ToolContent::Text(text) => text.len().hash(to),
+                        ToolContent::Diff { path, old, new } => {
+                            (path, old.as_ref().map(String::len), new.len()).hash(to)
+                        }
+                        ToolContent::Terminal(id) => id.hash(to),
+                        ToolContent::Image(bytes) => bytes.len().hash(to),
+                    }
+                }
+            }
+            ChatItem::Plan(plan) => plan.entries.len().hash(to),
+            ChatItem::Permission(card) => card.resolved.is_some().hash(to),
+            ChatItem::Ask(card) => card.resolved.is_some().hash(to),
+            ChatItem::Subagent(card) => {
+                std::mem::discriminant(&card.state).hash(to);
+                card.items.iter().for_each(|item| mark(item, to));
+            }
+            ChatItem::Notice { text, .. } => text.len().hash(to),
+            ChatItem::Switched(_) | ChatItem::Woke(_) => {}
+        }
+    }
+    let mut to = std::hash::DefaultHasher::new();
+    folds.hash(&mut to);
+    for (at, item) in turn {
+        at.hash(&mut to);
+        mark(item, &mut to);
+    }
+    to.finish()
+}
+
+/// The row closing a finished turn, if it wrote anything.
 ///
 /// **Derived here and never stored.** The diffs it adds up are already in the
 /// transcript and in the archive, so a summary written down beside them is a
@@ -15,73 +88,49 @@ use super::*;
 /// **A cancelled turn still gets one.** What was written before the stop is on
 /// disk exactly as if the turn had run to the end, and that is the moment a
 /// reader most needs to be told which files those were.
-pub(super) fn close_turns(
+///
+/// **The last finished turn opens itself; every older one is a line.** The
+/// block answers "what did that do to my tree", which is a question about the
+/// turn that just ended -- and a conversation that kept every one of them open
+/// would be a column of tables with the reading between them. Sending the next
+/// prompt is what puts the one above away, which is the moment the reader
+/// stopped asking.
+///
+/// **Which is why the fold is asked with its default in hand.** A reader who
+/// decided about this block keeps that decision; one who never touched it
+/// follows the rule above. Recorded the other way round -- a set of exceptions
+/// to whatever the default happens to be -- the recorded fact changes meaning
+/// when the default moves under it, and a block closed while it was newest
+/// sprang open the moment the next prompt went out.
+pub(super) fn closing(
     chat: &Chat,
-    plan: Vec<RunPlan>,
+    turn: &[(TranscriptItemId, &ChatItem)],
+    newest: bool,
     is_open: &impl Fn(TranscriptItemId, bool) -> bool,
-) -> Vec<RunPlan> {
-    let mut out: Vec<RunPlan> = Vec::with_capacity(plan.len());
-    // The turn being walked: where it began, and what it has done so far.
-    let mut turn: Option<(TranscriptItemId, Vec<TranscriptItemId>)> = None;
-
-    // **The last finished turn opens itself; every older one is a line.** The
-    // block answers "what did that do to my tree", which is a question about
-    // the turn that just ended -- and a conversation that kept every one of
-    // them open would be a column of tables with the reading between them.
-    // Sending the next prompt is what puts the one above away, which is the
-    // moment the reader stopped asking.
-    //
-    // **Which is why the fold is asked with its default in hand.** A reader who
-    // decided about this block keeps that decision; one who never touched it
-    // follows the rule above. Recorded the other way round -- a set of
-    // exceptions to whatever the default happens to be -- the recorded fact
-    // changes meaning when the default moves under it, and a block closed while
-    // it was newest sprang open the moment the next prompt went out.
-    let closer = |anchor: TranscriptItemId, body: &[TranscriptItemId], newest: bool| {
-        let items: Vec<&ChatItem> = body.iter().filter_map(|&t| item(chat, t)).collect();
-        onehand_core::chat::turn_changes(&items).map(|changes| RunPlan {
-            members: Vec::new(),
-            strip: None,
-            changes: Some(ChangePlan {
-                anchor,
-                changes,
-                body: body.to_vec(),
-                opens_itself: newest,
-            }),
-            open: is_open(anchor, newest),
-            kind: RunKind::Compact,
-        })
-    };
-
-    // Which prompt begins the last turn, since that is the one that opens.
-    let newest = plan
+) -> Option<RunPlan> {
+    let anchor = turn
+        .first()
+        .filter(|(_, item)| matches!(item, ChatItem::User(_)))
+        .map(|(at, _)| *at)?;
+    // Where the agent woke draws nothing, and is in no row's members.
+    let body: Vec<TranscriptItemId> = turn
         .iter()
-        .rev()
-        .find(|run| run.kind == RunKind::Prompt)
-        .and_then(|run| run.members.first().copied());
-
-    for run in plan {
-        if run.kind == RunKind::Prompt {
-            if let Some((anchor, body)) = turn.take()
-                && let Some(row) = closer(anchor, &body, Some(anchor) == newest)
-            {
-                out.push(row);
-            }
-            turn = run.members.first().map(|&head| (head, run.members.clone()));
-        } else if let Some((_, body)) = turn.as_mut() {
-            body.extend(run.members.iter().copied());
-        }
-        out.push(run);
-    }
-    // The last turn closes only once it has stopped: a running one is still
-    // writing, and a total that grows under the eye is not a summary.
-    if !chat.busy
-        && let Some((anchor, body)) = turn
-        && let Some(row) = closer(anchor, &body, Some(anchor) == newest)
-    {
-        out.push(row);
-    }
-    out
+        .filter(|(_, item)| !matches!(item, ChatItem::Woke(_)))
+        .map(|(at, _)| *at)
+        .collect();
+    let items: Vec<&ChatItem> = body.iter().filter_map(|&at| item(chat, at)).collect();
+    onehand_core::chat::turn_changes(&items).map(|changes| RunPlan {
+        members: Vec::new(),
+        strip: None,
+        changes: Some(ChangePlan {
+            anchor,
+            changes,
+            body,
+            opens_itself: newest,
+        }),
+        open: is_open(anchor, newest),
+        kind: RunKind::Compact,
+    })
 }
 
 /// The transcript as one addressed sequence: read-only history first, then the
@@ -188,7 +237,7 @@ pub fn is_record(chat: &Chat, run: &RunPlan) -> bool {
 /// record draws its share of a box its neighbours decide the ends of, so the
 /// record just above a divergence changes too, a record arriving under it
 /// moving that box's foot.
-pub(super) fn with_record_above(chat: &Chat, plan: &[RunPlan], diverged: usize) -> usize {
+pub(super) fn with_record_above(chat: &Chat, plan: &[Rc<RunPlan>], diverged: usize) -> usize {
     match diverged.checked_sub(1) {
         Some(above) if plan.get(above).is_some_and(|run| is_record(chat, run)) => above,
         _ => diverged,
@@ -232,7 +281,7 @@ pub(super) fn single_kind(
 /// runs and its output arrives into it, and an agent that hands work off
 /// writes on below it meanwhile, so it is not the tail and nothing about its
 /// run's plan moves as it grows.
-pub(super) fn card_runs(chat: &Chat, plan: &[RunPlan], all: bool) -> Vec<usize> {
+pub(super) fn card_runs(chat: &Chat, plan: &[Rc<RunPlan>], all: bool) -> Vec<usize> {
     use onehand_core::acp::ToolStatus;
     plan.iter()
         .enumerate()

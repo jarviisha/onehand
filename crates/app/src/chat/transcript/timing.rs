@@ -169,30 +169,30 @@ fn a_long_conversation() {
     scrolled("long", MARGIN, 300., cx);
     println!("timing long memory: {} MB", memory());
 
-    // What one more word costs the layout of it all.
-    let mut viewport = crate::chat::viewport::Viewport::default();
-    let mut times = Vec::new();
-    with_session(&shell, cx, |session| {
-        for n in 0..(WARM + FRAMES) as u64 {
-            let at = Instant::now();
-            viewport.replan(session.chat(), n, |_, d| d, |_, d| d, |_, d| d);
-            if n >= WARM as u64 {
-                times.push(at.elapsed());
-            }
-        }
-    });
-    report("replan 2000", times);
-
     // Fifty chunks a second for a minute, into the latest words.
     say(&shell, "And now?", cx);
     let mut times = Vec::new();
+    // What one more word costs the layout of it all, by itself.
+    let mut viewport = crate::chat::viewport::Viewport::default();
+    let mut replans = Vec::new();
     for n in 0..3000 {
         let at = Instant::now();
         let end = if n % 12 == 11 { "\n\n" } else { " " };
         words(format!("word {n} of the answer{end}"), &mut events);
         cx.run_until_parked();
         times.push(at.elapsed());
+        if n < FRAMES {
+            cx.update(|_, cx| {
+                let uid = shell.read(cx).active_session_uid().expect("a session");
+                let session = crate::windows::session(uid, cx).expect("live");
+                let session = session.read(cx);
+                let at = Instant::now();
+                viewport.replan(session.chat(), 0, |_, d| d, |_, d| d, |_, d| d);
+                replans.push(at.elapsed());
+            });
+        }
     }
+    report("replan 2000", replans);
     let late = times.split_off(times.len() - 500);
     report("stream words, first ten seconds", times[..500].to_vec());
     report("stream words, last ten seconds", late);

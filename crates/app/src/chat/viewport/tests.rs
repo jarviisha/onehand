@@ -748,8 +748,9 @@ fn every_step_a_float_shows_is_a_row_of_its_own() {
     let rows = |clusters: bool, sections: bool| {
         let mut viewport = Viewport::default();
         viewport.replan(&chat, 0, |_, _| clusters, |_, d| d, |_, d| d);
-        let mut plan = viewport.plan;
-        plan.truncate(3);
+        viewport.turns.clear();
+        let runs = viewport.plan.drain(..3);
+        let mut plan: Vec<_> = runs.filter_map(std::rc::Rc::into_inner).collect();
         // As the card's own items are addressed.
         for run in &mut plan {
             let sections = run.strip.iter_mut().flat_map(|strip| &mut strip.sections);
@@ -837,4 +838,64 @@ fn a_running_step_is_measured_again_where_it_is() {
     chat.items.push(ChatItem::Agent(Md::parse("done")));
     viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
     assert!(viewport.card_remeasure.is_empty(), "a settled step rests");
+}
+
+/// A turn nothing in has moved keeps the rows it was planned into, and what
+/// comes of keeping them is what planning everything anew comes to: after a
+/// word, a step of an old turn settling late, a fold, and a new prompt.
+#[test]
+fn only_the_turns_that_moved_are_planned_again() {
+    use std::rc::Rc;
+    let mut chat = chat();
+    for turn in 0..3 {
+        chat.items.push(ChatItem::User(UserMsg::text("go")));
+        chat.items.push(read(&format!("Read src/{turn}.rs")));
+        chat.items.push(wrote(&format!("src/{turn}.rs"), "a", "b"));
+        let running = read_with_status("Run the suite", ToolStatus::InProgress);
+        chat.items.push(running);
+        chat.items.push(ChatItem::Agent(Md::parse("done")));
+    }
+    let mut kept = Viewport::default();
+    let plan = |viewport: &mut Viewport, chat: &Chat, folds: u64| {
+        // Counted by the caller here: these items are put in by hand.
+        viewport.planned = None;
+        let open = move |_, default: bool| default != (folds > 0);
+        viewport.replan(chat, folds, open, |_, d| d, |_, d| d);
+    };
+    let same = |kept: &Viewport, chat: &Chat, folds: u64, what: &str| {
+        let mut anew = Viewport::default();
+        plan(&mut anew, chat, folds);
+        assert_eq!(kept.plan.len(), anew.plan.len(), "{what}");
+        for (at, (kept, anew)) in kept.plan.iter().zip(&anew.plan).enumerate() {
+            assert!(super::draws_the_same(kept, anew), "{what}: row {at}");
+        }
+    };
+    plan(&mut kept, &chat, 0);
+    let first = kept.plan[..4].to_vec();
+    let still = |kept: &Viewport| {
+        first
+            .iter()
+            .zip(&kept.plan)
+            .all(|(was, now)| Rc::ptr_eq(was, now))
+    };
+
+    chat.items.push(ChatItem::Agent(Md::parse("more")));
+    plan(&mut kept, &chat, 0);
+    same(&kept, &chat, 0, "a word at the end");
+    assert!(still(&kept), "the first turns are as they were");
+
+    let late = chat.items.len() - 8;
+    let ChatItem::Tool(step) = &mut chat.items[late] else {
+        panic!("the middle turn's running step");
+    };
+    step.call.status = ToolStatus::Completed;
+    plan(&mut kept, &chat, 0);
+    same(&kept, &chat, 0, "a step of an old turn settling");
+
+    plan(&mut kept, &chat, 1);
+    same(&kept, &chat, 1, "a fold");
+
+    chat.items.push(ChatItem::User(UserMsg::text("again")));
+    plan(&mut kept, &chat, 1);
+    same(&kept, &chat, 1, "a new prompt");
 }
