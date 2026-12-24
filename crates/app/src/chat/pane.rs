@@ -551,11 +551,15 @@ impl ChatPane {
         cx.notify();
     }
 
-    /// The keyboard was on something that is no longer drawn. Scrolled away
-    /// by a key, the next key goes on scrolling the same thing, the float or
-    /// the conversation; anything else is [`Self::reclaim_focus`]'s.
+    /// The keyboard was on something that is no longer drawn. In the float,
+    /// which draws only what is about to be seen of it, that leaves the float
+    /// holding it. Scrolled away by a key, the next key goes on scrolling the
+    /// same thing, the float or the conversation; anything else is
+    /// [`Self::reclaim_focus`]'s.
     pub fn catch_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let in_float = self.float.as_ref().is_some_and(|float| float.held_keys);
         let next = match self.travelled.take() {
+            None if in_float => &self.float_focus,
             None => {
                 self.reclaim_focus(window, cx);
                 return;

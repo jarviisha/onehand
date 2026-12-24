@@ -86,12 +86,13 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   shared by its sessions.
 - **A lost adapter is said only by the rail's mark and its own transcript** (and the worker
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
-  said nowhere: a desktop notice would repeat at every reconnection attempt; a header mark or a
+  said nowhere: a desktop notice would repeat at each reconnection; a header mark or
   rate-limited notice would not.
-- **The keyboard reaches into the transcript in part**: a cluster's line takes Tab, the other fold
-  lines and the activity rows do not, and nothing does off screen.
+- **The keyboard reaches into the transcript in part**: a cluster's line takes Tab, other fold
+  lines and activity rows do not, and nothing does off screen, where an opened step
+  forgets its scroll.
 - **On X11 a touchpad is a wheel.**
-- **There is no search in the transcript**, deliberately: the removed one matched whole items and
+- **There is no search in the transcript**: the removed one matched whole items and
   counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets through the
   Markdown renderer, as cross-block selection does.
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt

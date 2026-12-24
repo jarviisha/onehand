@@ -295,6 +295,10 @@ impl ChatPane {
         // Cleared here and set only on the one path that mounts a composer, so
         // every early return below leaves it false without having to say so.
         self.composer_drawn = false;
+        // Nor the float: keys given to one not drawn are nobody's.
+        if let Some(float) = self.float.as_mut() {
+            float.held_keys = false;
+        }
         // Opening and the connect after it are one wait in one place, so the
         // line never shows for a wait that ends at once and never blinks out
         // between the two. Asked on every path the pane is drawn by, so a

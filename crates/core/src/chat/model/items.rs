@@ -893,6 +893,12 @@ pub struct UserMsg {
 }
 
 impl UserMsg {
+    /// How long the turn it began took, once that is over.
+    pub fn took(&self) -> Option<u64> {
+        let (sent, done) = self.sent_at.zip(self.completed_at)?;
+        Some(done.saturating_sub(sent))
+    }
+
     pub fn text(s: impl Into<String>) -> Self {
         Self {
             text: s.into(),
