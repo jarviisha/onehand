@@ -27,6 +27,8 @@ struct Page {
     wide: Pixels,
     /// A row that is taller than it was, or shorter.
     changed: Option<(usize, Pixels)>,
+    /// The rows all this tall, where they are.
+    alike: Option<Pixels>,
     /// How many presses a row took.
     pressed: Rc<Cell<usize>>,
 }
@@ -37,7 +39,10 @@ impl Render for Page {
             let place = self.places[ix];
             let height = match self.changed {
                 Some((row, height)) if row == place => height,
-                _ => height(place) * (300. / f32::from(self.wide)),
+                _ => match self.alike {
+                    Some(height) => height,
+                    None => height(place) * (300. / f32::from(self.wide)),
+                },
             };
             div()
                 .debug_selector(move || format!("row-{place}"))
@@ -74,6 +79,7 @@ fn open(cx: &mut TestAppContext, total: usize, follows: bool, caps: bool) -> Dra
             tall: px(200.),
             wide: px(300.),
             changed: None,
+            alike: None,
             pressed: Rc::default(),
         });
         page = Some(made.clone());
@@ -528,4 +534,37 @@ fn no_row_in_sight_stands_empty(cx: &mut TestAppContext) {
     drawn.cx.simulate_resize(size(px(400.), px(1600.)));
     change(&mut drawn, &|page| page.tall = px(1500.));
     check(&mut drawn, "grown");
+
+    // Rows of one line in a box at its ceiling, a tall one closed while it is
+    // read: with little left under it, and from far down in it.
+    for (row, total, into) in [(94, 95, 0.), (94, 100, 0.), (10, 100, 1500.)] {
+        let mut drawn = open(cx, total, false, false);
+        drawn.cx.simulate_resize(size(px(400.), px(600.)));
+        change(&mut drawn, &|page| {
+            page.tall = px(400.);
+            page.alike = Some(px(20.));
+            page.changed = Some((row, px(2000.)));
+        });
+        // To the row's top at the box's, then into it.
+        while drawn.row(row).is_none_or(|at| at.top() > px(12.)) {
+            drawn.notch(-20.);
+        }
+        drawn.notch(-into);
+        change(&mut drawn, &|page| page.changed = None);
+        check(&mut drawn, "closed as it is read");
+    }
+
+    // One closed far out of sight, and jumped back to: no taller than it is.
+    let mut drawn = open(cx, 100, false, false);
+    change(&mut drawn, &|page| {
+        page.alike = Some(px(20.));
+        page.changed = Some((3, px(150.)));
+    });
+    drawn.notch(-1500.);
+    change(&mut drawn, &|page| page.changed = None);
+    change(&mut drawn, &|page| {
+        page.scroll.handle.set_offset(point(px(0.), px(0.)))
+    });
+    let [closed, next] = [3, 4].map(|row| drawn.row(row).expect("in sight").top());
+    assert_eq!(next - closed, px(28.));
 }

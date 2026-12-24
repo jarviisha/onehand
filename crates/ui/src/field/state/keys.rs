@@ -352,7 +352,8 @@ impl FieldState {
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
         match self.copyable() {
             Some(words) => cx.write_to_clipboard(ClipboardItem::new_string(words)),
-            None => cx.propagate(),
+            None if self.selection.range.is_empty() => cx.propagate(),
+            None => {}
         }
     }
 

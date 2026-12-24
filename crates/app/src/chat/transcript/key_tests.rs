@@ -414,11 +414,19 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
     assert!(in_composer(&shell, cx));
 }
 
-/// Words selected in the float and scrolled away, further than it draws, are
-/// still what Copy takes, and the float still holds the keys.
-#[gpui::test]
-fn words_selected_in_the_float_are_copied_from_afar(cx: &mut TestAppContext) {
-    let (shell, mut events, cx) = pane("copy-float", cx);
+/// A subagent's float, open and holding the keys, on words and 120 steps; the
+/// session, its agent's channel and the card it shows.
+fn float_of_steps<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (
+    Entity<Shell>,
+    Events,
+    Entity<crate::chat::session::ChatSession>,
+    u64,
+    &'a mut VisualTestContext,
+) {
+    let (shell, mut events, cx) = pane(name, cx);
     cx.update(|_, cx| crate::keymap::init(cx));
     say(&shell, "go", cx);
     events
@@ -453,6 +461,14 @@ fn words_selected_in_the_float_are_copied_from_afar(cx: &mut TestAppContext) {
         cx.emit(crate::chat::session::ChatEvent::OpenSubagent(key));
     });
     cx.run_until_parked();
+    (shell, events, session, key, cx)
+}
+
+/// Words selected in the float and scrolled away, further than it draws, are
+/// still what Copy takes, and the float still holds the keys.
+#[gpui::test]
+fn words_selected_in_the_float_are_copied_from_afar(cx: &mut TestAppContext) {
+    let (shell, _events, session, key, cx) = float_of_steps("copy-float", cx);
     press("home", cx);
     let words = bounds(cx, "agent-words");
     let y = words.top() + px(8.);
@@ -466,12 +482,15 @@ fn words_selected_in_the_float_are_copied_from_afar(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(gpui::point(to, y), left, Default::default());
     cx.run_until_parked();
     let float = bounds(cx, "subagent-float");
-    cx.simulate_event(gpui::ScrollWheelEvent {
-        position: float.center(),
-        delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-1500.))),
-        ..Default::default()
-    });
-    cx.run_until_parked();
+    // What was in sight is drawn for a frame more.
+    for _ in 0..2 {
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position: float.center(),
+            delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-750.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    }
     assert!(cx.debug_bounds("agent-words").is_none(), "far from it");
     assert!(!in_composer(&shell, cx));
     press("ctrl-c", cx);
@@ -492,4 +511,33 @@ fn words_selected_in_the_float_are_copied_from_afar(cx: &mut TestAppContext) {
     assert!(in_composer(&shell, cx));
     press("ctrl-c", cx);
     assert_eq!(copied(cx).as_deref(), Some("Pineapples grow here"));
+}
+
+/// A session put on screen from the float, and not up yet, draws neither the
+/// float nor a composer: the keys go to the conversation, never to what is
+/// not drawn.
+#[gpui::test]
+fn a_session_shown_from_the_float_leaves_the_keys_somewhere(cx: &mut TestAppContext) {
+    let (shell, _events, _, _, cx) = float_of_steps("switch-float", cx);
+    let pane = crate::shell::rig::pane(&shell, cx);
+    let holds = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            gpui::Focusable::focus_handle(pane.read(cx), cx).contains_focused(window, cx)
+        })
+    };
+    assert!(holds(cx) && !in_composer(&shell, cx), "the float has them");
+    let _connecting = crate::shell::rig::canned(cx);
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            let dir = crate::shell::rig::folder("switch-float-next");
+            let agent = crate::shell::rig::nowhere();
+            let (uid, _) = shell
+                .open_off_screen(dir, agent, Vec::new(), cx)
+                .expect("a session");
+            shell.show_session(uid, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("subagent-float").is_none());
+    assert!(holds(cx));
 }

@@ -167,6 +167,8 @@ struct Laid {
     held: bool,
     /// Which of the rows were built rather than left standing empty.
     built: Vec<usize>,
+    /// The places of the first and last rows in sight, if any was.
+    sight: Option<(usize, usize)>,
 }
 
 impl Laid {
@@ -184,6 +186,19 @@ fn moved(first: usize, total: usize, end: End) -> usize {
     match end {
         End::Start => first.saturating_sub(STEP),
         End::Newest => (first + STEP).min(total.saturating_sub(DRAWN)),
+    }
+}
+
+impl State {
+    /// The height the row at `place` last had, where it stood empty in the
+    /// last frame.
+    fn returning(&self, place: usize) -> Option<Pixels> {
+        let laid = self.laid.as_ref()?;
+        let at = laid.places.binary_search(&place).ok()?;
+        match laid.built.binary_search(&at) {
+            Ok(_) => None,
+            Err(_) => self.heights.get(&place).copied(),
+        }
     }
 }
 
@@ -241,15 +256,6 @@ impl RowScroll {
         let drawn = first..total.min(first + DRAWN);
         let stand = self.standing(&places[drawn.clone()], hold);
         let mut built = Vec::new();
-        let returning = |place: usize| {
-            let state = self.state.borrow();
-            let laid = state.laid.as_ref()?;
-            let at = laid.places.binary_search(&place).ok()?;
-            match laid.built.binary_search(&at) {
-                Ok(_) => None,
-                Err(_) => state.heights.get(&place).copied(),
-            }
-        };
         let elements = drawn
             .clone()
             .zip(stand)
@@ -259,7 +265,8 @@ impl RowScroll {
                 None => {
                     built.push(at);
                     let row = row(ix);
-                    match returning(places[ix]) {
+                    let returning = self.state.borrow().returning(places[ix]);
+                    match returning {
                         // At least as tall as it was, for the frame in which
                         // it finds out how tall it is.
                         Some(height) => div().min_h(height).child(row).into_any_element(),
@@ -284,6 +291,7 @@ impl RowScroll {
                 mark: None,
                 held: false,
                 built,
+                sight: None,
             },
             hold,
             fresh: match !follows && self.more_below() {
@@ -303,6 +311,8 @@ impl RowScroll {
     /// taken for taller than a line, nor the box for lower than it can grow:
     /// either may change in the very frame this is asked for, a tall row
     /// closing or a low box opening, and what it uncovers has to be there.
+    /// Where the box then has no room to put a row where it is wanted, what is
+    /// in sight is not what was counted on: what last was is always built.
     fn standing(&self, places: &[usize], hold: Option<Hold>) -> Vec<Option<Pixels>> {
         let state = self.state.borrow();
         let height = |at: usize| state.heights.get(&places[at]).copied();
@@ -333,6 +343,11 @@ impl RowScroll {
         };
         build(&mut (0..from).rev(), up);
         build(&mut (from..places.len()), down);
+        if let Some((first, last)) = state.laid.as_ref().and_then(|laid| laid.sight) {
+            let from = places.partition_point(|place| *place < first);
+            let to = places.partition_point(|place| *place <= last);
+            stand[from..to].fill(None);
+        }
         stand
     }
 
@@ -538,20 +553,22 @@ impl RowScroll {
             wrong |= laid.built.len() < laid.places.len();
         }
         let gap = ROW_GAP.to_pixels(rem);
-        // What stands empty in sight all the same is built in the next frame:
-        // the rows around it are measured now.
-        let sight = self.handle.bounds();
-        let mut built = laid.built.iter().peekable();
-        wrong |= (0..laid.places.len()).any(|at| {
-            let empty = built.next_if(|built| **built == at).is_none();
-            empty
-                && self
-                    .handle
-                    .bounds_for_item(laid.child(at))
-                    .is_some_and(|row| {
-                        row.top() + offset.y < sight.bottom()
-                            && row.bottom() + offset.y > sight.top()
-                    })
+        // What stands empty in sight all the same is built in the next frame,
+        // and what only just came back is drawn no taller than it is.
+        let view = self.handle.bounds();
+        let mut in_sight = (0..laid.places.len()).filter(|at| {
+            let row = self.handle.bounds_for_item(laid.child(*at));
+            row.is_some_and(|row| {
+                row.top() + offset.y < view.bottom() && row.bottom() + offset.y > view.top()
+            })
+        });
+        let first = in_sight.next();
+        let last = in_sight.last().or(first);
+        laid.sight = first.zip(last).map(|(first, last)| {
+            wrong |= (first..=last).any(|at| {
+                laid.built.binary_search(&at).is_err() || state.returning(laid.places[at]).is_some()
+            });
+            (laid.places[first], laid.places[last])
         });
         for &at in &laid.built {
             if let Some(row) = self.handle.bounds_for_item(laid.child(at)) {
