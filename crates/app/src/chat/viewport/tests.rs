@@ -732,6 +732,82 @@ fn a_subagent_card_is_measured_again_where_it_is() {
     assert_eq!(viewport.card_remeasure, [1], "a fold may have been its");
 }
 
+/// An open cluster's sections are rows of a subagent's float, after the
+/// cluster's line, and so is each step of an open section; no row's place
+/// moves as any of them opens, and places only rise.
+#[test]
+fn every_step_a_float_shows_is_a_row_of_its_own() {
+    use super::RowPart::{Run, Section, Step};
+    use super::StepRows;
+    let mut chat = chat();
+    chat.items.push(wrote("src/c.rs", "a", "b"));
+    chat.items.push(read("Read src/d.rs"));
+    chat.items.push(ChatItem::Agent(Md::parse("done")));
+    // 0: answer · 1: the cluster, two reads as one section, an edit, a read
+    // · 2: answer.
+    let rows = |clusters: bool, sections: bool| {
+        let mut viewport = Viewport::default();
+        viewport.replan(&chat, 0, |_, _| clusters, |_, d| d, |_, d| d);
+        let mut plan = viewport.plan;
+        plan.truncate(3);
+        // As the card's own items are addressed.
+        for run in &mut plan {
+            let sections = run.strip.iter_mut().flat_map(|strip| &mut strip.sections);
+            let steps = sections.flat_map(|section| &mut section.members);
+            for at in run.members.iter_mut().chain(steps) {
+                *at = TranscriptItemId::InCard {
+                    card: 1,
+                    index: at.index(),
+                };
+            }
+        }
+        StepRows::of_card(1, chat.items.len(), &plan, |_| sections)
+    };
+    let closed = rows(false, true);
+    assert_eq!(closed.rows, [(0, Run), (1, Run), (2, Run)]);
+    let folded = rows(true, false);
+    let sections = [Section(0), Section(1), Section(2)].map(|part| (1, part));
+    assert_eq!(folded.rows[2..5], sections);
+    let open = rows(true, true);
+    assert_eq!(
+        open.rows[2..5],
+        [Section(0), Step(0, 0), Step(0, 1)].map(|part| (1, part)),
+        "a section of one opens into nothing"
+    );
+    assert_eq!(open.rows.len(), 3 + 3 + 2);
+    for rows in [&closed, &folded, &open] {
+        assert!(rows.places.windows(2).all(|two| two[0] < two[1]));
+        assert!(rows.places.iter().all(|place| *place < rows.end));
+        for (row, place) in rows.rows.iter().zip(&rows.places) {
+            let at = open.rows.iter().position(|seen| seen == row);
+            assert_eq!(open.places[at.expect("every row is one")], *place);
+        }
+    }
+}
+
+/// What a cluster of the conversation holds from before it was read back and
+/// what it did since stand in that order.
+#[test]
+fn live_steps_stand_after_those_read_back() {
+    let strip = super::ActivityPlan {
+        summary: Default::default(),
+        sections: [TranscriptItemId::History(900), TranscriptItemId::Live(0)]
+            .map(|at| super::Section {
+                group: onehand_core::chat::activity::ActivityGroup::Ran,
+                members: vec![at],
+                summary: String::new(),
+                outcome: onehand_core::chat::RunOutcome {
+                    outcome: onehand_core::chat::Outcome::Clean,
+                    errors: 0,
+                },
+            })
+            .into(),
+        going: false,
+    };
+    let rows = super::StepRows::of_cluster(&strip, |_| false);
+    assert!(rows.places[0] < rows.places[1] && rows.places[1] < rows.end);
+}
+
 /// A step still running grows in place too, and not only at the tail: an
 /// agent that hands work off writes on while the step it started is still
 /// streaming its output, so the run holding that step is measured again on

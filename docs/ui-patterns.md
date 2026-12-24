@@ -504,10 +504,10 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-26 Every list has a named cap, and says why it is short
 
 - When: a list is drawn.
-- Then: it stops at a named cap and says why in meta text, in words `onehand_core::cut` makes:
-  past the cap, how many more (`Cut`: `cut_line`, `Menu::cut`, `ListBox::cut`), under the
-  list, or above a history read newest last (`Cut::above`); narrowed by a search or a filter,
-  how many of how many (`shown_of`). A list may add its cap again as its end nears view.
+- Then: it stops at a named cap and says why in meta text, worded by `onehand_core::cut`:
+  past it, how many more (`Cut`: `cut_line`, `Menu::cut`, `ListBox::cut`), under the list, or
+  above a newest-last history (`Cut::above`); narrowed by a search or filter, how many of
+  how many (`shown_of`). Near its end it may add its cap again or move a window (`RowScroll`).
 - Checked by: guard `cap_words_are_made_in_one_place`; test `cut_words_agree_with_their_count`;
   review for a new list's cap.
 

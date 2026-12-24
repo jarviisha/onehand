@@ -136,12 +136,12 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
         .child(foot_fade(cx));
     let held = capped(
         "boxes-capped",
-        &handles.2,
+        handles.2.show(1_000, |ix| {
+            div()
+                .truncate()
+                .child(format!("Row {}: {}", ix + 1, words()))
+        }),
         CEILING,
-        div()
-            .v_flex()
-            .gap_2()
-            .children((0..20).map(|_| div().truncate().child(words()))),
     );
     let titled = card_box(cx)
         .child(card_title("Drafts", None, None, cx))

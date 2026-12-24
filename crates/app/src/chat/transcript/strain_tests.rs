@@ -388,8 +388,8 @@ fn a_wheel_over_a_cluster_moves_its_steps_alone(cx: &mut TestAppContext) {
     assert!(same(at(cx).1, read), "what the reader pressed stays");
 }
 
-/// Between two steps nothing runs and the cluster closes; the next one opens
-/// it where the reader had left it.
+/// Between two steps nothing runs, and the cluster stays open where the
+/// reader is; it closes as the agent writes on.
 #[gpui::test]
 fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) {
     let (shell, mut events, cx) = pane("cluster-gap", cx);
@@ -407,7 +407,8 @@ fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) 
     let position = bounds(cx, "cluster-box").center();
     cx.simulate_event(gpui::ScrollWheelEvent {
         position,
-        delta: gpui::ScrollDelta::Lines(gpui::point(0., 5.)),
+        // Past what the step in hand's box gives back as it folds.
+        delta: gpui::ScrollDelta::Lines(gpui::point(0., 15.)),
         ..Default::default()
     });
     cx.run_until_parked();
@@ -422,11 +423,213 @@ fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) 
         }))
         .unwrap();
     cx.run_until_parked();
-    assert!(cx.debug_bounds("cluster-box").is_none(), "nothing runs");
+    assert!(cx.debug_bounds("cluster-box").is_some(), "nothing runs");
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
     step(24, onehand_core::acp::ToolStatus::InProgress, &mut events);
     cx.run_until_parked();
     assert!(cx.debug_bounds("cluster-box").is_some());
     assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
+
+    events
+        .try_send(AcpEvent::ToolUpdate(onehand_core::acp::ToolCallUpdate {
+            id: "step-24".into(),
+            status: Some(onehand_core::acp::ToolStatus::Completed),
+            ..Default::default()
+        }))
+        .unwrap();
+    events
+        .try_send(AcpEvent::AgentChunk {
+            text: "So".into(),
+            message: None,
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_none(), "it writes on");
+}
+
+/// Turn the wheel up over `over` until no earlier row is held back, and say
+/// how many turns it took.
+fn to_the_first(over: &'static str, cx: &mut VisualTestContext) -> usize {
+    let mut turns = 0;
+    while cx.debug_bounds("rows-earlier").is_some() {
+        turns += 1;
+        assert!(turns < 60, "the first row is never reached");
+        // Clear of the step in hand's own box at the end, which in the float
+        // keeps the wheel to itself.
+        let over = bounds(cx, over);
+        let position = gpui::point(over.center().x, over.top() + over.size.height / 4.);
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position,
+            delta: gpui::ScrollDelta::Lines(gpui::point(0., 100.)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    }
+    turns
+}
+
+/// Every step of a long stretch of work can be scrolled to, in its cluster
+/// and in the float of the subagent that did it; what is done meanwhile is
+/// counted at the foot.
+#[gpui::test]
+fn all_of_a_long_stretch_of_work_is_reached(cx: &mut TestAppContext) {
+    use onehand_core::acp::ToolStatus::{Completed, InProgress};
+    let (shell, mut events, cx) = pane("cluster-long", cx);
+    say(&shell, "go", cx);
+    for i in 0..230 {
+        step(
+            i,
+            if i == 229 { InProgress } else { Completed },
+            &mut events,
+        );
+        if i % 10 == 0 {
+            cx.run_until_parked();
+        }
+    }
+    cx.run_until_parked();
+    // The control over a cut start stands whole in the box, on one line,
+    // however narrow the pane and however far it is zoomed.
+    let mut zoomed = 0;
+    for steps in [0, zoom_steps(1.5), zoom_steps(crate::zoom::MAX)] {
+        zoom_pane(&shell, steps - zoomed, cx);
+        zoomed = steps;
+        let [narrow, wide] = [NARROWEST, WIDE].map(|w| {
+            width(cx, w);
+            let (control, held) = (bounds(cx, "rows-earlier"), bounds(cx, "cluster-box"));
+            assert!(
+                control.left() >= held.left() && control.right() <= held.right(),
+                "{steps} steps in, {w:?} wide: {control:?} {held:?}"
+            );
+            control.size
+        });
+        assert!(
+            same(narrow.height, wide.height) && same(narrow.width, wide.width),
+            "{steps} steps in: {narrow:?} {wide:?}"
+        );
+    }
+    assert!(to_the_first("cluster-box", cx) > 0, "it opened at its end");
+    assert!(cx.debug_bounds("rows-new").is_none());
+    step(230, Completed, &mut events);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rows-new").is_some());
+}
+
+/// Files read one after another are one line that opens into a row each, and
+/// those rows are held to the most drawn as any others are.
+#[gpui::test]
+fn a_long_run_of_reads_opens_into_no_more_rows_than_are_drawn(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("cluster-reads", cx);
+    say(&shell, "go", cx);
+    for i in 0..230 {
+        // An even step reads.
+        step(i * 2, onehand_core::acp::ToolStatus::Completed, &mut events);
+        if i % 10 == 0 {
+            cx.run_until_parked();
+        }
+    }
+    step(1, onehand_core::acp::ToolStatus::InProgress, &mut events);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rows-later").is_none(), "two rows");
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            session.toggle_section(onehand_core::chat::TranscriptItemId::Live(1));
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rows-later").is_some(), "the rest are cut");
+    assert!(
+        cx.debug_bounds("rows-new").is_none(),
+        "and none of it is new"
+    );
+}
+
+#[gpui::test]
+fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
+    use onehand_core::acp::ToolStatus::{Completed, InProgress};
+    let (shell, mut events, cx) = pane("float-long", cx);
+    say(&shell, "go", cx);
+    events
+        .try_send(AcpEvent::SubagentSpawned {
+            id: "c1".into(),
+            name: "Explore".into(),
+            task: "look around".into(),
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let (mut child, mut said) = futures::channel::mpsc::channel(300);
+    let mut hand_on = |events: &mut futures::channel::mpsc::Sender<AcpEvent>| {
+        let event = Box::new(said.try_recv().unwrap());
+        events
+            .try_send(AcpEvent::InChild {
+                child: "c1".into(),
+                event,
+            })
+            .unwrap();
+    };
+    for i in 0..230 {
+        step(i, if i == 229 { InProgress } else { Completed }, &mut child);
+        hand_on(&mut events);
+        if i % 10 == 0 {
+            cx.run_until_parked();
+        }
+    }
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let key = session.chat().turn_subagents()[0].0;
+            cx.emit(crate::chat::session::ChatEvent::OpenSubagent(key));
+        });
+    });
+    cx.run_until_parked();
+    assert!(
+        to_the_first("subagent-float", cx) > 0,
+        "it opened at its end"
+    );
+
+    // Between two steps nothing runs and nothing moves; the next one is the
+    // one row new to the reader.
+    let turn = |lines: f32, cx: &mut VisualTestContext| {
+        let float = bounds(cx, "subagent-float");
+        cx.simulate_event(gpui::ScrollWheelEvent {
+            position: gpui::point(float.center().x, float.top() + float.size.height / 2.),
+            delta: gpui::ScrollDelta::Lines(gpui::point(0., lines)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+    turn(-20., cx);
+    let place = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let uid = shell.read(cx).active_session_uid().expect("a session");
+            let session = crate::windows::session(uid, cx).expect("live");
+            let session = session.read(cx);
+            let key = session.chat().turn_subagents()[0].0;
+            session.card_scroll(key, true).offset().y
+        })
+    };
+    let read = place(cx);
+    assert!(read < gpui::px(-100.), "{read:?}");
+    child
+        .try_send(AcpEvent::ToolUpdate(onehand_core::acp::ToolCallUpdate {
+            id: "step-229".into(),
+            status: Some(Completed),
+            ..Default::default()
+        }))
+        .unwrap();
+    hand_on(&mut events);
+    cx.run_until_parked();
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
+    assert!(cx.debug_bounds("rows-new").is_none());
+    step(230, InProgress, &mut child);
+    hand_on(&mut events);
+    cx.run_until_parked();
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
+    assert!(cx.debug_bounds("rows-new").is_some());
 }
 
 /// An edit of several files in a cluster keeps to its ten rows, the files'

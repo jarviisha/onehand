@@ -504,7 +504,10 @@ minor bump may break any of them.
   soon as it goes on working. A thought opened to be read takes the quiet ink it was meant to.
 - An opened stretch of work stands no taller than half the pane: its steps scroll inside it, fading
   at the edge where more lies past, with a scrollbar only while the pointer is over it. It follows
-  the work while you are at its end and stays put once you scroll up. A touchpad's scroll stays in
+  the work while you are at its end and stays put once you scroll up, counting what is new at its
+  foot. However long the work, every step of it can be scrolled to, in a subagent's float too, which
+  opens at the end of work still going. It stays open between two steps, closing once the agent
+  writes on or stops. A touchpad's scroll stays in
   the box or the conversation it began in. A step opened inside shows ten lines, *Open* the rest.
 - A prompt longer than ten lines is cut under a fade, with *Show all N lines* beneath it to read it whole.
 - Pages open under breadcrumbs, a row's actions sit behind a `⋯` that a right-click opens too,

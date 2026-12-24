@@ -53,7 +53,7 @@ pub(super) const STACK_GAP: Rems = rems(0.375);
 
 /// Where a folding block's body starts: under the words of its fold line,
 /// past the chevron (an `xsmall` icon, 0.75rem) and the gap after it (`gap_2`).
-pub(super) const FOLD_INDENT: Rems = rems(0.75 + 0.5);
+pub(in crate::chat) const FOLD_INDENT: Rems = rems(0.75 + 0.5);
 /// The most an opened cluster stands before it scrolls inside itself: some
 /// sixteen steps, so a long stretch of work opens without pushing the words
 /// round it off the screen.

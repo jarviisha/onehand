@@ -19,6 +19,11 @@ impl Noun {
         Self { one, many }
     }
 
+    /// `count` of them, told apart by `which`: *100 earlier rows*, *1 new row*.
+    pub fn count(self, count: usize, which: &str) -> String {
+        format!("{count} {which} {}", self.of(count))
+    }
+
     fn of(self, count: usize) -> &'static str {
         match count {
             1 => self.one,
@@ -148,6 +153,8 @@ mod tests {
             Cut::more(2).hint("narrow the search").words().unwrap(),
             "2 more not shown; narrow the search"
         );
+        assert_eq!(step.count(1, "new"), "1 new step");
+        assert_eq!(step.count(100, "earlier"), "100 earlier steps");
         assert!(Cut::earlier(1).above().stands_above());
         assert!(!Cut::earlier(1).stands_above() && !Cut::more(1).stands_above());
         assert_eq!(Cut::more(7).left_out(), 7);

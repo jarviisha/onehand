@@ -58,45 +58,61 @@ impl ChatSession {
     /// Where the box of the cluster anchored at `anchor` is scrolled to: made
     /// when it is first drawn open, at the end of work still `going`, else at
     /// the start.
-    pub fn cluster_scroll(
-        &self,
-        anchor: TranscriptItemId,
-        going: bool,
-    ) -> onehand_ui::CappedScroll {
-        self.cluster_scroll
+    pub fn cluster_scroll(&self, anchor: TranscriptItemId, going: bool) -> onehand_ui::RowScroll {
+        self.scroll_of(anchor, going)
+    }
+
+    fn scroll_of(&self, key: TranscriptItemId, going: bool) -> onehand_ui::RowScroll {
+        self.row_scroll
             .borrow_mut()
-            .entry(anchor)
-            .or_insert_with(|| onehand_ui::CappedScroll::new(going))
+            .entry(key)
+            .or_insert_with(|| onehand_ui::RowScroll::new(going))
             .clone()
     }
 
-    /// Something was opened or closed at `target`: the cluster's box holding
-    /// it does not run on to its new end, past what the reader pressed.
+    /// Where the float on subagent `card` is scrolled to, made as a cluster's
+    /// is. Its clusters have no box of their own: their rows are the float's.
+    pub fn card_scroll(&self, card: u64, going: bool) -> onehand_ui::RowScroll {
+        self.scroll_of(float_box(card), going)
+    }
+
+    /// The float opens on subagent `card` afresh.
+    pub fn forget_card_scroll(&self, card: u64) {
+        self.row_scroll.borrow_mut().remove(&float_box(card));
+    }
+
+    /// Something was opened or closed at `target`: the box holding it does
+    /// not run on to its new end, past what the reader pressed.
     ///
-    /// The one that starts nearest before it: a cluster is every step between
-    /// two paragraphs, so only what is no step (a thought) stands after one
-    /// and outside it.
+    /// In a card that is the float. In the conversation it is the cluster
+    /// that starts nearest before it: a cluster is every step between two
+    /// paragraphs, so only what is no step (a thought) stands after one and
+    /// outside it.
     fn stay_by(&self, target: TranscriptItemId) {
-        if !matches!(
-            self.chat.item_at(target),
-            Some(onehand_core::chat::ChatItem::Tool(_))
-        ) {
-            return;
-        }
         use TranscriptItemId::{History, InCard, Live};
-        let held = self.cluster_scroll.borrow();
-        let nearest = held
-            .iter()
-            .filter(|(anchor, _)| {
-                anchor.index() <= target.index()
-                    && match (anchor, target) {
-                        (History(_), History(_)) | (Live(_), Live(_)) => true,
-                        (InCard { card, .. }, InCard { card: at, .. }) => *card == at,
-                        _ => false,
-                    }
-            })
-            .max_by_key(|(anchor, _)| anchor.index());
-        if let Some((_, scroll)) = nearest {
+        let held = self.row_scroll.borrow();
+        let nearest = match target {
+            InCard { card, .. } => held.get(&float_box(card)),
+            _ if !matches!(
+                self.chat.item_at(target),
+                Some(onehand_core::chat::ChatItem::Tool(_))
+            ) =>
+            {
+                None
+            }
+            _ => held
+                .iter()
+                .filter(|(anchor, _)| {
+                    anchor.index() <= target.index()
+                        && matches!(
+                            (anchor, target),
+                            (History(_), History(_)) | (Live(_), Live(_))
+                        )
+                })
+                .max_by_key(|(anchor, _)| anchor.index())
+                .map(|(_, scroll)| scroll),
+        };
+        if let Some(scroll) = nearest {
             scroll.stay();
         }
     }
@@ -124,9 +140,13 @@ impl ChatSession {
     /// it goes on to do.
     pub fn set_activity_open(&mut self, anchor: TranscriptItemId, open: bool) {
         self.activity_open.insert(anchor, open);
-        // Opened again, its box starts afresh; one that closes by itself
-        // between two steps keeps the reader's place.
-        self.cluster_scroll.borrow_mut().remove(&anchor);
+        match anchor {
+            TranscriptItemId::InCard { .. } => self.stay_by(anchor),
+            // Opened again, its box starts afresh.
+            _ => {
+                self.row_scroll.borrow_mut().remove(&anchor);
+            }
+        }
         self.fold_changed();
     }
 
@@ -223,7 +243,13 @@ impl ChatSession {
         self.file_open.clear();
         self.item_open.clear();
         self.out_open.clear();
-        self.cluster_scroll.borrow_mut().clear();
+        self.row_scroll.borrow_mut().clear();
         self.fold_changed();
     }
+}
+
+/// What the float on subagent `card` keeps its scroll under: the card's first
+/// place, which no cluster in it uses, since none there has a box.
+fn float_box(card: u64) -> TranscriptItemId {
+    TranscriptItemId::InCard { card, index: 0 }
 }

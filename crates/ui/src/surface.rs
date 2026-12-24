@@ -56,11 +56,38 @@ pub fn region(cx: &App) -> Div {
         .overflow_hidden()
 }
 
+/// `control` floating over the middle of what scrolls under it, across its
+/// width; the caller says how far up it stands. Over it rather than in a row
+/// of its own, so its coming and going moves nothing, and on an opaque lifted
+/// surface, so nothing shows through its corners.
+///
+/// A press on it is its own and never the row's under it as well; a wheel
+/// goes on to what scrolls.
+pub fn afloat(control: crate::button::Action, cx: &App) -> Div {
+    use gpui::{InteractiveElement as _, ParentElement as _};
+    let theme = cx.palette();
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h_flex()
+        .justify_center()
+        .child(
+            div()
+                .block_mouse_except_scroll()
+                .rounded(theme.radius)
+                .bg(theme.popover.alpha(1.))
+                .shadow(tokens::lift(cx))
+                .child(control),
+        )
+}
+
 /// What a scrollbar follows: a box's scroll, or a list's.
 pub trait Scrolled: private::Handle {}
 
 impl Scrolled for gpui::ScrollHandle {}
 impl Scrolled for gpui::ListState {}
+impl Scrolled for RowScroll {}
 
 mod private {
     /// The handle under a [`super::Scrolled`]: sealed, so what a bar reads
@@ -69,6 +96,7 @@ mod private {
 
     impl Handle for gpui::ScrollHandle {}
     impl Handle for gpui::ListState {}
+    impl Handle for super::RowScroll {}
 }
 
 /// A scrollbar at the app's weight: what [`scrollbar`] and
@@ -292,12 +320,14 @@ fn pinned_fade(angle: f32, cx: &App) -> gpui::Div {
         ))
 }
 
-pub use capped::{Capped, CappedScroll, capped};
+pub use capped::{Capped, capped};
+pub use rows::{RowScroll, Rows};
 
 mod bar;
 mod capped;
 pub(crate) mod gesture;
 mod mask;
+mod rows;
 mod scrolls;
 
 #[cfg(test)]

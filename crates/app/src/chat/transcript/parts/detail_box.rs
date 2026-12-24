@@ -203,6 +203,7 @@ impl RenderOnce for ShortBody {
             .size_0()
         };
         let surface = cx.palette().muted;
+        let corner = cx.palette().radius_lg;
         div()
             .debug_selector(|| "detail-short".into())
             .relative()
@@ -231,6 +232,9 @@ impl RenderOnce for ShortBody {
                         .bottom_0()
                         .right_0()
                         .w(COMMAND_FADE)
+                        // Of the surface's own fill, so it turns the box's
+                        // corners as the box does.
+                        .rounded_r(corner)
                         .bg(gpui::linear_gradient(
                             90.,
                             gpui::linear_color_stop(surface.alpha(0.), 0.),
@@ -242,7 +246,7 @@ impl RenderOnce for ShortBody {
                 let fade = div().absolute().left_0().right_0().h(COMMAND_FADE);
                 let (fade, angle) = match from_end {
                     true => (fade.top_0(), 180.),
-                    false => (fade.bottom_0(), 0.),
+                    false => (fade.bottom_0().rounded_b(corner), 0.),
                 };
                 body.child(fade.bg(gpui::linear_gradient(
                     angle,

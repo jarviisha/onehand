@@ -205,8 +205,6 @@ pub struct ChatPane {
     float_focus: FocusHandle,
     /// A tab stop for each row the resume picker can list.
     resume_rows: Vec<FocusHandle>,
-    /// The float's own scroll, kept as its subagent grows.
-    float_scroll: gpui::ScrollHandle,
     /// The float was just opened and takes the keys on its next frame.
     focus_float: bool,
     /// Every session the user has opened, in whatever phase it has reached.
@@ -403,7 +401,6 @@ impl ChatPane {
                 float: None,
                 float_focus: cx.focus_handle(),
                 resume_rows: resume_picker::focus_rows(cx),
-                float_scroll: gpui::ScrollHandle::default(),
                 focus_float: false,
                 conversations: HashMap::new(),
                 host_asks: 0,

@@ -47,6 +47,9 @@ pub struct ActivityPlan {
     pub summary: onehand_core::chat::ClusterSummary,
     /// The rows inside the frame, grouped by the kind of work they were.
     pub sections: Vec<Section>,
+    /// Whether it is still being added to: a step of it runs, or it is the
+    /// last thing in a turn or a subagent that is still at work.
+    pub going: bool,
 }
 
 /// A stretch of one cluster's members that were the same kind of work.
@@ -324,13 +327,20 @@ fn plan_clusters(
                     .collect();
 
                 let summary = cluster_summary(&bodies, &chat.root);
-                // **Open while anything in it runs, closed once it is
-                // done**, until the reader opens or closes it themselves.
-                let open = is_open(anchor, summary.running.is_some());
+                // **Open while it is worked on, closed once the agent writes
+                // on or stops**, until the reader opens or closes it
+                // themselves. Not only while a step runs: between two of them
+                // the next one lands here, and a block that closed for that
+                // moment took what was being read with it.
+                let last = addressed.last().map(|(last, _)| last);
+                let going = summary.running.is_some()
+                    || (members.last() == last && chat.in_running_turn(anchor));
+                let open = is_open(anchor, going);
                 RunPlan {
                     strip: Some(ActivityPlan {
                         summary,
                         sections: sections(chat, &members),
+                        going,
                     }),
                     changes: None,
                     open,
@@ -368,6 +378,108 @@ pub fn card_runs(
     plan_clusters(chat, &addressed, &is_open, &item_open)
 }
 
+/// What one row of a box of steps is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum RowPart {
+    /// A run: a cluster's line, or the item that is one by itself.
+    Run,
+    /// A section of the run's cluster, by its count: the one step it is, or
+    /// the line standing for several.
+    Section(usize),
+    /// A step of an open section of several: the section's count, then its
+    /// own in it.
+    Step(usize, usize),
+}
+
+/// The rows a box of steps scrolls through. Each step an open section holds
+/// is one, so a box that bounds its rows bounds all it draws.
+#[derive(Default)]
+pub struct StepRows {
+    /// Each row's run, by its count, and which part of it the row is.
+    pub rows: Vec<(usize, RowPart)>,
+    /// Each row's place, rising: where its item stands in the transcript. It
+    /// stays the row's own as clusters and sections open, close and merge
+    /// around it.
+    pub places: Vec<usize>,
+    /// The place of what arrives next.
+    pub end: usize,
+}
+
+impl StepRows {
+    /// A cluster's line, a section's row and a step may start on one item,
+    /// and stand in that order.
+    const DEPTHS: usize = 3;
+
+    fn place(target: TranscriptItemId, depth: usize) -> usize {
+        // What is read back comes before all that is live.
+        let from = match target {
+            TranscriptItemId::Live(_) => usize::MAX / 2,
+            TranscriptItemId::History(_) | TranscriptItemId::InCard { .. } => 0,
+        };
+        from + target.index() * Self::DEPTHS + depth
+    }
+
+    fn push(&mut self, run: usize, part: RowPart, at: TranscriptItemId) {
+        let depth = match part {
+            RowPart::Run => 0,
+            RowPart::Section(_) => 1,
+            RowPart::Step(..) => 2,
+        };
+        self.rows.push((run, part));
+        self.places.push(Self::place(at, depth));
+    }
+
+    fn sections(
+        &mut self,
+        run: usize,
+        strip: &ActivityPlan,
+        section_open: &impl Fn(TranscriptItemId) -> bool,
+    ) {
+        for (ix, section) in strip.sections.iter().enumerate() {
+            let anchor = section.members[0];
+            self.push(run, RowPart::Section(ix), anchor);
+            if section.members.len() > 1 && section_open(anchor) {
+                for (step, at) in section.members.iter().enumerate() {
+                    self.push(run, RowPart::Step(ix, step), *at);
+                }
+            }
+        }
+    }
+
+    /// The rows under a cluster's line, in a box of its own.
+    pub fn of_cluster(
+        strip: &ActivityPlan,
+        section_open: impl Fn(TranscriptItemId) -> bool,
+    ) -> Self {
+        let mut rows = Self::default();
+        rows.sections(0, strip, &section_open);
+        let last = strip.sections.last().and_then(|last| last.members.last());
+        rows.end = last.map_or(0, |last| Self::place(*last, Self::DEPTHS));
+        rows
+    }
+
+    /// The rows of subagent card `card`, of `items` items: its `runs`, an open
+    /// cluster's rows under its line.
+    pub fn of_card(
+        card: u64,
+        items: usize,
+        runs: &[RunPlan],
+        section_open: impl Fn(TranscriptItemId) -> bool,
+    ) -> Self {
+        let mut rows = Self {
+            end: Self::place(TranscriptItemId::InCard { card, index: items }, 0),
+            ..Self::default()
+        };
+        for (ix, run) in runs.iter().enumerate() {
+            rows.push(ix, RowPart::Run, run.members[0]);
+            if let Some(strip) = run.strip.as_ref().filter(|_| run.open) {
+                rows.sections(ix, strip, &section_open);
+            }
+        }
+        rows
+    }
+}
+
 impl Viewport {
     /// Rebuild the run layout for `chat`, unless nothing it depends on has
     /// moved.
@@ -385,8 +497,8 @@ impl Viewport {
         &mut self,
         chat: &Chat,
         folds: u64,
-        // Asked with the default in hand, open while anything in the run is
-        // running, and answered with the reader's own choice once they made one.
+        // Asked with the default in hand, open while the run is still being
+        // added to, and answered with the reader's own choice once they made one.
         is_open: impl Fn(TranscriptItemId, bool) -> bool,
         // One item's fold, asked with what the item does by itself.
         item_open: impl Fn(TranscriptItemId, bool) -> bool,
