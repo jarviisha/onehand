@@ -168,8 +168,10 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   and opens the float on the most urgent.
 - **A turn's changes say each file once**: one line a file (what happened, its path, its counts),
   its chevron opening its diff; several under a head, *N files changed*. A finished turn ends on
-  Copy (its closing paragraph) and how long it took: *Failed after …* or *Stopped after …* where
-  it failed, or was stopped or cut short.
+  Copy (its whole answer) and how long it took: *Failed after …* or *Stopped after …* where it
+  failed, or was stopped or cut short, Copy then handing over the words it broke off in. A turn
+  that went on working after its last words has no Copy and says *no final answer*. What the agent
+  does by itself after a turn ends on its own, and leaves the turn's where it was.
 - **How a turn ended is said, not alarmed.** A cancel, whoever asked, leaves one *Stopped*
   divider, and a step it caught running reads *stopped*, its cluster counting *N stopped*. Only a
   cancel stops a step; anything else ending one unsettled (a lost agent, a turn that moved on)

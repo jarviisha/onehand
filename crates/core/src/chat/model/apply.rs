@@ -3,7 +3,7 @@ use super::items::{
     MAX_TERM_BYTES,
 };
 use super::{Chat, Link, Replay};
-use crate::acp::{AcpEvent, PlanEntry, ToolCall, ToolCallUpdate, ToolContent, ToolStatus};
+use crate::acp::{AcpEvent, Message, PlanEntry, ToolCall, ToolCallUpdate, ToolContent, ToolStatus};
 use crate::Now;
 
 /// What applying one event did, for the front end that has to react to it.
@@ -227,6 +227,13 @@ impl Chat {
             | AcpEvent::At(_) => {}
             _ => self.user_chunk_open = false,
         }
+        self.mark_waking(&event);
+        if wrote {
+            self.wrote_at = self.event_time();
+        }
+        if matches!(&event, AcpEvent::SubagentEnded { .. }) {
+            self.rouse();
+        }
         match event {
             AcpEvent::Connected {
                 tx,
@@ -319,7 +326,12 @@ impl Chat {
                 self.finalize_thought();
                 plan(&mut self.items, entries);
             }
-            AcpEvent::Usage(usage) => self.apply_usage(usage),
+            AcpEvent::Usage(usage) => {
+                if usage.cycle_end {
+                    self.end_own_cycle();
+                }
+                self.apply_usage(usage);
+            }
             AcpEvent::Background(report) => {
                 // An item's end is a line of transcript, so it seals what came
                 // before it, as any line does. One a resume re-delivers is
@@ -481,6 +493,7 @@ impl Chat {
                 }
                 self.finish_active_turn(event_at.unwrap_or_else(|| self.event_time()));
                 self.busy = false;
+                self.woken = false;
                 self.finalize_thought();
                 // A turn that ends with unanswered permission cards (a
                 // cancelled turn, or an adapter that moved on) resolves them
@@ -555,6 +568,7 @@ impl Chat {
         self.picks_out.clear();
         self.lowering = None;
         self.link = Link::Lost;
+        self.cut_own_cycle();
         self.cut_off = self.busy;
         self.busy = false;
         // No live adapter to answer — but the cards must not keep
@@ -620,15 +634,31 @@ impl Chat {
         }
     }
 
-    fn push_agent(&mut self, s: &str, message: Option<String>) {
+    fn push_agent(&mut self, s: &str, message: Option<Message>) {
+        let phase = message.as_ref().and_then(|message| message.phase);
+        let message = message.map(|message| message.id);
         // A block already on disk is never added to: the file is only
         // appended to, so text that lands after it was written (the agent
         // writing between turns) goes in a block of its own.
+        // Nor, in a replay, to what stood on the other side of a mark.
+        let parted = match (&self.replay, self.items.last()) {
+            (Replay::Partial(file), Some(ChatItem::Agent(md))) => {
+                super::cycle::parted(file, md.message.as_deref(), message.as_deref())
+            }
+            _ => false,
+        };
         let written = !self.rewrite
             && !matches!(self.replay, Replay::Partial(_))
             && self.persisted >= self.history.len() + self.items.len();
-        if written || !matches!(self.items.last(), Some(ChatItem::Agent(_))) {
-            self.items.push(ChatItem::Agent(Md::parse("")));
+        // Nor to words the agent says are something else: what it says on the
+        // way and its answer are told apart by the block they stand in.
+        let other = matches!(self.items.last(), Some(ChatItem::Agent(md))
+            if md.phase != phase && !(phase.is_none() && message.is_some() && md.message == message));
+        if written || parted || other || !matches!(self.items.last(), Some(ChatItem::Agent(_))) {
+            let mut md = Md::parse("");
+            md.phase = phase;
+            md.goes_on = other && !written && !parted;
+            self.items.push(ChatItem::Agent(md));
         }
         let Some(ChatItem::Agent(md)) = self.items.last_mut() else {
             unreachable!("the transcript ends on an answer block");
@@ -651,7 +681,7 @@ impl Chat {
     }
 
     /// Stamp the trailing thought's duration once non-thought content follows it.
-    fn finalize_thought(&mut self) {
+    pub(super) fn finalize_thought(&mut self) {
         seal_thought(&mut self.items, self.told);
     }
 
@@ -754,9 +784,7 @@ pub(super) fn tool_update(items: &mut Vec<ChatItem>, tu: ToolCallUpdate, now: Op
             }
         }
     }
-    let readable = tu.title.as_deref().is_some_and(|t| !t.is_empty())
-        || tu.content.as_ref().is_some_and(|c| !c.is_empty());
-    if !readable {
+    if !tu.draws() {
         return;
     }
     let item = ToolItem::new(ToolCall {
@@ -774,9 +802,11 @@ pub(super) fn tool_update(items: &mut Vec<ChatItem>, tu: ToolCallUpdate, now: Op
 /// full checklist on every change, so the current turn's plan card is
 /// replaced in place (its fold survives); a new turn gets its own card.
 pub(super) fn plan(items: &mut Vec<ChatItem>, entries: Vec<PlanEntry>) {
+    // A plan is its own cycle's: one the agent writes by itself later must not
+    // change the one a finished turn left.
     let turn_start = items
         .iter()
-        .rposition(|i| matches!(i, ChatItem::User(_)))
+        .rposition(super::cycle::starts)
         .map(|p| p + 1)
         .unwrap_or(0);
     for item in items[turn_start..].iter_mut() {
@@ -843,6 +873,7 @@ fn flatten_terminal(items: &mut [ChatItem], id: &str, flat: &str, exit_code: Opt
             | ChatItem::Permission(_)
             | ChatItem::Ask(_)
             | ChatItem::Notice { .. }
+            | ChatItem::Woke(_)
             | ChatItem::Switched(_) => {}
         }
     }

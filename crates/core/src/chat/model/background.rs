@@ -251,6 +251,28 @@ impl Chat {
         self.own_cycle != OwnCycle::None
     }
 
+    /// Whether it is writing now, as against only expected to.
+    pub(super) fn writing_by_itself(&self) -> bool {
+        self.own_cycle == OwnCycle::Writing
+    }
+
+    /// Work beside the turns ended while the agent was quiet: what it writes
+    /// next is about that, and a cycle of its own.
+    ///
+    /// Quiet by the times its events carry and not by the timer that ends
+    /// `own_cycle`: no timer runs while a host's journal is told again, and it
+    /// has to come out as it did live.
+    pub(super) fn rouse(&mut self) {
+        let wait = match self.cycles_marked {
+            true => GRACE,
+            false => QUIET,
+        };
+        let quiet = self.event_time().saturating_sub(self.wrote_at) >= wait.as_secs();
+        if quiet && !self.in_flight() {
+            self.woken = false;
+        }
+    }
+
     /// Whether work or a subagent the agent started runs beside its turns.
     pub(super) fn works_aside(&self) -> bool {
         !self.background.is_empty() || self.subagents_working() > 0
@@ -372,6 +394,7 @@ impl Chat {
                     return (None, asked);
                 };
                 let item = self.background.remove(at);
+                self.rouse();
                 let line = match end {
                     BackgroundEnd::Completed => {
                         ended_line(&item, "finished", NoticeLevel::Info, self.told)

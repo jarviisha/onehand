@@ -82,7 +82,7 @@ fn push_items<'a>(out: &mut String, chat: &Chat, items: impl Iterator<Item = &'a
             ChatItem::Switched(note) => {
                 out.push_str(&format!("_{}_\n\n", note.said()));
             }
-            ChatItem::Permission(_) => {}
+            ChatItem::Permission(_) | ChatItem::Woke(_) => {}
             // Its steps as a quote under it, so a nested card nests deeper.
             ChatItem::Subagent(card) => {
                 out.push_str(&format!(

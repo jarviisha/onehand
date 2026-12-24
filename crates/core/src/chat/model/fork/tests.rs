@@ -59,6 +59,19 @@ fn the_point_is_the_answer_just_before() {
     );
 }
 
+/// An adapter's own warning after the answer has no message to fork at.
+#[test]
+fn words_of_no_message_leave_the_answers_point() {
+    let chat = chat_of(vec![
+        prompt("one"),
+        answer("done", Some("m1")),
+        answer("Warning: slow.", None),
+        prompt("two"),
+    ]);
+    let point = chat.fork_point(TranscriptItemId::Live(3)).unwrap();
+    assert_eq!(point.message, "m1");
+}
+
 #[test]
 fn the_first_prompt_has_no_point() {
     let chat = chat_of(vec![prompt("one"), answer("done", Some("m1"))]);

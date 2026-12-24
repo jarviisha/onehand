@@ -1,7 +1,7 @@
 //! The line codec: one transcript item as one line of `items.jsonl`, and back.
 
 use super::{fnv1a, MAX_BLOB_BYTES};
-use crate::acp::{PlanEntry, PlanStatus, ToolCall, ToolContent, ToolKind, ToolStatus};
+use crate::acp::{Phase, PlanEntry, PlanStatus, ToolCall, ToolContent, ToolKind, ToolStatus};
 use crate::attachment::{AttachmentDelivery, AttachmentKind, AttachmentSnapshot};
 use crate::chat::model::{
     Chat, ChatItem, Md, NoticeLevel, PlanItem, SubagentItem, SubagentState, Thought, ToolItem,
@@ -31,6 +31,9 @@ pub(super) enum Line {
         text: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         message_id: Option<String>,
+        /// What the agent said its words are; absent where it said nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phase: Option<String>,
     },
     Thought {
         text: String,
@@ -82,6 +85,16 @@ pub(super) enum Line {
         /// How long it ran; absent on a card saved before lengths were kept.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         secs: Option<u64>,
+    },
+    /// Where the agent started writing with no turn open.
+    Woke {
+        at: u64,
+        /// How long it ran; absent where it was never seen to end.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        secs: Option<u64>,
+        /// Whether the link was lost while it was still writing.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        cut: bool,
     },
     /// Where the session moved to another agent entry.
     Switched {
@@ -151,9 +164,14 @@ pub(super) fn restore_line(dir: &Path, line: &Line) -> ChatItem {
             completed_at: *completed_at,
             note: *note,
         }),
-        Line::Agent { text, message_id } => {
+        Line::Agent {
+            text,
+            message_id,
+            phase,
+        } => {
             let mut md = Md::parse(text);
             md.message = message_id.clone();
+            md.phase = phase.as_deref().and_then(Phase::parse);
             ChatItem::Agent(md)
         }
         Line::Thought { text, secs } => ChatItem::Thought(Thought {
@@ -179,6 +197,11 @@ pub(super) fn restore_line(dir: &Path, line: &Line) -> ChatItem {
             level: NoticeLevel::parse(level),
             detail: detail.clone(),
         },
+        Line::Woke { at, secs, cut } => ChatItem::Woke(crate::chat::model::Woke {
+            at: *at,
+            secs: *secs,
+            cut: *cut,
+        }),
         Line::Switched {
             n,
             from,
@@ -347,6 +370,7 @@ fn to_line(chat: &Chat, item: &ChatItem, blobs: &mut Vec<Blob>) -> Option<Line> 
         ChatItem::Agent(md) => Line::Agent {
             text: md.source.clone(),
             message_id: md.message.clone(),
+            phase: md.phase.map(|phase| phase.as_str().to_string()),
         },
         ChatItem::Thought(th) => Line::Thought {
             text: th.md.source.clone(),
@@ -370,6 +394,11 @@ fn to_line(chat: &Chat, item: &ChatItem, blobs: &mut Vec<Blob>) -> Option<Line> 
             text: text.clone(),
             level: level.as_str().to_string(),
             detail: detail.clone(),
+        },
+        ChatItem::Woke(woke) => Line::Woke {
+            at: woke.at,
+            secs: woke.secs,
+            cut: woke.cut,
         },
         ChatItem::Switched(note) => Line::Switched {
             n: note.n,

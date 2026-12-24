@@ -350,6 +350,74 @@ pub struct ToolCallUpdate {
     pub content: Option<Vec<ToolContent>>,
 }
 
+/// Which message of the agent's a chunk belongs to, as the agent names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    #[serde(rename = "message")]
+    pub id: String,
+    /// What the agent says the message is, where it says.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_phase"
+    )]
+    pub phase: Option<Phase>,
+}
+
+/// A word another build knows and this one does not says nothing; refusing it
+/// would lose the message's id with it.
+fn known_phase<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Phase>, D::Error> {
+    let word = Option::<String>::deserialize(from)?;
+    Ok(word.as_deref().and_then(Phase::parse))
+}
+
+impl From<&str> for Message {
+    /// A message its agent says nothing more of.
+    fn from(id: &str) -> Self {
+        Self {
+            id: id.to_string(),
+            phase: None,
+        }
+    }
+}
+
+/// What an agent says one of its messages is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    /// Said on the way.
+    Commentary,
+    /// The answer.
+    FinalAnswer,
+}
+
+impl Phase {
+    /// As agents write it; a word this build does not know says nothing.
+    pub(crate) fn parse(word: &str) -> Option<Self> {
+        match word {
+            "commentary" => Some(Self::Commentary),
+            "final_answer" => Some(Self::FinalAnswer),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Commentary => "commentary",
+            Self::FinalAnswer => "final_answer",
+        }
+    }
+}
+
+impl ToolCallUpdate {
+    /// Whether it says enough to draw a step nothing announced: a title or
+    /// some content.
+    pub(crate) fn draws(&self) -> bool {
+        self.title.as_deref().is_some_and(|t| !t.is_empty())
+            || self.content.as_ref().is_some_and(|c| !c.is_empty())
+    }
+}
+
 // ── Permission (permission buttons) ─────────────────────────────
 
 /// One choice the agent offers for a permission request.
@@ -673,7 +741,10 @@ pub enum AcpEvent {
     /// as the point it cuts after.
     AgentChunk {
         text: String,
-        message: Option<String>,
+        /// Flat on the wire, as the id alone was: a build on the other side
+        /// that knows no phase still reads the rest.
+        #[serde(flatten)]
+        message: Option<Message>,
     },
     /// A streamed chunk of the agent's reasoning (the `think`/discovery stream).
     ThoughtChunk(String),

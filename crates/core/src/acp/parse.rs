@@ -4,9 +4,9 @@
 //! content streams; tool calls, plans, commands and selectors arrive in Phase 3.
 
 use crate::acp::types::{
-    BackgroundEnd, BackgroundReport, ConfigChoice, ConfigOption, LimitStatus, PlanEntry,
-    PlanStatus, RateLimit, SlashCommand, SubagentEnd, ToolCall, ToolCallUpdate, ToolContent,
-    ToolKind, ToolStatus, Usage,
+    BackgroundEnd, BackgroundReport, ConfigChoice, ConfigOption, LimitStatus, Message, Phase,
+    PlanEntry, PlanStatus, RateLimit, SlashCommand, SubagentEnd, ToolCall, ToolCallUpdate,
+    ToolContent, ToolKind, ToolStatus, Usage,
 };
 use serde_json::Value;
 use std::sync::Arc;
@@ -18,7 +18,7 @@ pub enum Update {
     /// part of when the agent names one.
     Agent {
         text: String,
-        message: Option<String>,
+        message: Option<Message>,
     },
     /// A chunk of the agent's reasoning.
     Thought(String),
@@ -66,6 +66,15 @@ fn is_interruption(chunk: &str) -> bool {
     chunk.starts_with("[Request interrupted by user") && chunk.ends_with(']')
 }
 
+/// What the agent says a message is, in the extension onehand declares itself
+/// a client of. Read from whichever agent sends it.
+fn phase(update: &Value) -> Option<Phase> {
+    update
+        .pointer("/_meta/jetbrains/air/phase")
+        .and_then(Value::as_str)
+        .and_then(Phase::parse)
+}
+
 /// Parse the inner `update` object of a `session/update` notification.
 pub(crate) fn parse_session_update(update: &Value) -> Vec<Update> {
     let kind = update
@@ -80,7 +89,10 @@ pub(crate) fn parse_session_update(update: &Value) -> Vec<Update> {
                 message: update
                     .get("messageId")
                     .and_then(Value::as_str)
-                    .map(String::from),
+                    .map(|id| Message {
+                        id: id.to_string(),
+                        phase: phase(update),
+                    }),
             })
             .into_iter()
             .collect(),
@@ -636,6 +648,26 @@ mod tests {
                 message: Some("msg_1".into())
             }]
         );
+    }
+
+    #[test]
+    fn agent_chunk_keeps_what_the_agent_says_the_message_is() {
+        let said = |phase: Value| {
+            let chunk = json!({
+                "sessionUpdate": "agent_message_chunk",
+                "messageId": "msg_1",
+                "content": { "type": "text", "text": "hi" },
+                "_meta": { "jetbrains": { "air": { "version": 1, "phase": phase } } }
+            });
+            match parsed(chunk).remove(0) {
+                Update::Agent { message, .. } => message.unwrap().phase,
+                _ => panic!("not the agent's words"),
+            }
+        };
+        assert_eq!(said(json!("final_answer")), Some(Phase::FinalAnswer));
+        assert_eq!(said(json!("commentary")), Some(Phase::Commentary));
+        assert_eq!(said(json!("a later word")), None);
+        assert_eq!(said(Value::Null), None);
     }
 
     #[test]

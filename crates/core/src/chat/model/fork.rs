@@ -77,10 +77,16 @@ impl Chat {
             TranscriptItemId::Live(_) => self.history.iter().rev(),
             TranscriptItemId::History(_) | TranscriptItemId::InCard { .. } => [].iter().rev(),
         });
-        let ChatItem::Agent(answer) = before.next()? else {
-            return None;
-        };
-        let message = answer.message.clone()?;
+        // The last message with a name: an adapter can put words of its own,
+        // which have none, after the answer.
+        let message = before
+            .by_ref()
+            .map_while(|item| match item {
+                ChatItem::Agent(md) => Some(md.message.clone()),
+                _ => None,
+            })
+            .flatten()
+            .next()?;
         // The first prompt has nothing before it worth keeping: a new session
         // does the same.
         if !before.any(|item| matches!(item, ChatItem::User(_))) {
