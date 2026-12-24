@@ -1,4 +1,4 @@
-//! The right-hand Workbench: Editor, Markdown, Issues, Plugins and Neovim.
+//! The right-hand Workbench: Editor, Changes, Markdown, Issues, Plugins and Neovim.
 //!
 //! One dock panel with mutually exclusive modes. Three are ways of reaching the
 //! same files — browsing the project and editing what you pick, reading the

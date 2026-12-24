@@ -231,7 +231,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **Two windows on one host project take the terminal from each other.**
 - **Reader threads of a removed host project's tabs, or of a closed terminal kept open by a
   background job, stay blocked** until output, exit or detach.
-- **Markdown, Neovim, Issues and Plugins are not offered on a host project.**
+- **Changes, Markdown, Neovim, Issues and Plugins are not offered on a host project.**
 - **A git status past 30 s reads as none**, here as on a host, where most calls end then too. A
   clone waits 15 minutes, a branch mirror's merge 5.
 - **A lost host is re-attached by itself only while something of it is shown**; otherwise the
