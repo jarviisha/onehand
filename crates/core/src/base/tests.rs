@@ -187,8 +187,8 @@ fn a_fetch_under_way_is_stopped_when_it_is_called_off() {
     let rig = Rig::new("stopped");
     git(&rig.here, &["remote", "set-url", "origin", "ssh://h/r"]);
     git(&rig.here, &["config", "core.sshCommand", "sleep 60;:"]);
-    let going = UnderWay::default();
-    let flag = going.flag();
+    let mut going = Press::default();
+    let flag = going.settle();
     let started = std::time::Instant::now();
     std::thread::scope(|scope| {
         let settling = scope.spawn(|| settle_blocking(&rig.here, &StartFrom::Default, &[], &flag));
@@ -211,10 +211,8 @@ fn a_folder_git_refuses_to_read_is_not_said_to_lack_a_base() {
 #[test]
 fn one_called_off_says_so_and_touches_nothing() {
     let rig = Rig::new("off");
-    let under_way = UnderWay::default();
-    let flag = under_way.flag();
-    assert!(under_way.is(&flag));
-    drop(under_way);
+    let flag = Stop::default();
+    flag.store(true, Ordering::SeqCst);
     let off = settle_blocking(&rig.here, &StartFrom::Default, &[], &flag);
     assert_eq!(off, Err(Refusal::CalledOff));
     let still = read_blocking(&rig.here, &["rev-parse", "origin/main"]).unwrap();
@@ -269,4 +267,30 @@ fn branches_are_named_with_their_remote_latest_first() {
     ] {
         assert!(named.contains(&branch), "{named:?}");
     }
+}
+
+/// The person's cancel and the form going away stop it alike, and what comes
+/// back after either is nobody's.
+#[test]
+fn a_press_is_called_off_only_while_its_base_is_settled() {
+    let stopped = |stop: &Stop| stop.load(Ordering::SeqCst);
+    let mut press = Press::default();
+    assert!(!press.under_way() && !press.call_off());
+    let first = press.settle();
+    assert!(press.under_way() && press.settling() && !stopped(&first));
+    assert!(press.call_off() && stopped(&first) && !press.under_way());
+    // Pressed again: the first one's answer is not taken for this one's.
+    let second = press.settle();
+    assert_eq!(press.settled(&first, Ok::<_, ()>(1)), None);
+    assert!(press.settling() && !stopped(&second));
+    assert_eq!(press.settled(&second, Ok::<_, ()>(2)), Some(Ok(2)));
+    assert!(press.making() && !press.call_off() && press.making());
+    press.over();
+    assert!(!press.under_way());
+    let third = press.settle();
+    assert_eq!(press.settled(&third, Err::<(), _>("no")), Some(Err("no")));
+    assert!(!press.under_way());
+    let fourth = press.settle();
+    drop(press);
+    assert!(stopped(&fourth));
 }

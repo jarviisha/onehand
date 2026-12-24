@@ -75,6 +75,12 @@ pub struct Kept {
 }
 
 impl Kept {
+    #[cfg(test)]
+    pub(crate) fn of(point: Point, said: &str) -> Self {
+        let said = said.to_string();
+        Self { point, said }
+    }
+
     /// The branch it is a copy of, as a person names it.
     pub fn name(&self) -> &str {
         &self.point.name
@@ -280,26 +286,118 @@ pub fn choices_blocking(root: &Path) -> Choices {
     }
 }
 
+/// What stops a settling, set once: the flag [`settle_blocking`] reads, and
+/// what tells the answer to one press from the answer to another.
+#[derive(Debug, Clone, Default)]
+pub struct Stop(Arc<AtomicBool>);
+
+impl PartialEq for Stop {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::ops::Deref for Stop {
+    type Target = AtomicBool;
+
+    fn deref(&self) -> &AtomicBool {
+        &self.0
+    }
+}
+
+/// How far one press asking for new work on a branch has come: its base is
+/// settled, which can be called off, then the branch is made, which cannot.
+///
+/// The one account of it for every form that asks, so each lets a second
+/// press, a cancel and a late answer through at the same moments.
+#[derive(Debug, Default)]
+pub struct Press(Stage);
+
+#[derive(Debug, Default)]
+enum Stage {
+    #[default]
+    Rest,
+    Settling(UnderWay),
+    Making,
+}
+
 /// A settling under way, called off when this is let go: when the person
 /// cancels, or what asked for it goes with its window.
 #[derive(Debug, Default)]
-pub struct UnderWay(Arc<AtomicBool>);
-
-impl UnderWay {
-    /// The flag [`settle_blocking`] stops at.
-    pub fn flag(&self) -> Arc<AtomicBool> {
-        self.0.clone()
-    }
-
-    /// Whether `flag` is this one's.
-    pub fn is(&self, flag: &Arc<AtomicBool>) -> bool {
-        Arc::ptr_eq(&self.0, flag)
-    }
-}
+struct UnderWay(Stop);
 
 impl Drop for UnderWay {
     fn drop(&mut self) {
         self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+impl Press {
+    /// Something of it is still being done.
+    pub fn under_way(&self) -> bool {
+        self.settling() || self.making()
+    }
+
+    /// Its base is being settled: the part that can be called off.
+    pub fn settling(&self) -> bool {
+        match &self.0 {
+            Stage::Settling(_) => true,
+            Stage::Rest | Stage::Making => false,
+        }
+    }
+
+    /// Its branch is being made.
+    pub fn making(&self) -> bool {
+        match &self.0 {
+            Stage::Making => true,
+            Stage::Rest | Stage::Settling(_) => false,
+        }
+    }
+
+    /// Its base is settled first: what stops that.
+    pub(crate) fn settle(&mut self) -> Stop {
+        let going = UnderWay::default();
+        let stop = going.0.clone();
+        self.0 = Stage::Settling(going);
+        stop
+    }
+
+    /// It needs no base, so its branch is made at once.
+    pub(crate) fn make(&mut self) {
+        self.0 = Stage::Making;
+    }
+
+    /// The settling `stop` stops came to `settled`, which its branch is made
+    /// from, or which ends it. None for a late answer, dropped: that press
+    /// was called off, and one made since answers for itself.
+    pub(crate) fn settled<T, E>(
+        &mut self,
+        stop: &Stop,
+        settled: Result<T, E>,
+    ) -> Option<Result<T, E>> {
+        match &self.0 {
+            Stage::Settling(going) if going.0 == *stop => {}
+            Stage::Settling(_) | Stage::Rest | Stage::Making => return None,
+        }
+        self.0 = match &settled {
+            Ok(_) => Stage::Making,
+            Err(_) => Stage::Rest,
+        };
+        Some(settled)
+    }
+
+    /// Call it off, if it still can be; whether it was.
+    pub(crate) fn call_off(&mut self) -> bool {
+        let settling = self.settling();
+        if settling {
+            self.over();
+        }
+        settling
+    }
+
+    /// Its branch was made, or could not be.
+    pub(crate) fn over(&mut self) {
+        self.0 = Stage::Rest;
     }
 }
 

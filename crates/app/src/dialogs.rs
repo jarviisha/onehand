@@ -10,7 +10,7 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use crate::controls::text_input;
-use crate::shell::{Shell, Starting};
+use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, InteractiveElement, IntoElement, ParentElement,
@@ -238,13 +238,11 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         launcher.body.clone(),
         launcher.instructions.clone(),
     );
-    let (error, preview) = (launcher.error.clone(), launcher.preview);
-    let kept = launcher.kept.as_ref().map(|kept| kept.way_on());
-    let (fetching, cutting) = match launcher.starting {
-        Some(Starting::Fetching(_)) => (true, false),
-        Some(Starting::Cutting) => (false, true),
-        None => (false, false),
-    };
+    let preview = launcher.preview;
+    let launch = shell.launch();
+    let error = launch.error().map(str::to_string);
+    let kept = launch.kept().map(|kept| kept.way_on());
+    let (fetching, cutting) = (launch.press().settling(), launch.press().making());
     let busy = fetching || cutting;
     let found = shell.launcher_preflight(cx).unwrap_or_default();
     let blocking = found.iter().filter(|f| f.blocks).count();
@@ -449,9 +447,11 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     .tall_label("Cancel")
                     // A fetch is called off; a worktree being made is not.
                     .refuses(cutting.then_some(STARTING))
-                    .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                        shell.cancel_workflow(cx);
-                    })),
+                    .on_click(
+                        cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.cancel_workflow(window, cx);
+                        }),
+                    ),
             )
             .primary({
                 let run = crate::controls::action("run-workflow")
@@ -475,8 +475,8 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         )
         // Esc and the close button have to clear what is putting this on
         // screen, or it renders straight back.
-        .on_close(cx.listener(|shell: &mut Shell, _, _, cx| {
-            shell.cancel_workflow(cx);
+        .on_close(cx.listener(|shell: &mut Shell, _, window, cx| {
+            shell.cancel_workflow(window, cx);
         }))
 }
 

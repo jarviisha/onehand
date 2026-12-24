@@ -6,11 +6,9 @@ use super::Shell;
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, Window};
 use onehand_core::workspace::drive::{Effect, FileWrite, Forgotten, Input, Refusal, Signal, Value};
+use onehand_core::workspace::page_starts::PROJECT_GONE;
 use onehand_ui::Overlays as _;
 use std::path::PathBuf;
-
-/// What a start is told when the project it names has left the workspace.
-pub(crate) const PROJECT_GONE: &str = "That project is no longer in this workspace";
 
 /// What a person is told when the workspace refuses `why`.
 pub(super) fn refused(why: Refusal) -> &'static str {
@@ -347,6 +345,11 @@ impl Shell {
                     .chat
                     .update(cx, |pane, cx| pane.page_starts_in(&root, folder, cx)),
                 PageEffect::Failed { .. }
+                | PageEffect::Settle { .. }
+                | PageEffect::Cut { .. }
+                | PageEffect::Keep { .. }
+                | PageEffect::Open { .. }
+                | PageEffect::Start { .. }
                 | PageEffect::GiveBack { .. }
                 | PageEffect::Sent { .. }
                 | PageEffect::Show { .. }
@@ -385,7 +388,7 @@ impl Shell {
         self.terminal_homes.forget(&path);
         // A form about it goes too: left up, it would run git on a folder
         // that is no longer a project here.
-        self.worktree_draft.take_if(|draft| draft.root == path);
+        self.split.forget(&path);
         self.branch_draft.take_if(|draft| draft.root == path);
         self.stop_page_fetch(&path, window, cx);
     }

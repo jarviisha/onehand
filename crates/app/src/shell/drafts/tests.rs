@@ -102,7 +102,7 @@ impl<'a> Up<'a> {
         let shell = self.shell.clone();
         let mut said = None;
         until(self.cx, |cx| {
-            said = cx.update(|_, cx| shell.read(cx).worktree_draft.as_ref()?.error.clone());
+            said = cx.update(|_, cx| shell.read(cx).split.form()?.error.clone());
             said.is_some()
         });
         self.cx.run_until_parked();
@@ -215,7 +215,7 @@ impl Drop for Up<'_> {
 fn the_dialog_cuts_from_the_base_and_not_from_the_branch_checked_out(cx: &mut TestAppContext) {
     let mut up = Up::new("split-base", 916_001, true, cx);
     up.dialog("feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     let cut = up.cut();
     assert_eq!(cut.from.as_deref(), Some("origin/main"));
     assert!(cut.start.is_some());
@@ -251,16 +251,16 @@ fn the_dialog_opens_a_branch_there_already_only_as_it_stands(cx: &mut TestAppCon
     let mut up = Up::new("split-exists", 916_004, true, cx);
     rig::git(&up.main, &["branch", "old"]);
     up.dialog("old");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     assert_eq!(up.refused(), "old exists already");
     assert!(up.worktrees().is_empty());
     // Another name is another question.
     up.act(|shell, window, cx| shell.worktree_branch.set_value("new", window, cx));
     up.cx.run_until_parked();
-    up.act(|shell, _, _| assert!(shell.worktree_draft.as_ref().unwrap().way.is_none()));
+    up.act(|shell, _, _| assert!(shell.split.form().unwrap().way.is_none()));
     up.act(|shell, window, cx| shell.worktree_branch.set_value("old", window, cx));
     up.cx.run_until_parked();
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     up.refused();
     up.press("way-on");
     let cut = up.cut();
@@ -294,7 +294,7 @@ fn a_base_out_of_reach_starts_only_from_the_copy_the_person_takes(cx: &mut TestA
     let mut up = Up::new("split-away", 916_006, true, cx);
     up.away();
     up.dialog("feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     let said = up.refused();
     assert!(
         said.starts_with("origin/main could not be fetched"),
@@ -337,19 +337,19 @@ fn the_page_offers_the_last_copy_and_keeps_what_was_written(cx: &mut TestAppCont
 fn cancel_calls_the_dialogs_fetch_off_and_then_closes_it(cx: &mut TestAppContext) {
     let mut up = Up::new("split-cancel", 916_008, true, cx);
     up.dialog("feat/y");
-    up.act(|shell, _, cx| {
-        shell.commit_worktree(cx);
+    up.act(|shell, window, cx| {
+        shell.commit_worktree(window, cx);
         shell.cancel_worktree(cx);
-        let draft = shell.worktree_draft.as_ref().expect("still up");
-        assert!(!draft.busy);
+        let draft = shell.split.form().expect("still up");
+        assert!(!draft.press.under_way());
         assert_eq!(shell.worktree_branch.value(cx), "feat/y");
     });
     up.settle();
     assert!(up.worktrees().is_empty());
     up.act(|shell, _, cx| {
-        assert_eq!(shell.worktree_draft.as_ref().unwrap().error, None);
+        assert_eq!(shell.split.form().unwrap().error, None);
         shell.cancel_worktree(cx);
-        assert!(shell.worktree_draft.is_none());
+        assert!(shell.split.form().is_none());
     });
 }
 
@@ -357,15 +357,15 @@ fn cancel_calls_the_dialogs_fetch_off_and_then_closes_it(cx: &mut TestAppContext
 fn one_pressed_again_after_a_cancel_is_made_once(cx: &mut TestAppContext) {
     let mut up = Up::new("split-again", 916_009, true, cx);
     up.dialog("feat/y");
-    up.act(|shell, _, cx| {
-        shell.commit_worktree(cx);
+    up.act(|shell, window, cx| {
+        shell.commit_worktree(window, cx);
         shell.cancel_worktree(cx);
-        shell.commit_worktree(cx);
+        shell.commit_worktree(window, cx);
     });
     up.cut();
     up.settle();
     assert_eq!(up.worktrees().len(), 1);
-    up.act(|shell, _, _| assert!(shell.worktree_draft.is_none(), "and it closes"));
+    up.act(|shell, _, _| assert!(shell.split.form().is_none(), "and it closes"));
 }
 
 /// *Cancel* is drawn beside what the page says while it fetches; pressed,
@@ -433,9 +433,11 @@ fn a_project_removed_while_the_dialog_makes_one_stays_out(cx: &mut TestAppContex
     rig::git(&up.main, &["branch", "old"]);
     up.dialog("old");
     let root = up.main.clone();
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
+    up.refused();
     up.act(|shell, window, cx| {
         // Nothing to fetch, so it is made at once.
-        shell.split_onto(onehand_core::project::split::Wanted::Standing, cx);
+        shell.take_worktree_way(window, cx);
         let at = shell.root_index(&root).unwrap();
         shell.remove_root(at, window, cx)
     });
@@ -453,7 +455,7 @@ fn a_project_removed_while_the_dialog_makes_one_stays_out(cx: &mut TestAppContex
 fn with_no_base_both_ask_for_one_and_take_a_pick(cx: &mut TestAppContext) {
     let mut up = Up::new("split-none", 916_011, false, cx);
     up.dialog("feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     let said = up.refused();
     assert!(said.starts_with("No base branch"), "{said}");
     up.act(|shell, _, cx| shell.cancel_worktree(cx));

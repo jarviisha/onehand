@@ -14,6 +14,8 @@ use crate::git::{repo, worktree};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
+pub mod drive;
+
 /// Said where nothing says what the new branch starts from: where it is asked
 /// for, it can be picked there.
 const NO_BASE: &str = "No base branch: pick what it starts from, or set one in Settings ▸ Projects";
