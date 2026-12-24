@@ -366,24 +366,20 @@ impl ChatPane {
         // cost paid per frame for something nobody asked to see.
         let held = (open && room.within == transcript::Within::Pane).then(|| {
             let read = session.read(cx);
-            // Between two steps of a live turn nothing runs, and the last
-            // cluster is still where the next one lands.
-            let chat = read.chat();
-            let last = chat.items.len().checked_sub(1).map(TranscriptItemId::Live);
-            let going = strip.summary.running.is_some()
-                || (chat.in_running_turn(anchor) && run.members.last().copied() == last);
             // It scrolls inside itself, so what a step in it opens into does
             // not.
             let inner = room.clone().within(transcript::Within::Cluster);
             let steps =
                 viewport::StepRows::of_cluster(strip, |anchor| read.section_is_open(anchor));
             transcript::Held {
-                rows: read
-                    .cluster_scroll(anchor, going)
-                    .show_at(&steps.places, steps.end, |ix| {
+                rows: read.cluster_scroll(anchor, strip.going).show_at(
+                    &steps.places,
+                    steps.end,
+                    |ix| {
                         let (_, part) = steps.rows[ix];
                         self.step_element(strip, part, session, &inner, window, cx)
-                    }),
+                    },
+                ),
                 ceiling: room.ceiling(window.rem_size()),
                 narrow: room.narrow,
             }

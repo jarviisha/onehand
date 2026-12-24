@@ -142,8 +142,7 @@ impl ChatSession {
         self.activity_open.insert(anchor, open);
         match anchor {
             TranscriptItemId::InCard { .. } => self.stay_by(anchor),
-            // Opened again, its box starts afresh; one that closes by itself
-            // between two steps keeps the reader's place.
+            // Opened again, its box starts afresh.
             _ => {
                 self.row_scroll.borrow_mut().remove(&anchor);
             }

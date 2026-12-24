@@ -4,10 +4,12 @@
 use super::{DRAWN, RowScroll, STEP};
 use gpui::{
     AnyWindowHandle, AppContext as _, Bounds, Context, Entity, InteractiveElement as _,
-    IntoElement, Modifiers, ParentElement as _, Pixels, Render, ScrollDelta, ScrollWheelEvent,
-    StatefulInteractiveElement as _, Styled as _, TestAppContext, VisualTestContext, Window, div,
-    point, px, size,
+    IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels, Render, ScrollDelta,
+    ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, point, px, size,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// Rows of heights that differ, so nothing holds by their all being alike.
 fn height(row: usize) -> Pixels {
@@ -22,6 +24,8 @@ struct Page {
     end: usize,
     caps: bool,
     tall: Pixels,
+    /// How many presses a row took.
+    pressed: Rc<Cell<usize>>,
 }
 
 impl Render for Page {
@@ -31,6 +35,10 @@ impl Render for Page {
             div()
                 .debug_selector(move || format!("row-{place}"))
                 .h(height(place))
+                .on_mouse_down(MouseButton::Left, {
+                    let pressed = self.pressed.clone();
+                    move |_, _, _| pressed.set(pressed.get() + 1)
+                })
         });
         let page = div().w(px(300.)).h(self.tall).flex().flex_col();
         match self.caps {
@@ -57,6 +65,7 @@ fn open(cx: &mut TestAppContext, total: usize, follows: bool, caps: bool) -> Dra
             end: total,
             caps,
             tall: px(200.),
+            pressed: Rc::default(),
         });
         page = Some(made.clone());
         made
@@ -242,6 +251,8 @@ fn rows_arriving_past_the_reader_are_counted(cx: &mut TestAppContext) {
         .cx
         .simulate_click(fresh.center(), Modifiers::default());
     drawn.cx.run_until_parked();
+    let pressed = drawn.page.read_with(drawn.cx, |page, _| page.pressed.get());
+    assert_eq!(pressed, 0, "the row under it is not pressed too");
     assert_eq!(drawn.window(), (104, DRAWN));
     assert!(drawn.fresh().is_none());
     drawn.total(305);

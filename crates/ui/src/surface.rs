@@ -60,8 +60,11 @@ pub fn region(cx: &App) -> Div {
 /// width; the caller says how far up it stands. Over it rather than in a row
 /// of its own, so its coming and going moves nothing, and on an opaque lifted
 /// surface, so nothing shows through its corners.
+///
+/// A press on it is its own and never the row's under it as well; a wheel
+/// goes on to what scrolls.
 pub fn afloat(control: crate::button::Action, cx: &App) -> Div {
-    use gpui::ParentElement as _;
+    use gpui::{InteractiveElement as _, ParentElement as _};
     let theme = cx.palette();
     div()
         .absolute()
@@ -71,6 +74,7 @@ pub fn afloat(control: crate::button::Action, cx: &App) -> Div {
         .justify_center()
         .child(
             div()
+                .block_mouse_except_scroll()
                 .rounded(theme.radius)
                 .bg(theme.popover.alpha(1.))
                 .shadow(tokens::lift(cx))

@@ -47,6 +47,9 @@ pub struct ActivityPlan {
     pub summary: onehand_core::chat::ClusterSummary,
     /// The rows inside the frame, grouped by the kind of work they were.
     pub sections: Vec<Section>,
+    /// Whether it is still being added to: a step of it runs, or it is the
+    /// last thing in a turn or a subagent that is still at work.
+    pub going: bool,
 }
 
 /// A stretch of one cluster's members that were the same kind of work.
@@ -324,13 +327,20 @@ fn plan_clusters(
                     .collect();
 
                 let summary = cluster_summary(&bodies, &chat.root);
-                // **Open while anything in it runs, closed once it is
-                // done**, until the reader opens or closes it themselves.
-                let open = is_open(anchor, summary.running.is_some());
+                // **Open while it is worked on, closed once the agent writes
+                // on or stops**, until the reader opens or closes it
+                // themselves. Not only while a step runs: between two of them
+                // the next one lands here, and a block that closed for that
+                // moment took what was being read with it.
+                let last = addressed.last().map(|(last, _)| last);
+                let going = summary.running.is_some()
+                    || (members.last() == last && chat.in_running_turn(anchor));
+                let open = is_open(anchor, going);
                 RunPlan {
                     strip: Some(ActivityPlan {
                         summary,
                         sections: sections(chat, &members),
+                        going,
                     }),
                     changes: None,
                     open,
@@ -487,8 +497,8 @@ impl Viewport {
         &mut self,
         chat: &Chat,
         folds: u64,
-        // Asked with the default in hand, open while anything in the run is
-        // running, and answered with the reader's own choice once they made one.
+        // Asked with the default in hand, open while the run is still being
+        // added to, and answered with the reader's own choice once they made one.
         is_open: impl Fn(TranscriptItemId, bool) -> bool,
         // One item's fold, asked with what the item does by itself.
         item_open: impl Fn(TranscriptItemId, bool) -> bool,

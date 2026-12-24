@@ -802,6 +802,7 @@ fn live_steps_stand_after_those_read_back() {
                 },
             })
             .into(),
+        going: false,
     };
     let rows = super::StepRows::of_cluster(&strip, |_| false);
     assert!(rows.places[0] < rows.places[1] && rows.places[1] < rows.end);

@@ -152,8 +152,8 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   onehand's note to a lead about its worker are notices, never prompts; what a note quotes folds
   under it behind *Show details*.
 - **Folding blocks open from one line**, the chevron first, with no box, edge, fill or rule: what
-  they hold sits indented under the line's words. What runs is open until done, the plan stays
-  open, and a reader's fold wins.
+  they hold sits indented under the line's words. What is worked on is open until the agent
+  writes on or stops, not closing between two steps, the plan stays open, and a reader's fold wins.
 - **An opened cluster is held to a ceiling**, 25rem or half the pane, set in from its line at both
   edges. Its rows fade where more lies past an edge, and its bar shows only while the pointer is
   over it. At its end it follows what arrives; once the reader scrolls up or opens a row in it,

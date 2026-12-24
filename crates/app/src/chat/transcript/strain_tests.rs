@@ -388,8 +388,8 @@ fn a_wheel_over_a_cluster_moves_its_steps_alone(cx: &mut TestAppContext) {
     assert!(same(at(cx).1, read), "what the reader pressed stays");
 }
 
-/// Between two steps nothing runs and the cluster closes; the next one opens
-/// it where the reader had left it.
+/// Between two steps nothing runs, and the cluster stays open where the
+/// reader is; it closes as the agent writes on.
 #[gpui::test]
 fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) {
     let (shell, mut events, cx) = pane("cluster-gap", cx);
@@ -407,7 +407,8 @@ fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) 
     let position = bounds(cx, "cluster-box").center();
     cx.simulate_event(gpui::ScrollWheelEvent {
         position,
-        delta: gpui::ScrollDelta::Lines(gpui::point(0., 5.)),
+        // Past what the step in hand's box gives back as it folds.
+        delta: gpui::ScrollDelta::Lines(gpui::point(0., 15.)),
         ..Default::default()
     });
     cx.run_until_parked();
@@ -422,11 +423,28 @@ fn a_cluster_keeps_the_readers_place_between_two_steps(cx: &mut TestAppContext) 
         }))
         .unwrap();
     cx.run_until_parked();
-    assert!(cx.debug_bounds("cluster-box").is_none(), "nothing runs");
+    assert!(cx.debug_bounds("cluster-box").is_some(), "nothing runs");
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
     step(24, onehand_core::acp::ToolStatus::InProgress, &mut events);
     cx.run_until_parked();
     assert!(cx.debug_bounds("cluster-box").is_some());
     assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
+
+    events
+        .try_send(AcpEvent::ToolUpdate(onehand_core::acp::ToolCallUpdate {
+            id: "step-24".into(),
+            status: Some(onehand_core::acp::ToolStatus::Completed),
+            ..Default::default()
+        }))
+        .unwrap();
+    events
+        .try_send(AcpEvent::AgentChunk {
+            text: "So".into(),
+            message: None,
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_none(), "it writes on");
 }
 
 /// Turn the wheel up over `over` until no earlier row is held back, and say
@@ -573,8 +591,8 @@ fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
         "it opened at its end"
     );
 
-    // Between two steps nothing runs and the cluster closes by itself; the
-    // next one opens it where the reader was, and is the one row new to them.
+    // Between two steps nothing runs and nothing moves; the next one is the
+    // one row new to the reader.
     let turn = |lines: f32, cx: &mut VisualTestContext| {
         let float = bounds(cx, "subagent-float");
         cx.simulate_event(gpui::ScrollWheelEvent {
@@ -605,8 +623,7 @@ fn all_of_a_subagents_work_is_reached_in_its_float(cx: &mut TestAppContext) {
         .unwrap();
     hand_on(&mut events);
     cx.run_until_parked();
-    assert!(same(place(cx), gpui::px(0.)), "one line is left");
-    turn(-20., cx);
+    assert!(same(place(cx), read), "{:?} {read:?}", place(cx));
     assert!(cx.debug_bounds("rows-new").is_none());
     step(230, InProgress, &mut child);
     hand_on(&mut events);
