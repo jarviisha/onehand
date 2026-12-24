@@ -255,14 +255,11 @@ history, capped (`HISTORY_MAX`).
   `code_unchanged` or `uncommitted` is measured again first and the mark keeps both fingerprints,
   because a person in the same checkout may have made the change; the agent is told to undo only
   its own.
-- **A step's answer is every answer since the run's own prompt** ([GLOSSARY](../GLOSSARY.md)), cut
-  at a cap: words that work followed are not one, however the turn ended. `{output.<id>}` and
-  *Review…* read it, or the last words where there is none.
-- **Finishing and answering are two facts.** A turn that finished and gave no answer misses
-  `answered`, and the session is asked for the answer alone and told to do nothing again; the step's
-  prompt is not sent again and the run does not move back. `answered` is judged last, so nothing else is
-  owed by then. Out of misses on it, the run ends saying so, and that a *Retry* does the step again;
-  a *Resume* sends the step's prompt with a line saying its work is done.
+- **A step's answer is every answer since the run's own prompt** ([GLOSSARY](../GLOSSARY.md)),
+  capped; `{output.<id>}` and *Review…* read it, else the last words.
+- **Finishing is not answering.** A turn that finished with no answer misses `answered`, judged
+  last: the session is asked for the answer alone, nothing done again. Out of misses the run
+  ends saying so; *Retry* does the step again, *Resume* tells the agent its work is done.
 - **A review step** is prompted as an agent step is, with no gates, and judged by the verdict its
   agent gave with `review_verdict` ([control.md](control.md)); its prompt ends with a line naming
   that tool. The verdict is held until the turn ends (work the turn left running counts as the
