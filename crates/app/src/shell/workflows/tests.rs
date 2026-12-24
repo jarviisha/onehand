@@ -1,4 +1,4 @@
-use super::{Shell, Starting};
+use super::Shell;
 use crate::shell::rig::{self, strain};
 use crate::state::Shared;
 use gpui::{Entity, TestAppContext, VisualTestContext, px};
@@ -87,9 +87,7 @@ impl<'a> Up<'a> {
         let shell = self.shell.clone();
         let mut said = None;
         until(self.cx, |cx| {
-            said = cx.update(|_, cx| {
-                (shell.read(cx).workflow_launcher.as_ref()).and_then(|l| l.error.clone())
-            });
+            said = cx.update(|_, cx| shell.read(cx).launch.error().map(str::to_string));
             said.is_some()
         });
         said.unwrap()
@@ -164,7 +162,7 @@ fn a_fetch_that_fails_starts_only_from_the_copy_the_person_takes(cx: &mut TestAp
     up.act(|shell, window, cx| {
         let at = shell.workflow_launcher.as_ref().unwrap().template;
         shell.pick_workflow_template(at, cx);
-        assert!(shell.workflow_launcher.as_ref().unwrap().kept.is_none());
+        assert!(shell.launch.kept().is_none());
         shell.commit_workflow(window, cx)
     });
     up.refused();
@@ -179,11 +177,10 @@ fn cancel_calls_the_fetch_off_and_keeps_what_was_written(cx: &mut TestAppContext
     let mut up = Up::new("launch-cancel", 915_004, true, cx);
     up.act(|shell, window, cx| {
         shell.commit_workflow(window, cx);
-        let launcher = shell.workflow_launcher.as_ref().unwrap();
-        assert!(matches!(launcher.starting, Some(Starting::Fetching(_))));
-        shell.cancel_workflow(cx);
+        assert!(shell.launch.press().settling());
+        shell.cancel_workflow(window, cx);
         let launcher = shell.workflow_launcher.as_ref().expect("still up");
-        assert!(launcher.starting.is_none());
+        assert!(!shell.launch.press().under_way());
         assert_eq!(launcher.title.value(cx), "Go");
     });
     // The answer that lands after it starts nothing and says nothing.
@@ -192,9 +189,10 @@ fn cancel_calls_the_fetch_off_and_keeps_what_was_written(cx: &mut TestAppContext
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(up.worktrees().is_empty());
-    up.act(|shell, _, cx| {
-        assert_eq!(shell.workflow_launcher.as_ref().unwrap().error, None);
-        shell.cancel_workflow(cx);
+    up.act(|shell, window, cx| {
+        assert!(shell.workflow_launcher.is_some());
+        assert_eq!(shell.launch.error(), None);
+        shell.cancel_workflow(window, cx);
         assert!(shell.workflow_launcher.is_none(), "and now it closes");
     });
 }
@@ -204,7 +202,7 @@ fn one_pressed_again_after_a_cancel_runs_once_as_written_last(cx: &mut TestAppCo
     let mut up = Up::new("launch-again", 915_007, true, cx);
     up.act(|shell, window, cx| {
         shell.commit_workflow(window, cx);
-        shell.cancel_workflow(cx);
+        shell.cancel_workflow(window, cx);
         shell.commit_workflow(window, cx);
         let launcher = shell.workflow_launcher.as_ref().unwrap();
         launcher.title.set_value("Better", window, cx);

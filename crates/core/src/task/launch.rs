@@ -9,6 +9,8 @@ use crate::preflight::Finding;
 use crate::workflow::{Brief, Current, Offer, Place, Setup, Template};
 use std::path::{Path, PathBuf};
 
+pub mod drive;
+
 /// What a start off screen is asked for, by a schedule or one of onehand's
 /// tools: its project, its workflow, its brief, what its task keeps of where
 /// it came from, and the agent and mode it runs with (none: the first agent,

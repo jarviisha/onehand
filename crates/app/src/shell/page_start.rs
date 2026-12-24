@@ -3,21 +3,19 @@
 //! its words held as the first prompt until the agent is up.
 
 use super::Shell;
-use super::carry::PROJECT_GONE;
 use super::issue_work::Owed;
 use super::sessions::agent_index;
 use crate::chat::pane::{Carried, FromIssue, PageSend, StartIn};
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, SharedString, Window};
-use onehand_core::base::UnderWay;
 use onehand_core::chat::drive::Origin;
-use onehand_core::project::split::{self, Unsettled, Wanted};
-use onehand_core::workspace::page_starts::Effect as PageEffect;
+use onehand_core::project::split::{self, Wanted};
+use onehand_core::workspace::page_starts::{Effect as PageEffect, PROJECT_GONE};
 use std::path::PathBuf;
 
 /// What a page asked of the session it sends: the agent to run it, its first
 /// prompt and what was picked of the agent's offer.
-struct Ask {
+pub(super) struct Ask {
     agent: Option<SharedString>,
     text: String,
     picks: Vec<(String, String)>,
@@ -26,8 +24,6 @@ struct Ask {
     plan: bool,
     /// The past conversation to hand over first, when there is one.
     continuing: Option<crate::chat::pane::Continuing>,
-    /// The issue taken for it, when it works one.
-    owed: Option<Owed>,
     /// The title of the conversation it continues, once handed over.
     continued: Option<String>,
     /// The branch fetched before its worktree is cut, as a person names it.
@@ -107,7 +103,6 @@ impl Shell {
             permissions,
             plan,
             continuing,
-            owed: None,
             continued: None,
             fetches,
             on_host,
@@ -158,10 +153,9 @@ impl Shell {
                 Ok(issue) => {
                     let place = on.place(&start, |folder| folder.display().to_string());
                     ask.text = onehand_core::issues::prompt::work_prompt(&issue, &place, &ask.text);
-                    ask.owed = Some(owed.clone());
                     let on_board = issue.accepted_once_let_go()
                         && crate::board::may_start(owed.file(), number, cx);
-                    shell.page_starts.issue_taken(&root, on_board);
+                    shell.page_starts.issue_taken(&root, number, on_board);
                     shell.page_owed.insert(root.clone(), owed);
                     shell.place_send(root, start, branch, ask, window, cx);
                 }
@@ -194,130 +188,39 @@ impl Shell {
             }
             StartIn::Folder(folder) => self.start_unshown(root, folder, ask, window, cx),
             StartIn::NewWorktree => {
-                let Some(branch) = branch else {
+                let Some((branch, wanted)) = branch else {
                     debug_assert!(false, "a worktree on no branch");
                     return self.give_up(&root, "Name the branch first".into(), window, cx);
                 };
-                self.cut_for_page(root, branch, ask, window, cx);
+                let parent = crate::projects::worktree_parent(&root, cx);
+                let fetches = ask.fetches.clone();
+                self.page_asks.insert(root.clone(), ask);
+                let fx = (self.page_starts).cut(&root, branch, wanted, parent, fetches.as_deref());
+                self.carry_page(fx, window, cx);
             }
         }
     }
 
-    /// Cut the worktree the page asked for, its base fetched first where it
-    /// is on a new branch, then start its session there.
-    fn cut_for_page(
+    /// Run `work` for `root`'s send off the UI loop, tell the page starts what
+    /// it came to, and carry out what they answer.
+    fn work_for_page<T: Send + 'static>(
         &mut self,
         root: PathBuf,
-        (branch, wanted): (String, Wanted),
-        ask: Ask,
+        work: impl FnOnce() -> T + Send + 'static,
+        told: impl FnOnce(&mut Self, &std::path::Path, T) -> Vec<PageEffect> + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let parent = crate::projects::worktree_parent(&root, cx);
-        let new = match wanted {
-            Wanted::Standing => None,
-            Wanted::New(from) => {
-                let going = UnderWay::default();
-                let flag = going.flag();
-                self.page_fetches.insert(root.clone(), going);
-                Some((from, flag))
-            }
-        };
-        let fx = match &ask.fetches {
-            Some(name) if new.is_some() => self.page_starts.fetching(&root, name),
-            Some(_) | None => self.page_starts.cutting(&root, &branch),
-        };
-        self.carry_page(fx, window, cx);
-        let owed = ask.owed.clone();
+        let owed = self.page_owed.get(&root).cloned();
         cx.spawn_in(window, async move |shell, cx| {
-            // The window went meanwhile: no session will hold the issue.
-            let window_gone = |cx: &mut gpui::AsyncWindowContext| {
-                if let Some(owed) = &owed {
-                    gpui::AsyncApp::update(cx, |cx| owed.give_back(cx));
-                }
-            };
-            let start = match new {
-                None => None,
-                Some((from, flag)) => {
-                    let settled = {
-                        let (root, branch, parent) = (root.clone(), branch.clone(), parent.clone());
-                        let flag = flag.clone();
-                        cx.background_executor()
-                            .spawn(async move {
-                                let forges = crate::features::connectors();
-                                let parent = parent.as_deref();
-                                split::settle_blocking(&root, &branch, &from, parent, forges, &flag)
-                            })
-                            .await
-                    };
-                    let start = shell.update_in(cx, |shell: &mut Self, window, cx| {
-                        // Only for the send it was: one called off is over,
-                        // and one sent since answers for itself.
-                        (shell.page_fetches.get(&root)).filter(|on| on.is(&flag))?;
-                        shell.page_fetches.remove(&root);
-                        match settled {
-                            Ok(start) => {
-                                let fx = shell.page_starts.cutting(&root, &branch);
-                                shell.carry_page(fx, window, cx);
-                                return Some(start);
-                            }
-                            Err(why) => {
-                                let fx = shell.page_starts.unsettled(&root, why);
-                                shell.carry_page(fx, window, cx);
-                            }
-                        }
-                        None
-                    });
-                    match start {
-                        Ok(Some(start)) => Some(start),
-                        Ok(None) => return,
-                        Err(_) => return window_gone(cx),
-                    }
-                }
-            };
-            let made = {
-                let root = root.clone();
-                cx.background_executor()
-                    .spawn(
-                        async move { split::cut_blocking(&root, branch, parent.as_deref(), start) },
-                    )
-                    .await
-            };
-            let given = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
-                Ok(made) => {
-                    let dir = made.path.clone();
-                    shell.page_starts.cut(&root, &dir);
-                    // Its page's issue is of the same project.
-                    let made = onehand_core::project::Worktree {
-                        // One opened as it stands was cut for something else.
-                        issue: (ask.owed.as_ref())
-                            .filter(|_| made.start.is_some())
-                            .map(|owed| owed.number()),
-                        ..made
-                    };
-                    if !shell.holds_root(&root) {
-                        // The worktree stands, so its project keeps it, but
-                        // no row is opened on it.
-                        crate::projects::record(&root, made, cx);
-                        return shell.give_up(&root, PROJECT_GONE.into(), window, cx);
-                    }
-                    match shell.record_split(&root, made, window, cx) {
-                        Some(_) => shell.start_unshown(root, dir, ask, window, cx),
-                        None => shell.give_up(
-                            &root,
-                            format!(
-                                "{} was made, but its project could not take it",
-                                dir.display()
-                            ),
-                            window,
-                            cx,
-                        ),
-                    }
-                }
-                Err(why) => shell.give_up(&root, why, window, cx),
+            let done = cx.background_executor().spawn(async move { work() }).await;
+            let given = shell.update_in(cx, |shell: &mut Self, window, cx| {
+                let fx = told(shell, &root, done);
+                shell.carry_page(fx, window, cx);
             });
-            if given.is_err() {
-                window_gone(cx);
+            // The window went meanwhile: no session will hold the issue.
+            if let Some(owed) = owed.filter(|_| given.is_err()) {
+                gpui::AsyncApp::update(cx, |cx| owed.give_back(cx));
             }
         })
         .detach();
@@ -330,10 +233,8 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.page_fetches.remove(root).is_some() {
-            let fx = self.page_starts.unsettled(root, Unsettled::CalledOff);
-            self.carry_page(fx, window, cx);
-        }
+        let fx = self.page_starts.call_off(root);
+        self.carry_page(fx, window, cx);
     }
 
     /// Start a session in `folder` for the page of `root`, off screen: its
@@ -392,7 +293,6 @@ impl Shell {
             plan,
             continued,
             on_host,
-            owed,
             ..
         } = ask;
         let Some(spec) = Shared::global(cx)
@@ -446,7 +346,7 @@ impl Shell {
             return;
         };
         // The issue is this session's from here, its end giving it back too.
-        if let Some(owed) = owed {
+        if let Some(owed) = self.page_owed.get(&root).cloned() {
             owed.follow(&session, cx);
         }
         let fx = self.page_starts.started(&root, uid, &spec.name);
@@ -506,12 +406,71 @@ impl Shell {
     fn carry_page(&mut self, fx: Vec<PageEffect>, window: &mut Window, cx: &mut Context<Self>) {
         for effect in fx {
             match effect {
-                PageEffect::Busy { root, said, stops } => self
-                    .chat
-                    .update(cx, |pane, cx| pane.page_busy(&root, said, stops, cx)),
-                PageEffect::Failed { root, why, way } => self
-                    .chat
-                    .update(cx, |pane, cx| pane.page_failed(&root, why, way, cx)),
+                PageEffect::Busy { root, said, stops } => {
+                    // Over: nothing will start what it asked for.
+                    if said.is_none() {
+                        self.page_asks.remove(&root);
+                    }
+                    self.chat
+                        .update(cx, |pane, cx| pane.page_busy(&root, said, stops, cx))
+                }
+                PageEffect::Failed { root, why, way } => {
+                    self.page_asks.remove(&root);
+                    self.chat
+                        .update(cx, |pane, cx| pane.page_failed(&root, why, way, cx))
+                }
+                PageEffect::Settle {
+                    root,
+                    branch,
+                    parent,
+                    from,
+                    stop,
+                } => {
+                    let (at, asked) = (root.clone(), stop.clone());
+                    let work = move || {
+                        let forges = crate::features::connectors();
+                        split::settle_blocking(
+                            &at,
+                            &branch,
+                            &from,
+                            parent.as_deref(),
+                            forges,
+                            &asked,
+                        )
+                    };
+                    let told = move |shell: &mut Self, root: &std::path::Path, settled| {
+                        shell.page_starts.settled(root, &stop, settled)
+                    };
+                    self.work_for_page(root, work, told, window, cx)
+                }
+                PageEffect::Cut {
+                    root,
+                    branch,
+                    parent,
+                    start,
+                } => {
+                    let at = root.clone();
+                    let work = move || split::cut_blocking(&at, branch, parent.as_deref(), start);
+                    let told = |shell: &mut Self, root: &std::path::Path, made| {
+                        let open = shell.holds_root(root);
+                        shell.page_starts.made(root, made, open)
+                    };
+                    self.work_for_page(root, work, told, window, cx)
+                }
+                PageEffect::Keep { root, worktree } => {
+                    crate::projects::record(&root, worktree, cx);
+                }
+                PageEffect::Open { root, worktree } => {
+                    let folder = worktree.path.clone();
+                    let took = self.record_split(&root, worktree, window, cx).is_some();
+                    let fx = self.page_starts.opened(&root, &folder, took);
+                    self.carry_page(fx, window, cx)
+                }
+                PageEffect::Start { root, folder } => {
+                    if let Some(ask) = self.page_asks.remove(&root) {
+                        self.start_unshown(root, folder, ask, window, cx)
+                    }
+                }
                 PageEffect::Sent { root } => {
                     self.page_owed.remove(&root);
                     self.chat

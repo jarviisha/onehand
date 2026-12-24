@@ -3,8 +3,10 @@
 //! session's agent is up or never comes up. The front end carries the
 //! effects out; it decides none of this.
 
+use crate::base::{Point, Press, StartFrom, Stop};
 use crate::chat::Link;
-use crate::project::split::{Unsettled, WayOn};
+use crate::project::split::{Unsettled, Wanted, WayOn};
+use crate::project::Worktree;
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,13 +25,22 @@ pub struct PageStarts {
 /// What a send has made, should it come to nothing.
 #[derive(Debug, Default)]
 struct Made {
-    /// The issue it works is taken for it.
-    taken: bool,
+    /// The issue it works, by its number, taken for it.
+    taken: Option<u64>,
+    /// The branch of the worktree it asked for, and the folder that goes in,
+    /// none for beside the repository.
+    branch: String,
+    parent: Option<PathBuf>,
+    /// How far that worktree has come.
+    press: Press,
     /// The worktree cut for it.
     cut: Option<PathBuf>,
     /// Given back, the issue may be started by its project's board.
     on_board: bool,
 }
+
+/// Said on what was asked for a project no longer in the window.
+pub const PROJECT_GONE: &str = "That project is no longer in this workspace";
 
 /// Said where an issue is let go that its project's board waits to start.
 pub const BOARD_MAY_START: &str = "The board may start it next";
@@ -45,7 +56,7 @@ impl Made {
 }
 
 /// What the front end carries out.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Effect {
     /// Say `said` on `root`'s page, its words locked, with the way to call it
     /// off while it `stops`; none: done.
@@ -69,6 +80,31 @@ pub enum Effect {
     Close { uid: u64 },
     /// Give back the issue `root`'s send took: no session came of it.
     GiveBack { root: PathBuf },
+    /// Settle where `branch`, for a worktree of `root` going in `parent`,
+    /// starts, asked to start `from`; answered by [`PageStarts::settled`]
+    /// with `stop`. A late answer is dropped.
+    Settle {
+        root: PathBuf,
+        branch: String,
+        parent: Option<PathBuf>,
+        from: StartFrom,
+        stop: Stop,
+    },
+    /// Cut that worktree: a new branch at `start`, or with none the one there
+    /// is; answered by [`PageStarts::made`], whatever became of the project.
+    Cut {
+        root: PathBuf,
+        branch: String,
+        parent: Option<PathBuf>,
+        start: Option<Point>,
+    },
+    /// Record `worktree` in the project of `root`, no row opened on it.
+    Keep { root: PathBuf, worktree: Worktree },
+    /// Record `worktree` in the project of `root` and open it there; answered
+    /// by [`PageStarts::opened`].
+    Open { root: PathBuf, worktree: Worktree },
+    /// Start the session `root`'s send asked for in `folder`.
+    Start { root: PathBuf, folder: PathBuf },
     /// `root`'s page starts in `folder` next: the worktree its send cut
     /// stands, and cutting it again would be refused.
     StartIn { root: PathBuf, folder: PathBuf },
@@ -96,35 +132,97 @@ impl PageStarts {
         busy(root, format!("Taking {named}…"))
     }
 
-    /// `root`'s send holds its issue: given back if no session comes of it,
-    /// which `on_board` says its project's board may then start.
-    pub fn issue_taken(&mut self, root: &Path, on_board: bool) {
+    /// `root`'s send holds its issue, of this `number`: given back if no
+    /// session comes of it, which `on_board` says its project's board may
+    /// then start.
+    pub fn issue_taken(&mut self, root: &Path, number: u64, on_board: bool) {
         if let Some(made) = self.starting.get_mut(root) {
-            made.taken = true;
+            made.taken = Some(number);
             made.on_board = on_board;
         }
     }
 
-    /// The worktree of `root`'s send stands at `folder`.
-    pub fn cut(&mut self, root: &Path, folder: &Path) {
-        if let Some(made) = self.starting.get_mut(root) {
-            made.cut = Some(folder.to_path_buf());
+    /// `root`'s send starts in a worktree of its own, on `branch`, which is to
+    /// be what is `wanted`, in the folder `parent`. `fetches` names what is
+    /// fetched before a new one is cut.
+    pub fn cut(
+        &mut self,
+        root: &Path,
+        branch: String,
+        wanted: Wanted,
+        parent: Option<PathBuf>,
+        fetches: Option<&str>,
+    ) -> Vec<Effect> {
+        let Some(made) = self.starting.get_mut(root) else {
+            return Vec::new();
+        };
+        made.branch = branch.clone();
+        made.parent = parent.clone();
+        let from = match wanted {
+            Wanted::Standing => {
+                made.press.make();
+                return cutting(root, made, None);
+            }
+            Wanted::New(from) => from,
+        };
+        let stop = made.press.settle();
+        let root = root.to_path_buf();
+        // The one wait of a send that can be called off, where there is one
+        // to name.
+        let said = match fetches {
+            Some(name) => Effect::Busy {
+                root: root.clone(),
+                said: Some(format!("Fetching {name}…")),
+                stops: true,
+            },
+            None => making(&root, &branch),
+        };
+        let settle = Effect::Settle {
+            root,
+            branch,
+            parent,
+            from,
+            stop,
+        };
+        vec![said, settle]
+    }
+
+    /// Where the branch of `root`'s send starts came to `settled`.
+    pub fn settled(
+        &mut self,
+        root: &Path,
+        stop: &Stop,
+        settled: Result<Point, Unsettled>,
+    ) -> Vec<Effect> {
+        let Some(made) = self.starting.get_mut(root) else {
+            return Vec::new();
+        };
+        let Some(settled) = made.press.settled(stop, settled) else {
+            return Vec::new();
+        };
+        match settled {
+            Ok(start) => cutting(root, made, Some(start)),
+            Err(why) => self.unsettled(root, why),
         }
     }
 
-    /// The branch `name`, which the worktree of `root`'s send starts from, is
-    /// being fetched: the one wait of a send that can be called off.
-    pub fn fetching(&self, root: &Path, name: &str) -> Vec<Effect> {
-        vec![Effect::Busy {
-            root: root.to_path_buf(),
-            said: Some(format!("Fetching {name}…")),
-            stops: true,
-        }]
+    /// Call off what `root`'s send fetches, if it still does.
+    pub fn call_off(&mut self, root: &Path) -> Vec<Effect> {
+        let off = (self.starting.get_mut(root)).is_some_and(|made| made.press.call_off());
+        match off {
+            true => self.unsettled(root, Unsettled::CalledOff),
+            false => Vec::new(),
+        }
+    }
+
+    /// Whether where the branch of `root`'s send starts is being settled.
+    pub fn settling(&self, root: &Path) -> bool {
+        (self.starting.get(root)).is_some_and(|made| made.press.settling())
     }
 
     /// The worktree of `root`'s send is not cut. Called off, the page is as
     /// it was before the send, unless its board may take the issue next.
-    pub fn unsettled(&mut self, root: &Path, why: Unsettled) -> Vec<Effect> {
+    fn unsettled(&mut self, root: &Path, why: Unsettled) -> Vec<Effect> {
         let made = self.starting.remove(root).unwrap_or_default();
         match why {
             Unsettled::Refused { why, way } => came_to_nothing(root, made, why, way),
@@ -133,15 +231,55 @@ impl PageStarts {
             }
             Unsettled::CalledOff => {
                 let root = root.to_path_buf();
-                let back = (made.taken).then(|| Effect::GiveBack { root: root.clone() });
+                let back = (made.taken).map(|_| Effect::GiveBack { root: root.clone() });
                 back.into_iter().chain([done(root)]).collect()
             }
         }
     }
 
-    /// A worktree on `branch` is being cut for `root`'s send.
-    pub fn cutting(&self, root: &Path, branch: &str) -> Vec<Effect> {
-        busy(root, format!("Making worktree {branch}…"))
+    /// The worktree of `root`'s send was cut, or why not. It stands whatever
+    /// became of the project, which records it; a session starts there only
+    /// while the project is still `open` in the window.
+    pub fn made(
+        &mut self,
+        root: &Path,
+        worktree: Result<Worktree, String>,
+        open: bool,
+    ) -> Vec<Effect> {
+        let mut worktree = match worktree {
+            Ok(worktree) => worktree,
+            Err(why) => return self.gave_up(root, why),
+        };
+        if let Some(made) = self.starting.get_mut(root) {
+            made.press.over();
+            made.cut = Some(worktree.path.clone());
+            // Its page's issue is of the same project; a branch opened as it
+            // stands was cut for something else.
+            worktree.issue = made.taken.filter(|_| worktree.start.is_some());
+        }
+        let at = root.to_path_buf();
+        if open {
+            return vec![Effect::Open { root: at, worktree }];
+        }
+        let mut fx = vec![Effect::Keep { root: at, worktree }];
+        fx.extend(self.gave_up(root, PROJECT_GONE.to_string()));
+        fx
+    }
+
+    /// The worktree at `folder` was opened in its project, or could not be,
+    /// as `took` says.
+    pub fn opened(&mut self, root: &Path, folder: &Path, took: bool) -> Vec<Effect> {
+        if took {
+            return vec![Effect::Start {
+                root: root.to_path_buf(),
+                folder: folder.to_path_buf(),
+            }];
+        }
+        let at = folder.display();
+        self.gave_up(
+            root,
+            format!("{at} was made, but its project could not take it"),
+        )
     }
 
     /// The conversation `title` is being written out for `root`'s send.
@@ -221,7 +359,7 @@ impl PageStarts {
 fn came_to_nothing(root: &Path, made: Made, why: String, way: Option<WayOn>) -> Vec<Effect> {
     let why = made.said(why);
     let root = root.to_path_buf();
-    let back = (made.taken).then(|| Effect::GiveBack { root: root.clone() });
+    let back = (made.taken).map(|_| Effect::GiveBack { root: root.clone() });
     (back.into_iter())
         .chain(start_in(&root, made))
         .chain([Effect::Failed { root, why, way }])
@@ -243,6 +381,26 @@ fn busy(root: &Path, said: String) -> Vec<Effect> {
         said: Some(said),
         stops: false,
     }]
+}
+
+/// What `root`'s page says while a worktree on `branch` is cut for it.
+fn making(root: &Path, branch: &str) -> Effect {
+    Effect::Busy {
+        root: root.to_path_buf(),
+        said: Some(format!("Making worktree {branch}…")),
+        stops: false,
+    }
+}
+
+/// Cut the worktree `root`'s send asked for, at `start`.
+fn cutting(root: &Path, made: &Made, start: Option<Point>) -> Vec<Effect> {
+    let cut = Effect::Cut {
+        root: root.to_path_buf(),
+        branch: made.branch.clone(),
+        parent: made.parent.clone(),
+        start,
+    };
+    vec![making(root, &made.branch), cut]
 }
 
 /// Nothing is under way on `root`'s page any more.

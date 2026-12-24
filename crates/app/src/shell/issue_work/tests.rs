@@ -420,7 +420,7 @@ fn until_said(
     for _ in 0..100_000 {
         let said = cx.update(|_, cx| {
             let shell = shell.read(cx);
-            (shell.page_fetches.contains_key(root) != settled)
+            (shell.page_starts.settling(root) != settled)
                 .then(|| shell.chat.read(cx).page_says(root))?
         });
         if said.is_some_and(|said| said.starts_with(words)) {

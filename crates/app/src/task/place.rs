@@ -7,7 +7,7 @@ use super::{Tasks, with_drive};
 use crate::chat::session::{ChatEvent, ChatSession};
 use futures::channel::oneshot;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Entity, Subscription, Task as GpuiTask};
-use onehand_core::base::{self, UnderWay};
+use onehand_core::base;
 use onehand_core::git::snapshot;
 use onehand_core::git::worktree::removal;
 use onehand_core::issues::link;
@@ -174,8 +174,8 @@ pub(super) fn perform(
                             let forges = crate::features::connectors();
                             // Nobody is there to take the last copy of a
                             // branch that cannot be fetched, nor to cancel.
-                            let going = UnderWay::default();
-                            let start = base::settle_blocking(&repo, &from, forges, &going.flag())
+                            let never = base::Stop::default();
+                            let start = base::settle_blocking(&repo, &from, forges, &never)
                                 .map_err(|why| why.to_string())?;
                             let parent = parent.as_deref();
                             onehand_core::task::cut_blocking(&repo, &title, parent, forges, start)

@@ -264,7 +264,8 @@ impl Render for Shell {
             // same reason: there is no control left on screen to hang a
             // `Dialog::trigger` on by the time it is wanted.
             .children(
-                self.worktree_draft
+                self.split
+                    .form()
                     .is_some()
                     .then(|| crate::dialogs::new_worktree(self, cx)),
             )
@@ -372,7 +373,7 @@ impl Shell {
     fn dialog_up(&self) -> bool {
         self.renaming.is_some()
             || self.project_rename.is_some()
-            || self.worktree_draft.is_some()
+            || self.split.form().is_some()
             || self.branch_draft.is_some()
             || self.host_project.is_some()
             || self.offload_draft.is_some()

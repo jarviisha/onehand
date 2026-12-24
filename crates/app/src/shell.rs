@@ -66,9 +66,9 @@ mod workflows;
 mod worktrees;
 pub use crate::instance::hold_or_forward;
 pub use boot::{boot, open_or_focus, seed_workspace};
-pub use drafts::{BranchDraft, Draft, WorktreeDraft};
+pub use drafts::BranchDraft;
+pub use workflows::WorkflowLauncher;
 pub(crate) use workflows::{Asked, brief, first_agent};
-pub use workflows::{Starting, WorkflowLauncher};
 pub(crate) use worktrees::WorktreeAct;
 
 /// Whether the window may close now; it may ask first and close later itself.
@@ -275,9 +275,9 @@ pub struct Shell {
     /// The issue each page's send has taken, by its project's folder, until
     /// its session holds it.
     page_owed: std::collections::HashMap<std::path::PathBuf, issue_work::Owed>,
-    /// The fetch each page's send waits on, by its project's folder: let go,
-    /// it is called off.
-    page_fetches: std::collections::HashMap<std::path::PathBuf, onehand_core::base::UnderWay>,
+    /// What each page's send asked of its session, by its project's folder,
+    /// while the worktree that goes in is made.
+    page_asks: std::collections::HashMap<std::path::PathBuf, page_start::Ask>,
     /// Held by Settings' nav and focused when it opens.
     settings_focus: gpui::FocusHandle,
     keymap_editor: Entity<crate::keymap::Editor>,
@@ -306,8 +306,8 @@ pub struct Shell {
     /// page were last told it.
     told_issue_files: HashMap<PathBuf, onehand_core::workbench::KeptIssues>,
     /// The project being split onto a branch of its own, if that dialog is
-    /// open. `Some` is what puts it on screen, the same as the rename above.
-    worktree_draft: Option<WorktreeDraft>,
+    /// open. Its form being up is what puts it on screen.
+    split: onehand_core::project::split::drive::SplitDrive,
     branch_draft: Option<BranchDraft>,
     /// The add-a-project-on-a-host form, while it is up.
     host_project: Option<host_project::HostProjectDraft>,
@@ -337,6 +337,9 @@ pub struct Shell {
     /// The workflow launcher, while it is on screen. Opened from a menu entry
     /// or a key, so this being `Some` is what puts it up.
     workflow_launcher: Option<WorkflowLauncher>,
+    /// How the launcher's *Run* goes. Beside it and not in it: what was made
+    /// for a run is taken in whatever became of the launcher.
+    launch: onehand_core::task::launch::drive::LaunchDrive,
     /// What held the keyboard when one of the shell's own dialogs opened, so
     /// it gets the keyboard back once the dialog is gone: those dialogs are
     /// mounted by the shell rather than by `onehand_ui`'s dialog layer, which

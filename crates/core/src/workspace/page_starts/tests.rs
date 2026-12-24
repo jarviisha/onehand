@@ -127,7 +127,7 @@ fn starts_in_the_cut() -> Effect {
 fn a_send_given_up_before_its_session_gives_the_issue_back_once() {
     let mut starts = PageStarts::default();
     starts.take(&p("/a"), Some(&p("/a")));
-    starts.issue_taken(&p("/a"), false);
+    starts.issue_taken(&p("/a"), 4, false);
     assert_eq!(
         starts.gave_up(&p("/a"), "no".into()),
         [given_back(), failed("no")]
@@ -158,7 +158,7 @@ fn a_started_send_gives_the_issue_back_once_its_agent_is_lost() {
     let started = || {
         let mut starts = PageStarts::default();
         starts.take(&p("/a"), Some(&p("/a")));
-        starts.issue_taken(&p("/a"), false);
+        starts.issue_taken(&p("/a"), 4, false);
         starts.started(&p("/a"), 7, "Claude");
         starts
     };
@@ -175,7 +175,8 @@ fn a_cut_worktree_is_started_in_next() {
     let cut = || {
         let mut starts = PageStarts::default();
         starts.take(&p("/a"), Some(&p("/a")));
-        starts.cut(&p("/a"), &p("/a-cut"));
+        starts.cut(&p("/a"), "feat/x".into(), Wanted::Standing, None, None);
+        starts.made(&p("/a"), Ok(worktree(false)), true);
         starts
     };
     assert_eq!(
@@ -206,7 +207,7 @@ fn a_failed_send_says_the_board_may_start_its_issue() {
     let taken = |on_board| {
         let mut starts = PageStarts::default();
         starts.take(&p("/a"), Some(&p("/a")));
-        starts.issue_taken(&p("/a"), on_board);
+        starts.issue_taken(&p("/a"), 4, on_board);
         starts
     };
     let both = failed("It broke. The board may start it next");
@@ -220,13 +221,144 @@ fn a_failed_send_says_the_board_may_start_its_issue() {
     assert_eq!(fx, [given_back(), failed("It broke")]);
 }
 
+fn point() -> Point {
+    Point {
+        name: "origin/main".into(),
+        commit: "1f2e3d".into(),
+        into: None,
+    }
+}
+
+/// The worktree a send cut, on a branch of its own when `new`.
+fn worktree(new: bool) -> Worktree {
+    Worktree {
+        path: p("/a-cut"),
+        branch: "feat/x".into(),
+        issue: None,
+        from: None,
+        start: new.then(|| "1f2e3d".into()),
+        made_by: crate::project::MadeBy::Split,
+        offload: None,
+        build_pin: None,
+    }
+}
+
+fn says(said: &str, stops: bool) -> Effect {
+    Effect::Busy {
+        root: p("/a"),
+        said: Some(said.into()),
+        stops,
+    }
+}
+
+/// A send of `/a` for a new branch, its base being fetched, and what stops
+/// that; its issue is taken first when `issue` says how its board stands.
+fn fetching(issue: Option<bool>) -> (PageStarts, Stop) {
+    let mut starts = PageStarts::default();
+    let fx = send_again(&mut starts, issue);
+    let [said, Effect::Settle { stop, .. }] = &fx[..] else {
+        panic!("{fx:?}");
+    };
+    assert_eq!(*said, says("Fetching origin/main…", true));
+    (starts, stop.clone())
+}
+
+fn send_again(starts: &mut PageStarts, issue: Option<bool>) -> Vec<Effect> {
+    assert!(starts.take(&p("/a"), Some(&p("/a"))), "takes words");
+    if let Some(on_board) = issue {
+        starts.issue_taken(&p("/a"), 4, on_board);
+    }
+    let new = Wanted::New(StartFrom::Default);
+    let fetches = Some("origin/main");
+    starts.cut(&p("/a"), "feat/x".into(), new, Some(p("/w")), fetches)
+}
+
+/// The fetch is the one wait that can be called off; its answer is what is
+/// cut, and the session starts in what was cut.
 #[test]
-fn a_fetch_is_the_one_wait_that_can_be_called_off() {
-    let starts = PageStarts::default();
-    let stops = |fx: Vec<Effect>| matches!(fx[..], [Effect::Busy { stops: true, .. }]);
-    assert!(stops(starts.fetching(&p("/a"), "origin/main")));
-    assert!(!stops(starts.cutting(&p("/a"), "feat/x")));
-    assert!(!stops(starts.taking(&p("/a"), "#4")));
+fn a_new_branch_is_fetched_then_cut_then_started_in() {
+    let (mut starts, stop) = fetching(Some(false));
+    let cut = Effect::Cut {
+        root: p("/a"),
+        branch: "feat/x".into(),
+        parent: Some(p("/w")),
+        start: Some(point()),
+    };
+    assert_eq!(
+        starts.settled(&p("/a"), &stop, Ok(point())),
+        [says("Making worktree feat/x…", false), cut]
+    );
+    assert!(starts.call_off(&p("/a")).is_empty(), "past calling off");
+    let opened = Effect::Open {
+        root: p("/a"),
+        worktree: Worktree {
+            issue: Some(4),
+            ..worktree(true)
+        },
+    };
+    let made = starts.made(&p("/a"), Ok(worktree(true)), true);
+    assert_eq!(made, [opened]);
+    let start = Effect::Start {
+        root: p("/a"),
+        folder: p("/a-cut"),
+    };
+    assert_eq!(starts.opened(&p("/a"), &p("/a-cut"), true), [start]);
+}
+
+#[test]
+fn a_branch_that_stands_is_cut_at_once_and_works_no_issue() {
+    let mut starts = PageStarts::default();
+    starts.take(&p("/a"), Some(&p("/a")));
+    starts.issue_taken(&p("/a"), 4, false);
+    let fetches = Some("origin/main");
+    let standing = Wanted::Standing;
+    let fx = starts.cut(&p("/a"), "feat/x".into(), standing, None, fetches);
+    assert_eq!(fx[0], says("Making worktree feat/x…", false));
+    assert!(matches!(&fx[1..], [Effect::Cut { start: None, .. }]));
+    let opened = Effect::Open {
+        root: p("/a"),
+        worktree: worktree(false),
+    };
+    let made = starts.made(&p("/a"), Ok(worktree(false)), true);
+    assert_eq!(made, [opened]);
+}
+
+/// What was called off answers for nobody, not even the send made since.
+#[test]
+fn a_late_answer_is_not_the_next_sends() {
+    let (mut starts, first) = fetching(None);
+    assert_eq!(starts.call_off(&p("/a")), [done(p("/a"))]);
+    assert!(starts.settled(&p("/a"), &first, Ok(point())).is_empty());
+    send_again(&mut starts, None);
+    assert!(starts.settled(&p("/a"), &first, Ok(point())).is_empty());
+    assert_eq!(starts.call_off(&p("/a")), [done(p("/a"))], "still fetching");
+}
+
+/// The worktree stands whatever became of its project, which keeps it.
+#[test]
+fn a_worktree_with_nowhere_to_open_is_kept_and_said() {
+    let cut = || {
+        let (mut starts, stop) = fetching(None);
+        starts.settled(&p("/a"), &stop, Ok(point()));
+        starts
+    };
+    let kept = Effect::Keep {
+        root: p("/a"),
+        worktree: worktree(true),
+    };
+    assert_eq!(
+        cut().made(&p("/a"), Ok(worktree(true)), false),
+        [kept, starts_in_the_cut(), failed(PROJECT_GONE)]
+    );
+    let mut starts = cut();
+    starts.made(&p("/a"), Ok(worktree(true)), true);
+    let why = "/a-cut was made, but its project could not take it";
+    assert_eq!(
+        starts.opened(&p("/a"), &p("/a-cut"), false),
+        [starts_in_the_cut(), failed(why)]
+    );
+    let failed_cut = cut().made(&p("/a"), Err("no room".into()), true);
+    assert_eq!(failed_cut, [failed("no room")]);
 }
 
 /// Called off, the page says nothing went wrong and takes words again; an
@@ -234,12 +366,8 @@ fn a_fetch_is_the_one_wait_that_can_be_called_off() {
 #[test]
 fn a_send_called_off_gives_its_issue_back_and_leaves_the_page() {
     let called_off = |taken: Option<bool>| {
-        let mut starts = PageStarts::default();
-        starts.take(&p("/a"), Some(&p("/a")));
-        if let Some(on_board) = taken {
-            starts.issue_taken(&p("/a"), on_board);
-        }
-        let fx = starts.unsettled(&p("/a"), Unsettled::CalledOff);
+        let (mut starts, _) = fetching(taken);
+        let fx = starts.call_off(&p("/a"));
         assert!(starts.take(&p("/a"), Some(&p("/a"))), "sends again");
         fx
     };
@@ -256,8 +384,7 @@ fn a_send_called_off_gives_its_issue_back_and_leaves_the_page() {
 
 #[test]
 fn a_refusal_carries_its_way_on_to_the_page() {
-    let mut starts = PageStarts::default();
-    starts.take(&p("/a"), Some(&p("/a")));
+    let (mut starts, stop) = fetching(None);
     let way = Some(WayOn::AsItStands);
     let refused = Unsettled::Refused {
         why: "feat/x exists already".into(),
@@ -268,5 +395,5 @@ fn a_refusal_carries_its_way_on_to_the_page() {
         why: "feat/x exists already".into(),
         way,
     };
-    assert_eq!(starts.unsettled(&p("/a"), refused), [said]);
+    assert_eq!(starts.settled(&p("/a"), &stop, Err(refused)), [said]);
 }
