@@ -12,7 +12,9 @@ fn project() -> Project {
         p.worktrees.push(Worktree {
             path: path.into(),
             branch: branch.into(),
+            issue: None,
             from: None,
+            start: None,
             made_by: MadeBy::Split,
             offload: None,
             build_pin: None,
@@ -182,7 +184,9 @@ fn a_worktree_removed_outside_reads_missing_after_a_git_read(cx: &mut gpui::Test
     project.worktrees.push(Worktree {
         path: wt.clone(),
         branch: "w".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,

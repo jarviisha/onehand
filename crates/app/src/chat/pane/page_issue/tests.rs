@@ -185,7 +185,7 @@ fn a_page_sending_keeps_its_issue(cx: &mut TestAppContext) {
     let (_, pane, root, cx) = page(918_044, cx);
     with(&pane, cx, |pane, window, cx| {
         pane.work_on_page(issue(4, "Ship it"), None, window, cx);
-        pane.page_busy(&root, Some("Starting…".into()), cx);
+        pane.page_busy(&root, Some("Starting…".into()), false, cx);
         pane.work_on_page(issue(9, "Other"), None, window, cx);
         pane.press_continue(&conversation(&root), window, cx);
         pane.set_page_start(StartIn::NewWorktree, None, window, cx);

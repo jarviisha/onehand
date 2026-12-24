@@ -742,7 +742,9 @@ fn a_session_in_a_worktree_is_marked_with_its_branch() {
     p.worktrees.push(Worktree {
         path: "/a-x".into(),
         branch: "feat".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,

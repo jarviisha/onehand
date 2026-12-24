@@ -270,6 +270,7 @@ pub mod fixture {
                 plan: None,
                 mode: None,
                 forge: Some(forge.into()),
+                into: None,
             },
         )
     }

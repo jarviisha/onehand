@@ -49,6 +49,7 @@ fn a_checks_retry_runs_it_again_at_once(cx: &mut TestAppContext) {
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     };
     let task = Task::check("c1".into(), "true".into(), setup);
     cx.update(|_, cx| crate::task::submit(task, window, cx));
@@ -130,6 +131,7 @@ mod hold {
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         };
         let task = Task::new("t1".into(), template.clone(), brief, setup);
         let issue = IssueRef {

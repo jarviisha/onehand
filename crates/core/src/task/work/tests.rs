@@ -83,6 +83,7 @@ pub(super) fn task(id: &str, template: Template, forge: Option<&str>) -> Task {
             plan: None,
             mode: None,
             forge: forge.map(str::to_string),
+            into: None,
         },
     )
 }
@@ -1104,6 +1105,7 @@ fn task_on_branch(branch: Option<&str>, forge: Option<&str>) -> Task {
             plan: None,
             mode: None,
             forge: forge.map(Into::into),
+            into: None,
         },
     );
     t.id = "t1".into();
@@ -1708,7 +1710,8 @@ fn whether_a_merge_closes_is_offered_only_where_it_is_onehands_to_do() {
 #[test]
 fn what_a_lookup_left_is_said_until_one_is_linked() {
     use crate::issues::pulls::Lookup;
-    let several = Lookup::Several(vec![pr(PrState::Open, false); 2]);
+    let several = Lookup::Offered(vec![pr(PrState::Open, false); 2]);
+    let one = Lookup::Offered(vec![pr(PrState::Open, false)]);
     let failed = Lookup::Failed("offline".into());
     let done = |looked, pull| Delivered {
         pull,
@@ -1717,6 +1720,13 @@ fn what_a_lookup_left_is_said_until_one_is_linked() {
     };
     let next = stands_on(done(&several, None), PrSeen::Unread);
     assert_eq!(next.said.as_deref(), Some("Finished: 2 pull requests fit"));
+    assert_eq!(next.primary, Some(Act::LinkPull));
+    let next = stands_on(done(&one, None), PrSeen::Unread);
+    let asked = format!(
+        "Finished: is #{} its pull request?",
+        pr(PrState::Open, false).number
+    );
+    assert_eq!(next.said, Some(asked));
     assert_eq!(next.primary, Some(Act::LinkPull));
     let next = stands_on(done(&several, Some(7)), PrSeen::Unread);
     assert_eq!(next.said.as_deref(), Some("Pull request #7 opened"));

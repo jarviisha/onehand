@@ -278,8 +278,11 @@ impl ControlDrive {
         let refused = match &went {
             None => Some("the session was closed before the turn went".to_string()),
             Some((Intake::Sent, _)) => None,
-            // Where the agent is, which the lead cannot see for itself.
-            Some((Intake::Refused(why @ Refusal::Looser { .. }), _)) => Some(why.hint()),
+            // Where the agent is and what stands in the way, which the lead
+            // cannot see for itself.
+            Some((Intake::Refused(why @ (Refusal::Looser { .. } | Refusal::Blocked(_))), _)) => {
+                Some(why.hint())
+            }
             Some(_) => Some("the prompt was not accepted".to_string()),
         };
         let mut fx = self.queued_went(uid, turn, refused.as_deref());

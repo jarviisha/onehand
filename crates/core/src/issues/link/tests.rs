@@ -247,6 +247,7 @@ fn kept_task(id: &str, run: &str, outcome: Option<Outcome>) -> Task {
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         },
     );
     task.runs[0].id = run.into();
