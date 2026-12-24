@@ -31,12 +31,22 @@ pub struct OwnFacts {
 }
 
 /// What a project has open in a folder: what makes it a user of the folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct OpenIn {
     pub sessions: usize,
     pub terminals: usize,
     /// The Workbench's files edited there and not saved.
     pub unsaved: usize,
+}
+
+impl std::iter::Sum for OpenIn {
+    fn sum<I: Iterator<Item = Self>>(each: I) -> Self {
+        each.fold(Self::default(), |all, open| Self {
+            sessions: all.sessions + open.sessions,
+            terminals: all.terminals + open.terminals,
+            unsaved: all.unsaved + open.unsaved,
+        })
+    }
 }
 
 /// The project called `label`, open in `said` (a window), as a user of a

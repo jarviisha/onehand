@@ -16,9 +16,11 @@
 mod accounts;
 mod agent_check;
 pub mod assets;
+mod base_picker;
 mod board;
 mod board_page;
 mod chat;
+mod checkouts;
 mod control;
 mod controls;
 mod dialogs;

@@ -10,8 +10,11 @@
 
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
+use onehand_core::base::{Base, StartFrom};
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
+use onehand_core::project::in_place::Made;
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
+use onehand_core::task::IssueRef;
 use onehand_core::workspace::HostName;
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
@@ -309,6 +312,28 @@ pub(crate) fn record(of: &Path, worktree: Worktree, cx: &mut App) -> Option<Proj
     Shared::global(cx).projects.get(&id).cloned()
 }
 
+/// Branch `from` of the repository of the project holding `of` is called `to`
+/// now.
+pub(crate) fn branch_renamed(of: &Path, from: &str, to: &str, cx: &mut App) {
+    change_of(of, cx, |drive, id| drive.branch_renamed(id, from, to));
+}
+
+/// A checkout stands on `made` now, a new branch cut there.
+pub(crate) fn branch_made(made: &Made, cx: &mut App) {
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.projects.branch_made(made));
+    carry(fx, cx);
+}
+
+/// Whether a person may rename the branch checked out in `folder`, one here,
+/// and whether a new branch may be checked out there in its place.
+pub(crate) fn branch_acts(folder: &Path, cx: &App) -> (bool, bool) {
+    // A folder no project records keeps no work its branch names.
+    (Shared::global(cx).projects.find(None, folder)).map_or((true, false), |(project, _)| {
+        let new = project.takes_new_branch(folder).is_some();
+        (project.renames_branch(folder), new)
+    })
+}
+
 /// Take in `listed`, a checkout git lists, as a worktree of the project
 /// holding `of`.
 pub(crate) fn adopt_worktree(of: &Path, listed: onehand_core::git::worktree::Listed, cx: &mut App) {
@@ -409,6 +434,20 @@ pub(crate) fn set_worktree_parent(of: &Path, parent: Option<PathBuf>, cx: &mut A
     change_of(of, cx, |drive, id| drive.set_worktree_parent(id, parent));
 }
 
+/// Start new work of the project holding `of` from `base`, or from the
+/// remote's default branch with none.
+pub(crate) fn set_base(of: &Path, base: Option<Base>, cx: &mut App) {
+    change_of(of, cx, |drive, id| drive.set_base(id, base));
+}
+
+/// What new work of the project holding `of` starts from when nobody picks:
+/// its own base branch, else the remote's default.
+pub(crate) fn start_from(of: &Path, cx: &App) -> StartFrom {
+    self::of(of, cx)
+        .and_then(|project| project.base)
+        .map_or(StartFrom::Default, StartFrom::Branch)
+}
+
 /// Answer the cards of a session sent from the page of the project holding
 /// `of` at `level`.
 pub(crate) fn set_permissions(of: &Path, level: onehand_core::chat::Permissions, cx: &mut App) {
@@ -421,13 +460,22 @@ pub(crate) fn worktree_parent(of: &Path, cx: &App) -> Option<PathBuf> {
     self::of(of, cx).and_then(|project| project.worktree_parent)
 }
 
-/// Record the worktree a run's cut made, `dir` on `branch`, in the project
-/// holding `of`, the folder it was cut from; the project as it now is.
-pub(crate) fn record_cut(of: &Path, dir: &Path, branch: &str, cx: &mut App) -> Option<Project> {
+/// Record the worktree a run's cut made, `cut`, in the project holding `of`,
+/// the folder it was cut from, for `issue` when the run works one of that
+/// project's; the project as it now is.
+pub(crate) fn record_cut(
+    of: &Path,
+    cut: &onehand_core::task::Worktree,
+    issue: Option<&IssueRef>,
+    cx: &mut App,
+) -> Option<Project> {
+    let id = id_of(of, cx)?;
     let worktree = Worktree {
-        path: dir.to_path_buf(),
-        branch: branch.to_string(),
-        from: None,
+        path: cut.dir.clone(),
+        branch: cut.branch.clone(),
+        issue: issue.filter(|on| on.project == id).map(|on| on.number),
+        from: Some(cut.start.name.clone()),
+        start: Some(cut.start.commit.clone()),
         made_by: MadeBy::Run,
         offload: None,
         build_pin: None,

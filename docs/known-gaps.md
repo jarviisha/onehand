@@ -17,7 +17,11 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A run takes its steps in a straight line.** No branching on a step's answer, no step that
   runs only sometimes, no two steps at once; the only ways back are a command's failure and a
   revision.
+- **A default branch renamed on `origin` is not noticed** while the repository keeps the old name:
+  pick the new one as *Base branch*.
 - **No cap on concurrency across every task.** A task waits only for its place.
+- **Removing a worktree**, unlike *Rename branch…*, holds no agent off.
+- ***New branch here…* updates no submodule** by itself.
 - **No arbitrary commands as tasks.** Only the project's check command, until a need shows.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.
 
@@ -181,7 +185,6 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   time.
 - **Settings says a column's gone workflow in muted ink**, not the board's warning ink.
 - **A refused quiet button on a board row reads close to plain words.**
-- **Renaming an issue not on GitHub loses its branch**: *Finish work* knows it by today's title. Any other's pull request is linked by hand.
 - **A forge's close reaches an issue at the next sync**: as the file is first read, then only while an
   Issues view is on it or its pull request merged.
 - **A turn, *Resume* or *Extend* begun as *Finish work* or *Hand on* is written** works on a free issue.

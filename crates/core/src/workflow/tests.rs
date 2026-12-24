@@ -23,6 +23,7 @@ fn setup(check: Option<&str>) -> Setup {
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     }
 }
 

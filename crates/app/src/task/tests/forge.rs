@@ -141,10 +141,12 @@ impl Connector for Recording {
         &self,
         _: &Path,
         branch: &str,
+        into: Option<&str>,
         title: &str,
         _: &str,
     ) -> Result<(), String> {
-        self.note(branch, format!("open {title}"));
+        let into = into.map_or(String::new(), |into| format!(" into {into}"));
+        self.note(branch, format!("open {title}{into}"));
         Ok(())
     }
     fn mark_ready_blocking(&self, dir: &Path, number: u64) -> Result<(), String> {
@@ -308,6 +310,7 @@ fn begin_on(
     let setup = Setup {
         branch: Some(branch.into()),
         forge: Some(forge.into()),
+        into: Some("develop".into()),
         ..super::setup(&work)
     };
     let id = placed(Task::new(id.into(), template, brief(), setup), window, cx);
@@ -365,7 +368,7 @@ fn a_runs_forge_calls_go_once_and_in_order(cx: &mut TestAppContext) {
         [
             format!("push {commit}"),
             "find".to_string(),
-            "open Say done".to_string(),
+            "open Say done into develop".to_string(),
             "find".to_string(),
         ]
     );

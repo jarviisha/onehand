@@ -348,7 +348,10 @@ impl ChatPane {
             let page_branch =
                 onehand_ui::TextBox::new(window, cx, |b| b.placeholder("Branch name"));
             // Send on the page refuses by the branch, so each key draws it.
-            onehand_ui::on_typed(&page_branch, cx, |_: &mut Self, _, cx| cx.notify()).detach();
+            onehand_ui::on_typed(&page_branch, cx, |pane: &mut Self, _, cx| {
+                pane.page_branch_typed(cx)
+            })
+            .detach();
 
             input
                 .subscribe_in(window, cx, |pane: &mut Self, event, window, cx| {
@@ -387,6 +390,7 @@ impl ChatPane {
                     // rail's own entries are.
                     ComposerEvent::Branch(act) => cx.emit(ChatPaneEvent::Project(match act {
                         BranchAct::Rename => ProjectAction::RenameBranch,
+                        BranchAct::Here => ProjectAction::NewBranch,
                         BranchAct::Worktree => ProjectAction::Worktree,
                         BranchAct::Refresh => ProjectAction::RefreshGit,
                     })),

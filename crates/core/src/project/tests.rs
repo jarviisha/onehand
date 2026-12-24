@@ -8,7 +8,9 @@ fn wt(path: &str) -> Worktree {
     Worktree {
         path: path.into(),
         branch: "x".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: MadeBy::Added,
         offload: None,
         build_pin: None,
@@ -23,7 +25,9 @@ fn a_project_round_trips_through_its_file() {
     p.worktrees.push(Worktree {
         path: "/code/onehand-feat".into(),
         branch: "feat".into(),
+        issue: None,
         from: Some("main".into()),
+        start: None,
         made_by: MadeBy::Split,
         offload: None,
         build_pin: None,

@@ -197,6 +197,38 @@ pub(crate) fn repo_with_worktree(dir: &std::path::Path) -> (PathBuf, PathBuf) {
     )
 }
 
+/// [`repo_with_worktree`]'s main checkout on a branch of its own, `feat/x`, a
+/// commit `mine` ahead of `main`, which an `origin` beside it holds as its
+/// default when it has one.
+pub(crate) fn repo_on_a_branch(dir: &std::path::Path, origin: bool) -> PathBuf {
+    let (main, _) = repo_with_worktree(dir);
+    if origin {
+        let at = dir.join("origin.git");
+        let at = at.to_str().unwrap();
+        git(&main, &["init", "-q", "--bare", "-b", "main", at]);
+        git(&main, &["remote", "add", "origin", at]);
+        git(&main, &["push", "-q", "origin", "main"]);
+        git(&main, &["remote", "set-head", "origin", "main"]);
+    }
+    git(&main, &["checkout", "-q", "-b", "feat/x"]);
+    git(&main, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    main
+}
+
+/// A worktree at `path` on `branch`, split off by a person.
+pub(crate) fn split(path: PathBuf, branch: &str) -> onehand_core::project::Worktree {
+    onehand_core::project::Worktree {
+        path,
+        branch: branch.to_string(),
+        issue: None,
+        from: None,
+        start: None,
+        made_by: onehand_core::project::MadeBy::Split,
+        offload: None,
+        build_pin: None,
+    }
+}
+
 /// The next session started here takes its events from the returned
 /// channel.
 pub(crate) fn canned(

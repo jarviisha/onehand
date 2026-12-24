@@ -93,7 +93,9 @@ fn removing_a_worktree_forgets_it_and_its_folder_goes(cx: &mut TestAppContext) {
         p.worktrees.push(Worktree {
             path: wt,
             branch: "w".into(),
+            issue: None,
             from: None,
+            start: None,
             made_by: MadeBy::Split,
             offload: None,
             build_pin: None,
@@ -181,7 +183,9 @@ fn a_removal_whose_window_closes_still_ends(cx: &mut TestAppContext) {
         p.worktrees.push(Worktree {
             path: wt,
             branch: "w".into(),
+            issue: None,
             from: None,
+            start: None,
             made_by: MadeBy::Split,
             offload: None,
             build_pin: None,
