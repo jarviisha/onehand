@@ -73,6 +73,14 @@ pub(super) struct Section {
 }
 
 impl Section {
+    /// Whether it is open, its lines read or not.
+    pub(super) fn is_open(&self) -> bool {
+        match &self.body {
+            Body::Shut => false,
+            Body::Waiting | Body::Open(_) => true,
+        }
+    }
+
     /// How many items it draws.
     fn len(&self) -> usize {
         match &self.body {
@@ -146,6 +154,14 @@ impl Plan {
     pub(super) fn row_of(&self, path: &Path) -> Option<usize> {
         let at = self.sections.iter().position(|s| s.file.path == path)?;
         Some(self.starts[at])
+    }
+
+    /// Where the item at `place` of the file at `path` stands, or its last
+    /// where it has fewer now.
+    pub(super) fn line_of(&self, path: &Path, place: usize) -> Option<usize> {
+        let row = self.row_of(path)?;
+        let (section, _) = self.find(row)?;
+        Some(row + place.min(self.sections[section].len() - 1))
     }
 
     /// Whether item `at` is a file's row, and which.

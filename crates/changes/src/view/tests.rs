@@ -30,8 +30,25 @@ fn git(dir: &Path, args: &[&str]) {
     );
 }
 
+/// A repository of a test's own, gone with it.
+pub(super) struct Repo(PathBuf);
+
+impl std::ops::Deref for Repo {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// A repository of one commit holding `files`, one per `case`.
-pub(super) fn repository(case: &str, files: &[(&str, &str)]) -> PathBuf {
+pub(super) fn repository(case: &str, files: &[(&str, &str)]) -> Repo {
     let dir = std::env::temp_dir().join(format!("onehand-changes-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -41,7 +58,7 @@ pub(super) fn repository(case: &str, files: &[(&str, &str)]) -> PathBuf {
     }
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "first", "--allow-empty"]);
-    dir
+    Repo(dir)
 }
 
 fn write(dir: &Path, path: &str, text: &str) {
@@ -245,6 +262,137 @@ fn what_comes_in_above_moves_nothing_being_read(cx: &mut TestAppContext) {
     press("changes-pinned", &view, cx);
     assert_eq!(top(&view, cx).0, "m.txt File");
     assert!(cx.debug_bounds("changes-pinned").is_none());
+    assert_eq!(
+        held(&view, cx).as_deref(),
+        Some("m.txt"),
+        "the keys are on it"
+    );
+}
+
+/// The file whose row holds the keys.
+fn held(view: &Entity<ChangesView>, cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|window, cx| {
+        let rows = &view.read(cx).rows;
+        let held = rows.iter().find(|(_, row)| row.is_focused(window));
+        held.map(|(path, _)| path.display().to_string())
+    })
+}
+
+/// Put away and brought back across a read, as a stash is, an open file comes
+/// back open, at the line that was being read.
+#[gpui::test]
+fn a_file_that_leaves_for_a_read_comes_back_as_it_was(cx: &mut TestAppContext) {
+    let repo = repository("stash", &[("a.txt", "one\n"), ("m.txt", "one\n")]);
+    write(&repo, "m.txt", &lines(200));
+    write(&repo, "a.txt", "two\n");
+    let (view, _, cx) = mounted(cx, &repo);
+    press("changes-file-m.txt", &view, cx);
+    let to = |item_ix: usize, cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| {
+            view.list.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: px(3.),
+            });
+            cx.notify();
+        });
+        draw(&view, cx);
+    };
+    to(70, cx);
+    let read = top(&view, cx);
+    git(&repo, &["stash", "-q"]);
+    tick(&view, cx);
+    assert!(files(&view, cx).is_empty());
+    git(&repo, &["stash", "pop", "-q"]);
+    tick(&view, cx);
+    tick(&view, cx);
+    let open = [("a.txt".to_string(), false), ("m.txt".to_string(), true)];
+    assert_eq!(files(&view, cx), open);
+    assert_eq!(top(&view, cx), read);
+
+    // Moved meanwhile, the list stays where it was put.
+    write(&repo, "m.txt", "one\n");
+    tick(&view, cx);
+    write(&repo, "b.txt", &lines(100));
+    tick(&view, cx);
+    press("changes-file-b.txt", &view, cx);
+    to(9, cx);
+    let moved = top(&view, cx);
+    write(&repo, "m.txt", &lines(200));
+    tick(&view, cx);
+    tick(&view, cx);
+    assert_eq!(top(&view, cx), moved);
+}
+
+/// Every file is reached by the keys, those past the panel's foot too, and
+/// the lines of an open one are paged through.
+#[gpui::test]
+fn the_keys_go_from_file_to_file_and_page_the_lines(cx: &mut TestAppContext) {
+    let repo = repository("steps", &[("00.txt", "one\n")]);
+    write(&repo, "00.txt", &lines(300));
+    for n in 1..40 {
+        write(&repo, &format!("{n:02}.txt"), "new\n");
+    }
+    let (view, _, cx) = mounted(cx, &repo);
+    cx.update(|window, cx| view.read(cx).own.clone().focus(window, cx));
+    cx.run_until_parked();
+    for n in 0..40 {
+        cx.dispatch_action(crate::FileDown);
+        draw(&view, cx);
+        assert_eq!(held(&view, cx), Some(format!("{n:02}.txt")));
+    }
+    let row = bounds("changes-file-39.txt", cx);
+    assert!(row.bottom() <= px(400.), "in sight: {row:?}");
+    cx.dispatch_action(crate::FileDown);
+    draw(&view, cx);
+    assert_eq!(
+        held(&view, cx).as_deref(),
+        Some("39.txt"),
+        "there is no next"
+    );
+    for _ in 0..39 {
+        cx.dispatch_action(crate::FileUp);
+        draw(&view, cx);
+    }
+    assert_eq!(held(&view, cx).as_deref(), Some("00.txt"));
+
+    press("changes-file-00.txt", &view, cx);
+    cx.dispatch_action(crate::Scroll {
+        to: onehand_ui::Travel::PageDown,
+    });
+    draw(&view, cx);
+    let (first, _) = top(&view, cx);
+    assert!(first.starts_with("line "), "{first}");
+    // From its lines the next file is one step on, and its own row one back.
+    cx.dispatch_action(crate::FileDown);
+    draw(&view, cx);
+    assert_eq!(held(&view, cx).as_deref(), Some("01.txt"));
+    cx.dispatch_action(crate::Scroll {
+        to: onehand_ui::Travel::Start,
+    });
+    draw(&view, cx);
+    assert_eq!(top(&view, cx).0, "00.txt File");
+}
+
+/// The keys on the header go to its file's row as the list moves from under
+/// it, never out of the mode.
+#[gpui::test]
+fn the_header_hands_the_keys_on_as_it_goes(cx: &mut TestAppContext) {
+    let repo = repository("header", &[("a.txt", "one\n")]);
+    write(&repo, "a.txt", &lines(200));
+    let (view, _, cx) = mounted(cx, &repo);
+    press("changes-file-a.txt", &view, cx);
+    view.update(cx, |view, cx| {
+        view.list.scroll_by(px(300.));
+        cx.notify();
+    });
+    draw(&view, cx);
+    cx.update(|window, cx| view.read(cx).head.clone().focus(window, cx));
+    view.update(cx, |view, cx| {
+        view.list.scroll_to(ListOffset::default());
+        cx.notify();
+    });
+    draw(&view, cx);
+    assert_eq!(held(&view, cx).as_deref(), Some("a.txt"));
 }
 
 #[gpui::test]
@@ -325,14 +473,16 @@ fn a_row_holds_under_strain(cx: &mut TestAppContext) {
         "folder".repeat(20),
         "long name ".repeat(12).trim()
     );
-    let repo = repository("strain", &[("a.txt", "one\n")]);
+    let repo = repository("strain", &[("a.txt", "one\n"), ("gone.bin", "a\0b")]);
+    std::fs::remove_file(repo.join("gone.bin")).unwrap();
     write(&repo, "a.txt", &lines(1200));
     write(&repo, &unbroken, &format!("{}\n", "w".repeat(3000)));
     write(&repo, &deep, "one\n");
     let (view, panel, cx) = mounted(cx, &repo);
     view.update(cx, |view, cx| view.toggle(Path::new(&unbroken), cx));
-    let names: [&'static str; 3] = [
+    let names: [&'static str; 4] = [
         "changes-file-a.txt",
+        "changes-file-gone.bin",
         format!("changes-file-{deep}").leak(),
         format!("changes-file-{unbroken}").leak(),
     ];
@@ -353,6 +503,9 @@ fn a_row_holds_under_strain(cx: &mut TestAppContext) {
             let facts = format!("{name}-facts").leak();
             let facts = bounds(facts, cx);
             assert!(facts.right() <= row.right() && facts.left() >= row.left());
+            // What a row says besides never takes its name's room.
+            let title = bounds(format!("{name}-title").leak(), cx);
+            assert!(title.size.width >= rem * 2., "{name}: {title:?}");
         }
         let picker = bounds("changes-comparison", cx);
         assert!(picker.right() <= px(wide), "{picker:?} at {wide}, {zoom}");

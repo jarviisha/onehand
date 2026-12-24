@@ -16,7 +16,7 @@ use super::run::{git_message, look, LOCAL_LIMIT};
 use super::status::raw_path;
 use crate::diff::Row;
 use crate::process::output_within;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -278,23 +278,62 @@ fn parse_list(out: &[u8]) -> Result<Vec<Differs>, String> {
 
 /// The changed lines of `files` against `from`, by path, all read by one
 /// git: each by its path and, renamed, the name it had. A file with no line
-/// to show is there with none; one git no longer finds changed is left out.
-/// Blocking.
+/// to show is there with none; one git no longer finds changed is left out,
+/// and one the commit holds past [`FILE_BYTES`] is there unread, since its
+/// attributes can have git diff a file of any size. Blocking.
 pub(crate) fn texts_blocking(
     top: &Path,
     from: &str,
     files: &[(PathBuf, Option<PathBuf>)],
-) -> Result<BTreeMap<PathBuf, Vec<Row>>, String> {
+) -> Result<BTreeMap<PathBuf, Option<Vec<Row>>>, String> {
     if files.is_empty() {
         return Ok(BTreeMap::new());
     }
+    let large = large_blocking(top, from, files)?;
+    let old = |file: &(PathBuf, Option<PathBuf>)| file.1.clone().unwrap_or(file.0.clone());
+    let (unread, files): (Vec<_>, Vec<_>) =
+        (files.iter().cloned()).partition(|file| large.contains(&old(file)));
+    let unread = unread.into_iter().map(|(path, _)| (path, None));
+    if files.is_empty() {
+        return Ok(unread.collect());
+    }
     let mut cmd = diff(top);
-    cmd.args(["--raw", "--patch", "--unified=3", from, "--"]);
-    for (path, was) in files {
+    cmd.args(["--raw", "--patch", "--unified=3"]);
+    // Paired as the list paired them, never anew among these few.
+    if files.iter().all(|(_, was)| was.is_none()) {
+        cmd.arg("--no-renames");
+    }
+    cmd.args([from, "--"]);
+    for (path, was) in &files {
         cmd.args(was);
         cmd.arg(path);
     }
-    parse_texts(&printed(&mut cmd)?)
+    let texts = parse_texts(&printed(&mut cmd)?)?;
+    Ok(texts
+        .into_iter()
+        .map(|(path, rows)| (path, Some(rows)))
+        .chain(unread)
+        .collect())
+}
+
+/// The paths of `files` that `from` holds past [`FILE_BYTES`], by the names
+/// they had there.
+fn large_blocking(
+    top: &Path,
+    from: &str,
+    files: &[(PathBuf, Option<PathBuf>)],
+) -> Result<HashSet<PathBuf>, String> {
+    let mut cmd = steady(top);
+    cmd.args(["ls-tree", "--long", "-z", from, "--"]);
+    cmd.args(files.iter().map(|(path, was)| was.as_ref().unwrap_or(path)));
+    let out = printed(&mut cmd)?;
+    let large = out.split(|b| *b == 0).filter_map(|entry| {
+        let tab = entry.iter().position(|b| *b == b'\t')?;
+        let size = entry[..tab].rsplit(|b| *b == b' ').next()?;
+        let size: u64 = std::str::from_utf8(size).ok()?.parse().ok()?;
+        (size > FILE_BYTES).then(|| raw_path(&entry[tab + 1..]))
+    });
+    Ok(large.collect())
 }
 
 /// The list stands before the text, an empty record between them, and the
@@ -427,12 +466,13 @@ impl Stamp {
             Ok(age) => age < TICK,
             Err(ahead) => ahead.duration() < TICK,
         };
+        // Later than `now`, however much, it was written since.
         let changed = u64::try_from(self.changed.0)
             .ok()
             .and_then(|secs| {
                 SystemTime::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(secs))
             })
-            .is_some_and(near);
+            .is_some_and(|at| near(at) || at > now);
         changed || self.modified.is_some_and(near)
     }
 }
@@ -483,9 +523,21 @@ pub(crate) fn contents_blocking(path: &Path) -> Contents {
     }
 }
 
+/// Whether the file at `path` is binary, by its start alone. Blocking.
+pub(crate) fn binary_blocking(path: &Path) -> bool {
+    use std::io::Read as _;
+    let file = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file());
+    let mut bytes = Vec::new();
+    let read = |file: std::fs::File| file.take(BINARY_START).read_to_end(&mut bytes);
+    file && std::fs::File::open(path).and_then(read).is_ok() && is_binary(&bytes)
+}
+
+/// How much of a file git looks at to tell whether it is binary.
+const BINARY_START: u64 = 8000;
+
 /// How git tells a binary file: a zero byte near its start.
 fn is_binary(bytes: &[u8]) -> bool {
-    bytes.iter().take(8000).any(|b| *b == 0)
+    bytes.iter().take(BINARY_START as usize).any(|b| *b == 0)
 }
 
 #[cfg(test)]

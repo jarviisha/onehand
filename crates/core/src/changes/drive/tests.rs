@@ -269,8 +269,24 @@ fn a_refresh_during_a_read_is_not_lost() {
     assert!(redraw && drive.refreshing(), "drawn, to be read again");
     let (token, ask) = reads(drawn(&mut drive, &[]));
     assert!(ask.before.is_none() && drive.refreshing());
+    drive.refresh();
     let _ = answer(&mut drive, token, found(Some(listing(1)), &[]));
     assert!(!drive.refreshing());
+    assert!(drawn(&mut drive, &[]).is_empty(), "asked twice, read once");
+}
+
+/// One that ran long is no file taken away as git looked, and the next is
+/// long in coming: it is said the first time.
+#[test]
+fn a_slow_reads_failure_is_said_at_once() {
+    let mut drive = drive();
+    settled(&mut drive, &[]);
+    drive.look_again();
+    let (token, _) = reads(drawn(&mut drive, &[]));
+    let took = Duration::from_secs(30);
+    let found = Err(Miss::Failed("git took too long".into()));
+    let _ = drive.handle(Input::Read { token, found, took });
+    assert_eq!(drive.failed(), Some("git took too long"));
 }
 
 /// The default branch keeps its name while another comparison is read.
@@ -279,8 +295,14 @@ fn the_bases_name_stands_over_a_change_of_comparison() {
     let mut drive = drive();
     let (token, _) = reads(drawn(&mut drive, &[]));
     let mut known = listing(1);
-    std::sync::Arc::make_mut(&mut known).base = Some("origin/main".into());
+    Arc::make_mut(&mut known).place.default = Some(Base::origin("main".into()));
     let _ = answer(&mut drive, token, found(Some(known), &[]));
+    // Another base chosen, and let go again, leaves it known.
+    let chosen = StartFrom::Branch(Base::origin("dev".into()));
+    let _ = drive.drawn(true, chosen, Vec::new());
+    assert_eq!(drive.base().as_deref(), Some("origin/dev"));
+    let _ = drawn(&mut drive, &[]);
+    assert_eq!(drive.base().as_deref(), Some("origin/main"));
     drive.compare(Comparison::Base);
     assert!(drive.listing().is_none());
     assert_eq!(drive.base().as_deref(), Some("origin/main"));

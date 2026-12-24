@@ -329,8 +329,8 @@ minor bump may break any of them.
 - The Workbench has *Changes*, after Editor: every file of the checkout that differs from its last
   commit, or from where its work left the project's base branch, whoever changed it, each opening
   its lines in place. It reads only while it shows and keeps up by itself: a file that comes in is
-  shut and moves nothing being read, and one opened before carries a dot once it changes. It
-  changes nothing: no staging, no discarding. Not on a host project.
+  shut and moves nothing being read, and one opened before carries a dot once it is written
+  again. It changes nothing: no staging, no discarding. Not on a host project.
 - A diff that leaves out a single line says *1 unchanged line*, no longer *1 unchanged lines*.
 - A project's page lists every past conversation, ten in view and more as they are scrolled, and
   no longer its worktrees: they are in Settings ▸ Projects, an offloaded project's too.

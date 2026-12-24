@@ -14,7 +14,7 @@ use onehand_core::changes::drive::{ChangesDrive, Effect, Input};
 use onehand_core::changes::{Comparison, File, Version, files_said, read_blocking};
 use onehand_ui::{
     ControlSize, Icon, Layout as _, Named as _, Paint as _, Quiet as _, Refuses as _, Short as _,
-    hint, line_counts, menu_below, menu_item, mode_strip, picker, status_ink, status_line,
+    hint, line_counts, menu_below, menu_entry, mode_strip, picker, status_ink, status_line,
     strip_control, tokens,
 };
 use onehand_workbench::Asker;
@@ -30,9 +30,18 @@ use plan::{Body, Lines, Plan, Section};
 /// them measured.
 const OVERDRAW: Pixels = px(512.);
 
+/// A place in a file no longer listed, and where the list stood after.
+struct Left {
+    path: PathBuf,
+    place: usize,
+    offset: Pixels,
+    since: ListOffset,
+}
+
 pub(crate) struct ChangesView {
     drive: ChangesDrive,
-    /// The files opened, by path from the checkout's top.
+    /// The files opened, by path from the checkout's top, one that has left
+    /// the list for now (stashed, say) among them.
     opened: HashSet<PathBuf>,
     /// How each file opened before stood when its lines were last on screen.
     seen: HashMap<PathBuf, Version>,
@@ -54,6 +63,9 @@ pub(crate) struct ChangesView {
     head: FocusHandle,
     /// Where the focus goes when the row holding it leaves with its file.
     own: FocusHandle,
+    /// The place that was being read in a file that left the list, till it
+    /// comes back or somebody moves the list.
+    left: Option<Left>,
     ask: Asker,
     base_of: crate::BaseOf,
 }
@@ -74,6 +86,7 @@ impl ChangesView {
             rows: HashMap::new(),
             head: cx.focus_handle().tab_stop(true),
             own: cx.focus_handle(),
+            left: None,
             ask,
             base_of,
         })
@@ -100,11 +113,19 @@ impl ChangesView {
         cx.notify();
     }
 
+    pub(crate) fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.own.focus(window, cx);
+    }
+
     /// What was opened and seen was in another folder.
     fn forget_files(&mut self) {
+        self.left = None;
         self.opened.clear();
         self.seen.clear();
         self.on_screen.clear();
+        // Emptied here, so no place in it is taken for one to come back to.
+        self.plan = Plan::default();
+        self.list.reset(0);
         self.behind = true;
     }
 
@@ -128,15 +149,84 @@ impl ChangesView {
         cx.notify();
     }
 
-    /// Put the row of the file at `path` at the top.
-    fn go_to(&mut self, path: &Path, cx: &mut Context<Self>) {
-        if let Some(item_ix) = self.plan.row_of(path) {
-            self.list.scroll_to(ListOffset {
-                item_ix,
-                offset_in_item: px(0.),
-            });
-            cx.notify();
+    /// Put the row of the file at `path` at the top, and the keys on it.
+    fn go_to(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(item_ix) = self.plan.row_of(path) else {
+            return;
+        };
+        self.list.scroll_to(ListOffset {
+            item_ix,
+            offset_in_item: px(0.),
+        });
+        if let Some(row) = self.rows.get(path) {
+            row.focus(window, cx);
         }
+        cx.notify();
+    }
+
+    /// The file the keys act on: the one whose row holds them, else the one
+    /// at the top of the list.
+    fn current(&self, window: &Window) -> Option<usize> {
+        let held = self.plan.sections.iter().position(|section| {
+            let row = self.rows.get(&section.file.path);
+            row.is_some_and(|row| row.is_focused(window))
+        });
+        let top = || self.plan.find(self.list.logical_scroll_top().item_ix);
+        held.or_else(|| Some(top()?.0))
+    }
+
+    /// Move the keys to the next file's row, or the one before.
+    fn step(&mut self, down: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.current(window) else {
+            return;
+        };
+        let held = self.own.is_focused(window) || self.head.is_focused(window);
+        let place = self.plan.find(self.list.logical_scroll_top().item_ix);
+        let to = match (held, down) {
+            // From nowhere, onto the row at the top, or back to the row of
+            // the file whose lines are.
+            (true, true) if place.is_some_and(|(_, place)| place == 0) => Some(at),
+            (true, false) => Some(at),
+            (_, true) => Some(at + 1).filter(|to| *to < self.plan.sections.len()),
+            (_, false) => at.checked_sub(1),
+        };
+        let Some(section) = to.map(|to| &self.plan.sections[to]) else {
+            return;
+        };
+        let path = section.file.path.clone();
+        let row = self.plan.row_of(&path);
+        let view = self.list.viewport_bounds();
+        // Under the header standing over the list it would not be seen.
+        let clear = view.top() + self.covered(window);
+        let bounds = row.and_then(|row| self.list.bounds_for_item(row));
+        let seen = bounds.is_some_and(|row| row.top() >= clear && row.bottom() <= view.bottom());
+        match (seen, self.rows.get(&path)) {
+            (true, Some(row)) => row.focus(window, cx),
+            (true, None) => {}
+            (false, _) => self.go_to(&path, window, cx),
+        }
+        cx.notify();
+    }
+
+    /// How much of the list the header over it covers.
+    fn covered(&self, window: &Window) -> Pixels {
+        match self.pinned_file() {
+            Some(_) => tokens::ROW_H.to_pixels(window.rem_size()),
+            None => px(0.),
+        }
+    }
+
+    fn scroll(&mut self, to: onehand_ui::Travel, window: &Window, cx: &mut Context<Self>) {
+        let row = tokens::ROW_H.to_pixels(window.rem_size());
+        let page = self.list.viewport_bounds().size.height - self.covered(window);
+        match (to.distance(page, row), to) {
+            // Items further up may not be measured and would count for
+            // nothing.
+            (Some(by), _) => self.list.scroll_by(by.max(-OVERDRAW)),
+            (None, onehand_ui::Travel::End) => self.list.scroll_to_end(),
+            (None, _) => self.list.scroll_to(ListOffset::default()),
+        }
+        cx.notify();
     }
 
     /// Carry out the drive's effects, in order, each off the UI loop, with
@@ -253,10 +343,6 @@ impl ChangesView {
     fn replan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let listing = self.drive.listing().cloned();
         let files = listing.as_ref().map_or(&[][..], |listing| &listing.files);
-        if listing.is_some() {
-            let there: HashSet<&PathBuf> = files.iter().map(|file| &file.path).collect();
-            self.opened.retain(|path| there.contains(path));
-        }
         let mut held = std::mem::take(&mut self.lines);
         let mut sections = Vec::with_capacity(files.len());
         for file in files {
@@ -297,20 +383,8 @@ impl ChangesView {
             self.list.splice_focusable(old.clone(), handles);
         }
         if !splices.is_empty() {
-            // Nothing being read, a list at its start stays there, so what
-            // comes in at its head is seen.
-            let at_start = before.item_ix == 0 && before.offset_in_item <= px(0.);
-            let (item_ix, same) = match at_start && self.opened.is_empty() {
-                true => (0, true),
-                false => self.plan.carried(&next, &splices, before.item_ix),
-            };
-            self.list.scroll_to(ListOffset {
-                item_ix,
-                offset_in_item: match same {
-                    true => before.offset_in_item,
-                    false => px(0.),
-                },
-            });
+            let place = self.carried(&next, &splices, before);
+            self.list.scroll_to(place);
         }
         // A focus on a row no longer drawn would leave the keys nowhere.
         let own = self.own.clone();
@@ -322,6 +396,59 @@ impl ChangesView {
             stays
         });
         self.plan = next;
+    }
+
+    /// Where the list stands once `next` is in the plan's place, `before`
+    /// being where it stood.
+    fn carried(&mut self, next: &Plan, splices: &[plan::Splice], before: ListOffset) -> ListOffset {
+        let at = |item_ix, offset_in_item| ListOffset {
+            item_ix,
+            offset_in_item,
+        };
+        // Back where it was read, unless somebody moved the list since.
+        let left = self.left.take().filter(|left| {
+            left.since.item_ix == before.item_ix
+                && left.since.offset_in_item == before.offset_in_item
+        });
+        let back = left.as_ref().and_then(|left| {
+            let section = next.sections.iter().find(|s| s.file.path == left.path)?;
+            match &section.body {
+                Body::Open(_) => Some(at(next.line_of(&left.path, left.place)?, left.offset)),
+                Body::Shut | Body::Waiting => None,
+            }
+        });
+        if let Some(back) = back {
+            return back;
+        }
+        // Nothing being read, a list at its start stays there, so what comes
+        // in at its head is seen.
+        let at_start = before.item_ix == 0 && before.offset_in_item <= px(0.);
+        let reading = self.plan.sections.iter().any(Section::is_open);
+        let place = match self.plan.carried(next, splices, before.item_ix) {
+            _ if at_start && !reading => at(0, px(0.)),
+            (item, true) => at(item, before.offset_in_item),
+            (item, false) => at(item, px(0.)),
+        };
+        let gone = self.plan.find(before.item_ix).and_then(|(section, place)| {
+            let section = &self.plan.sections[section];
+            let gone = section.is_open() && next.row_of(&section.file.path).is_none();
+            gone.then(|| (section.file.path.clone(), place, before.offset_in_item))
+        });
+        let kept = left.map(|left| (left.path, left.place, left.offset));
+        self.left = kept.or(gone).map(|(path, line, offset)| Left {
+            path,
+            place: line,
+            offset,
+            since: place,
+        });
+        place
+    }
+
+    /// The file whose lines run past the top of the list.
+    fn pinned_file(&self) -> Option<&Section> {
+        let top = self.list.logical_scroll_top().item_ix;
+        let (section, place) = self.plan.find(top)?;
+        (place > 0).then(|| &self.plan.sections[section])
     }
 }
 
@@ -342,6 +469,17 @@ impl Render for ChangesView {
         if std::mem::take(&mut self.behind) || dropped {
             self.replan(window, cx);
         }
+        // The list moved under a header holding the keys: its file's row, or
+        // the view, takes them.
+        if self.head.is_focused(window) && self.pinned_file().is_none() {
+            let row = self
+                .current(window)
+                .map(|at| &self.plan.sections[at].file.path);
+            let row = row
+                .and_then(|path| self.rows.get(path))
+                .unwrap_or(&self.own);
+            row.clone().focus(window, cx);
+        }
         if self.rem != window.rem_size() {
             self.rem = window.rem_size();
             self.list.remeasure();
@@ -352,6 +490,16 @@ impl Render for ChangesView {
         });
         div()
             .track_focus(&self.own)
+            .key_context("Changes")
+            .on_action(cx.listener(|view, _: &crate::FileUp, window, cx| {
+                view.step(false, window, cx);
+            }))
+            .on_action(cx.listener(|view, _: &crate::FileDown, window, cx| {
+                view.step(true, window, cx);
+            }))
+            .on_action(cx.listener(|view, go: &crate::Scroll, window, cx| {
+                view.scroll(go.to, window, cx);
+            }))
             .flex_1()
             .min_h_0()
             .v_flex()
@@ -370,6 +518,7 @@ impl ChangesView {
             self.drive.refreshing(),
             cx,
         );
+        let open = self.plan.sections.iter().any(Section::is_open);
         mode_strip(cx)
             .child(self.comparison(cx))
             .child(div().flex_1())
@@ -379,7 +528,7 @@ impl ChangesView {
                     .quiet(cx)
                     .flex_none()
                     .label("Collapse all")
-                    .refuses(self.opened.is_empty().then_some("No file is open"))
+                    .refuses((!open).then_some("No file is open"))
                     .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.collapse_all(cx))),
             )
             .child(
@@ -422,11 +571,16 @@ impl ChangesView {
                 Comparison::ALL.into_iter().fold(menu, |menu, comparison| {
                     let view = view.clone();
                     menu.item(
-                        menu_item(comparison.name(base.as_deref()))
-                            .checked(comparison == current)
-                            .on_click(move |_, _, cx: &mut App| {
-                                view.update(cx, |view, cx| view.compare(comparison, cx))
-                            }),
+                        // A long branch name cut in the menu is said whole.
+                        menu_entry(
+                            format!("changes-{comparison:?}"),
+                            comparison.name(base.as_deref()),
+                        )
+                        .acts()
+                        .checked(comparison == current)
+                        .on_click(move |_, _, cx: &mut App| {
+                            view.update(cx, |view, cx| view.compare(comparison, cx))
+                        }),
                     )
                 })
             },
@@ -549,15 +703,12 @@ impl ChangesView {
     /// them so nothing moves as it comes and goes. Pressed, it goes back to
     /// the file's row.
     fn pinned(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let top = self.list.logical_scroll_top();
-        let (section, place) = self.plan.find(top.item_ix)?;
-        let section = &self.plan.sections[section];
-        if place == 0 {
-            return None;
-        }
+        let section = self.pinned_file()?;
         let path = section.file.path.clone();
         let press = Rc::new(
-            cx.listener(move |view: &mut Self, _: &ClickEvent, _, cx| view.go_to(&path, cx)),
+            cx.listener(move |view: &mut Self, _: &ClickEvent, window, cx| {
+                view.go_to(&path, window, cx)
+            }),
         );
         let row = self.file_row("changes-pinned".into(), &self.head, section, press, cx);
         Some(
@@ -566,7 +717,7 @@ impl ChangesView {
                 .top_0()
                 .left_0()
                 .right_0()
-                .pl(items::GUTTER)
+                .pl(tokens::ROW_GUTTER)
                 .pr(tokens::SCROLLBAR_W)
                 .bg(onehand_ui::dock_surface(cx))
                 .occlude()

@@ -277,17 +277,24 @@ impl Totals {
             ..Self::default()
         };
         for file in files.values() {
-            match file.lines {
-                Lines::Counted { added, removed } => {
-                    totals.added += added;
-                    totals.removed += removed;
-                }
-                Lines::Binary | Lines::TooLarge | Lines::BinaryOrTooLarge => totals.unread += 1,
-                Lines::NotYet => totals.not_yet += 1,
-                Lines::None => {}
-            }
+            totals.tally(file.lines, usize::saturating_add);
         }
         totals
+    }
+
+    /// Put `lines` in the counts, or take them out, as `by` says.
+    fn tally(&mut self, lines: Lines, by: fn(usize, usize) -> usize) {
+        match lines {
+            Lines::Counted { added, removed } => {
+                self.added = by(self.added, added);
+                self.removed = by(self.removed, removed);
+            }
+            Lines::Binary | Lines::TooLarge | Lines::BinaryOrTooLarge => {
+                self.unread = by(self.unread, 1)
+            }
+            Lines::NotYet => self.not_yet = by(self.not_yet, 1),
+            Lines::None => {}
+        }
     }
 
     /// What the counts leave out, or nothing where they are exact.
@@ -317,6 +324,8 @@ pub struct Listing {
 struct Seen {
     from: String,
     status: Vec<u8>,
+    /// Of every file the status or the list names: one the list alone names
+    /// moved while it was made, or differs from a base and not from `HEAD`.
     stamps: HashMap<PathBuf, Option<Stamp>>,
     /// Every stamp can be told from a later one, and every file is counted.
     settled: bool,
@@ -334,6 +343,19 @@ pub struct Text {
 }
 
 impl Text {
+    /// What its lines come to.
+    fn lines(&self) -> Lines {
+        let (mut added, mut removed) = (0, 0);
+        for row in &self.rows {
+            match row {
+                Row::Added(_) => added += 1,
+                Row::Removed(_) => removed += 1,
+                Row::Context(_) | Row::Skipped(_) => {}
+            }
+        }
+        Lines::Counted { added, removed }
+    }
+
     /// The lines drawn, and how many are left out.
     pub fn shown(&self) -> (&[Row], usize) {
         let shown = self.rows.len().min(LINES_SHOWN);
@@ -395,9 +417,11 @@ fn read(ask: &Ask) -> Result<Reading, Miss> {
     // Taken before anything is read of the files: a write that lands later
     // leaves another stamp, and the next read sees it.
     let now = SystemTime::now();
-    let stamps: HashMap<PathBuf, Option<Stamp>> = status
+    let before = ask.before.as_ref().map(|before| &before.seen.stamps);
+    let mut stamps: HashMap<PathBuf, Option<Stamp>> = status
         .paths
         .keys()
+        .chain(before.into_iter().flat_map(HashMap::keys))
         .map(|path| (path.clone(), Stamp::of(&place.top.join(path))))
         .collect();
     let same = ask.before.as_ref().filter(|before| {
@@ -409,13 +433,17 @@ fn read(ask: &Ask) -> Result<Reading, Miss> {
             && seen.status == status.raw
             && seen.stamps == stamps
     });
-    let listing = match same {
+    let mut listing = match same {
         Some(before) => before.clone(),
         None => {
             let differs = compare::list_blocking(&place.top, &from)?;
             let counted = ask.before.as_ref().map(|before| &before.seen.counted);
             let (files, counted) = files(&place.top, ask, &from, differs, &status, counted);
             let totals = Totals::of(&files);
+            stamps.retain(|path, _| status.paths.contains_key(path) || files.contains_key(path));
+            for (path, file) in &files {
+                stamps.entry(path.clone()).or_insert(file.version.disk);
+            }
             let settled = totals.not_yet == 0
                 && !stamps
                     .values()
@@ -442,10 +470,39 @@ fn read(ask: &Ask) -> Result<Reading, Miss> {
         }
     };
     let texts = texts_blocking(&listing, &from, &ask.open, now)?;
+    let agreed = agree(&mut listing, &texts);
     Ok(Reading {
-        listing: same.is_none().then_some(listing),
-        texts,
+        listing: (same.is_none() || !agreed).then_some(listing),
+        texts: texts
+            .into_iter()
+            .filter_map(|(path, text)| Some((path, text?)))
+            .collect(),
     })
+}
+
+/// Have the list count each file as its text does, the later look of the
+/// two, and say whether it already did. `None` is a file too large to read.
+fn agree(listing: &mut Arc<Listing>, texts: &[(PathBuf, Option<Text>)]) -> bool {
+    let mut agreed = true;
+    for (path, text) in texts {
+        let Some(at) = listing.files.iter().position(|file| file.path == *path) else {
+            continue;
+        };
+        let lines = text.as_ref().map_or(Lines::TooLarge, Text::lines);
+        let was = listing.files[at].lines;
+        if was == lines {
+            continue;
+        }
+        agreed = false;
+        let listing = Arc::make_mut(listing);
+        listing.files[at].lines = lines;
+        listing.totals.tally(was, usize::saturating_sub);
+        listing.totals.tally(lines, usize::saturating_add);
+        // It moved between the two looks, so the next read looks anew; one
+        // too large stays so.
+        listing.seen.settled &= lines == Lines::TooLarge;
+    }
+    agreed
 }
 
 /// The checkout `root` is in.
@@ -595,6 +652,14 @@ fn differing(file: Differs, said: Said, version: Version) -> File {
     };
     let lines = match file.lines {
         _ if submodule || untracked => Lines::None,
+        // Told to by its attributes, git diffs a file of any size.
+        Some(_)
+            if version
+                .disk
+                .is_some_and(|disk| disk.len > compare::FILE_BYTES) =>
+        {
+            Lines::TooLarge
+        }
         Some((added, removed)) => Lines::Counted { added, removed },
         None => Lines::BinaryOrTooLarge,
     };
@@ -629,25 +694,30 @@ fn count(path: &Path, disk: Stamp, room: &mut u64) -> Lines {
 }
 
 /// Tell a binary file from one too large, for one git counted no lines of,
-/// by what is on disk now. One that is neither was too large before.
+/// by what is on disk now. One that is neither was too large before; what
+/// stands where a deleted one was is no file of the checkout's.
 fn sort_unread(top: &Path, file: &mut File) {
-    if file.lines == Lines::BinaryOrTooLarge && file.version.disk.is_some() {
-        match compare::contents_blocking(&top.join(&file.path)) {
-            Contents::Large => file.lines = Lines::TooLarge,
-            Contents::Binary => file.lines = Lines::Binary,
-            Contents::Lines(_) | Contents::Nothing => {}
+    let Some(disk) = file.version.disk else {
+        return;
+    };
+    if file.lines == Lines::BinaryOrTooLarge && file.change != FileChange::Deleted {
+        if disk.len > compare::FILE_BYTES {
+            file.lines = Lines::TooLarge;
+        } else if compare::binary_blocking(&top.join(&file.path)) {
+            file.lines = Lines::Binary;
         }
     }
 }
 
 /// The lines of those of `open` that are out of date, as many as one read
-/// takes, first first. One git reads all of them git keeps.
+/// takes, first first, and none for one that was too large before. One git
+/// reads all of them git keeps.
 fn texts_blocking(
     listing: &Listing,
     from: &str,
     open: &[(PathBuf, Option<Version>)],
     now: SystemTime,
-) -> Result<Vec<(PathBuf, Text)>, Miss> {
+) -> Result<Vec<(PathBuf, Option<Text>)>, Miss> {
     let mut room = BYTES_A_READ;
     let mut due: Vec<&File> = Vec::new();
     for (path, held) in open {
@@ -674,21 +744,25 @@ fn texts_blocking(
         let rows = match file.change {
             FileChange::Untracked => {
                 match compare::contents_blocking(&listing.place.top.join(&file.path)) {
-                    Contents::Lines(lines) => lines.into_iter().map(Row::Added).collect(),
-                    Contents::Binary | Contents::Large | Contents::Nothing => Vec::new(),
+                    Contents::Lines(lines) => Some(lines.into_iter().map(Row::Added).collect()),
+                    Contents::Large => None,
+                    Contents::Binary | Contents::Nothing => Some(Vec::new()),
                 }
             }
             FileChange::Modified
             | FileChange::Added
             | FileChange::Deleted
             | FileChange::Renamed
-            | FileChange::Conflicted => texts.remove(&file.path).unwrap_or_default(),
+            | FileChange::Conflicted => match texts.remove(&file.path) {
+                Some(rows) => rows,
+                None => Some(Vec::new()),
+            },
         };
-        let text = Text {
+        let text = rows.map(|rows| Text {
             version: file.version.clone(),
             settled: !file.version.disk.is_some_and(|disk| disk.just_written(now)),
             rows,
-        };
+        });
         (file.path.clone(), text)
     };
     Ok(due.into_iter().map(text).collect())

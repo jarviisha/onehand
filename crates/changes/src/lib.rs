@@ -9,7 +9,7 @@
 // a working feature.
 #![warn(unreachable_pub)]
 
-use gpui::{AnyView, App, Entity};
+use gpui::{AnyView, App, Entity, Window};
 use onehand_core::base::StartFrom;
 use onehand_workbench::{Asker, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
 use std::path::Path;
@@ -17,6 +17,16 @@ use std::rc::Rc;
 
 mod view;
 use view::ChangesView;
+
+// The list's keys, which the app's keymap binds in its `Changes` context.
+gpui::actions!(changes, [FileUp, FileDown]);
+
+/// Scroll the list, the lines of its open files with it.
+#[derive(Clone, PartialEq, Debug, gpui::Action)]
+#[action(namespace = changes, no_json)]
+pub struct Scroll {
+    pub to: onehand_ui::Travel,
+}
 
 /// What this mode declares about itself, which is what the panel reads
 /// instead of matching the ID against a list it has to know by heart.
@@ -47,6 +57,12 @@ impl WorkbenchMode for Mode {
 
     fn view(&self) -> AnyView {
         self.view.clone().into()
+    }
+
+    /// On the list, whose keys move it.
+    fn focus(&self, window: &mut Window, cx: &mut App) -> bool {
+        self.view.update(cx, |view, cx| view.focus(window, cx));
+        true
     }
 
     fn set_root(&mut self, root: &Path, _disk: &onehand_workbench::Disk, cx: &mut App) {

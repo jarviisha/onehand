@@ -187,8 +187,8 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - It reads only while it shows: at once as it comes to show, a turn ends or the window comes
   forward, then every 2 seconds, slower where a read is slow or the window is behind. What comes in
   is shut and moves nothing being read; the file scrolled through keeps its header at the top; one
-  opened before carries a dot once it changes. A failed read keeps the last answer, and says so when
-  it stands.
+  opened before carries a dot once it is written again. `↑`/`↓` go file by file, the page keys scroll.
+  A failed read keeps the last answer, and says so when it stands.
 - The terminal's bar: the shell's name, `+`, maximize, hide. With more than one shell, a list down
   its right side, never saved: 30, then *N more*; `↑`/`↓` step, Delete closes, Enter picks and puts
   the caret in the grid. With one shell, no list.

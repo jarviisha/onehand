@@ -217,6 +217,104 @@ fn a_changed_binary_and_one_too_large_are_told_apart() {
     let _ = std::fs::remove_dir_all(top);
 }
 
+/// Whatever its attributes have git say, a file too large on either side is
+/// not opened, and the counts leave it out.
+#[test]
+fn a_file_its_attributes_call_text_is_still_too_large() {
+    let long = "a line of it\n".repeat(compare::FILE_BYTES as usize / 13 + 1);
+    let files = [
+        (".gitattributes", "* diff\n"),
+        ("shrunk", &long),
+        ("grown", "1\n"),
+    ];
+    let top = repo("chg-attributes", &files);
+    write(&top, "shrunk", "1\n");
+    write(&top, "grown", &long);
+    let mut asked = ask(&top, Comparison::Uncommitted);
+    let listing = listed(&asked);
+    assert_eq!(file(&listing, "grown").lines, Lines::TooLarge);
+    assert!(file(&listing, "shrunk").opens(), "told as it is opened");
+    asked.open = vec![("shrunk".into(), None)];
+    let found = read(&asked).unwrap();
+    assert!(found.texts.is_empty());
+    let listing = found.listing.unwrap();
+    assert_eq!(file(&listing, "shrunk").lines, Lines::TooLarge);
+    assert_eq!(
+        listing.totals,
+        Totals {
+            files: 2,
+            unread: 2,
+            ..Totals::default()
+        }
+    );
+    let _ = std::fs::remove_dir_all(top);
+}
+
+/// A file changed as the list was made and put back since is in no status:
+/// its stamp is what tells the next read to look again.
+#[test]
+fn a_file_only_the_list_saw_move_is_looked_at_again() {
+    let top = repo("chg-between", &[("a", "1\n")]);
+    let mut asked = ask(&top, Comparison::Uncommitted);
+    let clean = listed(&asked).seen.status.clone();
+    write(&top, "a", "2\n");
+    settle();
+    let mut listing = listed(&asked);
+    // As it is where the status was asked for before the change.
+    Arc::make_mut(&mut listing).seen.status = clean;
+    assert!(listing.seen.settled);
+    write(&top, "a", "1\n");
+    asked.before = Some(listing);
+    assert_eq!(listed(&asked).totals.files, 0);
+
+    // Against a base, a committed file is in no status either.
+    git(&top, &["checkout", "-qb", "work"]);
+    write(&top, "a", "3\n");
+    git(&top, &["commit", "-qam", "three"]);
+    let mut asked = ask(&top, Comparison::Base);
+    asked.base = StartFrom::Branch(Base {
+        remote: None,
+        branch: "main".into(),
+    });
+    assert!(listed(&asked).seen.stamps.contains_key(Path::new("a")));
+    let _ = std::fs::remove_dir_all(top);
+}
+
+/// An open file's counts are its text's, the later look of the two, and a
+/// list they correct is made anew by the next read.
+#[test]
+fn an_open_files_counts_are_its_texts() {
+    let top = repo("chg-agree", &[("a", "1\n"), ("b", "1\n")]);
+    write(&top, "a", "2\n3\n");
+    write(&top, "b", "2\n");
+    settle();
+    let mut asked = ask(&top, Comparison::Uncommitted);
+    asked.open = vec![("a".into(), None), ("b".into(), None)];
+    let found = read(&asked).unwrap();
+    let texts: Vec<_> = found.texts.into_iter().map(|(p, t)| (p, Some(t))).collect();
+    let mut listing = found.listing.unwrap();
+    assert!(agree(&mut listing, &texts) && listing.seen.settled);
+    let right = listing.totals;
+    let stale = Arc::make_mut(&mut listing);
+    stale.files[0].lines = Lines::Counted {
+        added: 9,
+        removed: 0,
+    };
+    stale.totals = Totals {
+        added: right.added + 7,
+        removed: right.removed - 1,
+        ..right
+    };
+    assert!(!agree(&mut listing, &texts));
+    let counted = Lines::Counted {
+        added: 2,
+        removed: 1,
+    };
+    assert_eq!((listing.files[0].lines, listing.totals), (counted, right));
+    assert!(!listing.seen.settled);
+    let _ = std::fs::remove_dir_all(top);
+}
+
 /// A file in conflict says so whatever its text, and opens onto git's marks.
 #[test]
 fn a_file_in_conflict_opens_onto_its_marks() {

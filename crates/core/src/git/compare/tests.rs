@@ -37,7 +37,10 @@ fn context(words: &str) -> Row {
 /// The text of one tracked file against `HEAD`.
 fn text(top: &Path, name: &str) -> Vec<Row> {
     let mut texts = texts_blocking(top, "HEAD", &[(name.into(), None)]).unwrap();
-    texts.remove(Path::new(name)).unwrap()
+    texts
+        .remove(Path::new(name))
+        .unwrap()
+        .expect("not too large")
 }
 
 /// Several hunks, blank lines, no newline at the end, and lines that look
@@ -91,6 +94,9 @@ fn each_file_is_listed_by_how_it_differs() {
     let names = ["same", "back", "mode", "link", "gone", "old name", "edit"];
     let files: Vec<_> = names.iter().map(|name| (*name, "1\n2\n3\n4\n")).collect();
     let top = repo("cmp-kinds", &files);
+    // Its own lines, so git does not take it for what `new name` was.
+    write(&top, "gone", "a\nb\nc\nd\n");
+    git(&top, &["commit", "-qam", "two"]);
     // Written again as it was: only its times differ.
     write(&top, "same", "1\n2\n3\n4\n");
     write(&top, "back", "other");
@@ -140,10 +146,11 @@ fn each_file_is_listed_by_how_it_differs() {
         .collect();
     let texts = texts_blocking(&top, "HEAD", &wanted).unwrap();
     assert_eq!(texts.len(), wanted.len());
-    assert_eq!(texts[Path::new("bin")], []);
-    assert_eq!(texts[Path::new("mode")], []);
-    assert_eq!(texts[Path::new("link")].last(), Some(&added("edit")));
-    assert_eq!(texts[Path::new("edit")][3..], [removed("4"), added("5")]);
+    let rows = |name: &str| texts[Path::new(name)].as_deref().expect("not too large");
+    assert_eq!(rows("bin"), []);
+    assert_eq!(rows("mode"), []);
+    assert_eq!(rows("link").last(), Some(&added("edit")));
+    assert_eq!(rows("edit")[3..], [removed("4"), added("5")]);
     let _ = std::fs::remove_dir_all(top);
 }
 
@@ -162,8 +169,30 @@ fn an_odd_name_is_its_own_file() {
         let texts = texts_blocking(&top, "HEAD", &[(name.into(), None)]).unwrap();
         let rows = [removed("1"), added(&format!("{name:?}"))];
         assert_eq!(texts.len(), 1, "{name:?} alone");
-        assert_eq!(texts[Path::new(name)], rows);
+        assert_eq!(texts[Path::new(name)].as_deref(), Some(&rows[..]));
     }
+    let _ = std::fs::remove_dir_all(top);
+}
+
+/// Attributes that call every file text have git diff one of any size: one
+/// the commit holds past the limit is told unread, and the others are read.
+#[test]
+fn a_file_too_large_before_is_not_read_whatever_its_attributes() {
+    let long = "a line of it\n".repeat(FILE_BYTES as usize / 13 + 1);
+    let files = [
+        (".gitattributes", "* diff\n"),
+        ("dir/dump", &long),
+        ("a", "1\n"),
+    ];
+    let top = repo("cmp-large", &files);
+    write(&top, "dir/dump", "1\n");
+    write(&top, "a", "2\n");
+    let wanted = [("dir/dump".into(), None), ("a".into(), None)];
+    let texts = texts_blocking(&top, "HEAD", &wanted).unwrap();
+    assert_eq!(texts[Path::new("dir/dump")], None);
+    assert_eq!(texts[Path::new("a")], Some(vec![removed("1"), added("2")]));
+    let alone = texts_blocking(&top, "HEAD", &wanted[..1]).unwrap();
+    assert_eq!(alone[Path::new("dir/dump")], None);
     let _ = std::fs::remove_dir_all(top);
 }
 

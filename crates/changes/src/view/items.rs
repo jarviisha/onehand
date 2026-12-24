@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, ClickEvent, ClipboardItem, Context, Div, FocusHandle, InteractiveElement as _,
     IntoElement, ParentElement as _, Rems, SharedString, Styled as _, div, rems,
 };
-use onehand_core::changes::File;
+use onehand_core::changes::{File, Lines};
 use onehand_core::diff::lines_of;
 use onehand_core::git::status::FileChange;
 use onehand_ui::{
@@ -17,9 +17,6 @@ use onehand_ui::{
 use onehand_workbench::Ask;
 use std::path::Path;
 use std::rc::Rc;
-
-/// Where the rows start: with a row's own inset, on the strip's.
-pub(super) const GUTTER: Rems = rems(0.5);
 
 /// The column a change's letter stands in, so the letters share an axis.
 const LETTER_W: Rems = rems(0.75);
@@ -65,7 +62,8 @@ impl ChangesView {
         };
         div()
             .w_full()
-            .pl(GUTTER)
+            // With a row's own inset, on the strip's.
+            .pl(tokens::ROW_GUTTER)
             .pr(tokens::SCROLLBAR_W)
             .child(drawn)
             .into_any_element()
@@ -96,19 +94,13 @@ impl ChangesView {
     ) -> AnyElement {
         let file = &section.file;
         let updated = self.updated(file);
-        let muted = cx.palette().muted_foreground;
-        let counts = match file.lines.words() {
-            Some(words) => Some(div().text_color(muted).child(words)),
-            None => match file.lines {
-                onehand_core::changes::Lines::Counted { added, removed } => {
-                    line_counts(added, removed, cx)
-                }
-                onehand_core::changes::Lines::Binary
-                | onehand_core::changes::Lines::TooLarge
-                | onehand_core::changes::Lines::BinaryOrTooLarge
-                | onehand_core::changes::Lines::NotYet
-                | onehand_core::changes::Lines::None => None,
-            },
+        let counts = match file.lines {
+            Lines::Counted { added, removed } => line_counts(added, removed, cx),
+            Lines::Binary
+            | Lines::TooLarge
+            | Lines::BinaryOrTooLarge
+            | Lines::NotYet
+            | Lines::None => None,
         };
         let letter = div()
             .w(LETTER_W)
@@ -123,7 +115,7 @@ impl ChangesView {
                 .size_1p5()
                 .flex_none()
                 .rounded_full()
-                .bg(cx.palette().info)
+                .bg(change_ink(file.change, cx))
         });
         let facts = div()
             .h_flex()
@@ -217,9 +209,10 @@ fn title(path: &Path) -> String {
     }
 }
 
-/// What gives way beside the name: what else changed, what it was called,
-/// and its folder.
+/// What gives way beside the name: why it has no lines, what else changed,
+/// what it was called, and its folder.
 fn detail(file: &File) -> String {
+    let lines = file.lines.words().map(str::to_string);
     let note = file.note.map(|note| note.words().to_string());
     let was = file
         .was
@@ -230,7 +223,12 @@ fn detail(file: &File) -> String {
         .parent()
         .map(|folder| folder.display().to_string());
     let folder = folder.filter(|folder| !folder.is_empty());
-    let parts: Vec<String> = note.into_iter().chain(was).chain(folder).collect();
+    let parts: Vec<String> = lines
+        .into_iter()
+        .chain(note)
+        .chain(was)
+        .chain(folder)
+        .collect();
     parts.join(" · ")
 }
 
@@ -241,9 +239,12 @@ fn tip(file: &File, updated: bool) -> Vec<SharedString> {
         .as_ref()
         .map(|was| format!("Renamed from {}", was.display()));
     let note = file.note.map(|note| note.words().to_string());
-    let updated = updated.then(|| "Changed since you last saw its lines".to_string());
+    let lines = file.lines.words().map(str::to_string);
+    // Its stamp moved, which a save that changes nothing does as well.
+    let updated = updated.then(|| "Written since you last saw its lines".to_string());
     std::iter::once(file.path.display().to_string())
         .chain(was)
+        .chain(lines)
         .chain(note)
         .chain(updated)
         .map(SharedString::from)

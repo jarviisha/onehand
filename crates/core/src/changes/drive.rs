@@ -33,6 +33,9 @@ const PAUSE_SHARE: u32 = 10;
 /// How many reads in a row fail before it is said: a file taken away while
 /// git looks fails one, and the next is well.
 const FAILURES_SAID: usize = 3;
+/// How long a read takes at least for its failure to be said at once: that
+/// is no file taken away, and the pause after it is long.
+const SLOW: Duration = Duration::from_secs(5);
 
 /// What the front end carries out.
 #[derive(Debug)]
@@ -78,8 +81,8 @@ pub struct ChangesDrive {
     base: StartFrom,
     comparison: Comparison,
     listing: Option<Arc<Listing>>,
-    /// The default branch new work starts from, as the last listing knew it:
-    /// kept over a change of comparison, which does not move it.
+    /// The default branch of `origin`, as the last listing knew it: kept
+    /// over a change of comparison or of base, neither of which moves it.
     default: Option<String>,
     refused: Option<Refusal>,
     /// The lines held of each open file.
@@ -211,8 +214,12 @@ impl ChangesDrive {
         self.due = true;
     }
 
-    /// Read everything again, whatever is held, as the person asked.
+    /// Read everything again, whatever is held, as the person asked. One
+    /// asked for already is on its way.
     pub fn refresh(&mut self) {
+        if self.refreshing() {
+            return;
+        }
         self.due = true;
         self.afresh = true;
     }
@@ -240,7 +247,6 @@ impl ChangesDrive {
         self.front = front;
         if self.base != base {
             self.base = base;
-            self.default = None;
             match self.comparison {
                 Comparison::Base => self.ask_anew(),
                 Comparison::Uncommitted => {}
@@ -297,7 +303,7 @@ impl ChangesDrive {
                 };
                 self.stage = Stage::Rest;
                 let mut effects = Vec::new();
-                if self.landed(found, afresh) || self.due {
+                if self.landed(found, afresh, took) || self.due {
                     effects.push(Effect::Redraw);
                 }
                 let pause = match self.front {
@@ -322,7 +328,7 @@ impl ChangesDrive {
 
     /// Take what a read found, made `afresh` or not; whether anything shown
     /// changed. One asked for afresh while another was out is still to come.
-    fn landed(&mut self, found: Result<Reading, Miss>, afresh: bool) -> bool {
+    fn landed(&mut self, found: Result<Reading, Miss>, afresh: bool, took: Duration) -> bool {
         let said = (self.failed().map(str::to_string), self.refused.clone());
         let mut changed = false;
         match found {
@@ -335,7 +341,7 @@ impl ChangesDrive {
                             || held.totals != listing.totals
                             || held.base != listing.base
                     });
-                    self.default = listing.base.clone();
+                    self.default = listing.place.default.as_ref().map(ToString::to_string);
                     self.listing = Some(listing);
                 }
                 for (path, text) in reading.texts {
@@ -353,7 +359,10 @@ impl ChangesDrive {
                 self.texts.clear();
             }
             Err(Miss::Failed(why)) => {
-                self.failures += 1;
+                self.failures += match took >= SLOW {
+                    true => FAILURES_SAID,
+                    false => 1,
+                };
                 self.failed = Some(why);
             }
         }
