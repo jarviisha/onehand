@@ -612,6 +612,12 @@ impl SessionDrive {
         }
     }
 
+    /// Whether its agent is at work or about to be: a first prompt held for
+    /// it goes by itself once it is up.
+    pub fn at_work(&self) -> bool {
+        self.held.is_some() || self.chat.running()
+    }
+
     /// Whether a prompt from `origin` waits for the agent to be set as asked:
     /// for the picks its session starts on, and, from a tool, for the mode
     /// sent to bring it down to its level.

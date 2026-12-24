@@ -12,9 +12,9 @@ use super::split::{top_of, Unsettled};
 use crate::base::{self, Point, StartFrom};
 use crate::connector::Connector;
 use crate::git::branch::{branch_exists_blocking, current_branch_blocking, validate_branch};
+use crate::git::repo::repo_of_blocking;
 use crate::git::run::read_blocking;
 use crate::git::status::uncommitted_blocking;
-use crate::git::worktree::removal::top_blocking;
 use crate::git::worktree::switch_to_new_blocking;
 use crate::issues::{self, Holder};
 use std::path::{Path, PathBuf};
@@ -25,6 +25,10 @@ use std::sync::atomic::AtomicBool;
 pub struct Place {
     /// Its folder, as its project records it.
     pub folder: PathBuf,
+    /// Every folder a project here has, its worktrees' too. Which of them
+    /// are in the same checkout is asked of git: a worktree can stand inside
+    /// another and be none of it.
+    pub folders: Vec<PathBuf>,
     /// The files issues are kept in, of every project here: another may have
     /// a folder in the same checkout, and a session there.
     pub issues: Vec<PathBuf>,
@@ -35,8 +39,8 @@ pub struct Place {
 /// A branch cut in a worktree at hand, and checked out there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Made {
-    /// The top of its checkout, spelled as the folder asked for is.
-    pub top: PathBuf,
+    /// Those of [`Place::folders`] in its checkout.
+    pub folders: Vec<PathBuf>,
     pub branch: String,
     /// What it was cut from.
     pub start: Point,
@@ -66,20 +70,32 @@ pub fn settle_blocking(
 pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Made, String> {
     ready_blocking(place, &branch)?;
     let folder = &place.folder;
-    // git removes a folder the base does not have, whoever works in it.
-    let under = read_blocking(folder, &["rev-parse", "--show-prefix"])?;
-    let under = under.trim_end_matches('/');
-    if !under.is_empty() {
-        let there = format!("{}:{under}", start.commit);
-        let kind = read_blocking(folder, &["cat-file", "-t", &there]);
-        if kind.as_deref() != Ok("tree") {
+    let top = top_of(folder)?;
+    let has = |commit: &str, under: &str| {
+        read_blocking(&top, &["ls-tree", "-d", "--name-only", commit, "--", under])
+            .map(|found| !found.is_empty())
+    };
+    let mut folders = Vec::new();
+    let others = place.folders.iter().filter(|at| *at != folder);
+    for at in std::iter::once(folder).chain(others) {
+        let Some(under) = under_blocking(&top, at)? else {
+            continue;
+        };
+        // git removes a folder the base does not have, whoever works in it;
+        // one it does not track stays as it is.
+        let under = under.to_string_lossy();
+        if !under.is_empty() && has("HEAD", &under)? && !has(&start.commit, &under)? {
+            let whose = match at == folder {
+                true => "the project",
+                false => "a project here",
+            };
             return Err(format!(
-                "{} has no folder {under}, which the project is",
+                "{} has no folder {under}, which {whose} is",
                 start.name
             ));
         }
+        folders.push(at.clone());
     }
-    let top = top_blocking(folder);
     let failed = switch_to_new_blocking(folder, &branch, &start.commit).map_err(|why| {
         // Nothing was uncommitted a moment ago.
         match uncommitted_blocking(&top).map_or(0, |left| left.len()) {
@@ -89,11 +105,24 @@ pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Ma
         }
     })?;
     Ok(Made {
-        top,
+        folders,
         branch,
         start,
         failed,
     })
+}
+
+/// Where `folder` is in the checkout at `top`, both read as git does; none
+/// for one elsewhere, gone, or in another checkout that stands inside this.
+fn under_blocking(top: &Path, folder: &Path) -> Result<Option<PathBuf>, String> {
+    let Ok(real) = std::fs::canonicalize(folder) else {
+        return Ok(None);
+    };
+    let Ok(under) = real.strip_prefix(top) else {
+        return Ok(None);
+    };
+    let same = repo_of_blocking(&real)?.is_some_and(|repo| repo.top == top);
+    Ok(same.then(|| under.to_path_buf()))
 }
 
 /// Whether the checkout at `place` can take a new `branch` as it stands.
@@ -148,8 +177,8 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
 fn held_blocking(place: &Place, top: &Path) -> Result<Option<u64>, String> {
     let here = |conversation: &str| {
         crate::chat::find_conversation(&place.conversations, conversation)
-            .and_then(|(folder, _)| std::fs::canonicalize(folder).ok())
-            .is_some_and(|folder| folder.starts_with(top))
+            // One git cannot read may be of this checkout.
+            .is_some_and(|(folder, _)| !matches!(under_blocking(top, &folder), Ok(None)))
     };
     for file in &place.issues {
         let issues = issues::load_blocking(file)?;
