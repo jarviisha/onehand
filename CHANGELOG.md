@@ -639,7 +639,8 @@ minor bump may break any of them.
 ### Fixed
 
 - *Rename branch…* renames the branch its chip names: in a session on a worktree it used to rename the
-  project folder's instead.
+  project folder's instead. It is not offered on a task's or a worker's branch, whose work is found
+  by that name. Quitting while a branch is being renamed keeps the worktree's record right.
 - *Rename branch…* is refused while an agent or a task works in that checkout, naming it, where it
   used to change the branch under them. While a branch is being renamed, a prompt to a session there
   stays in the composer, and a task waits for its place.
