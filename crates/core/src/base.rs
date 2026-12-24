@@ -35,7 +35,7 @@ pub struct Base {
 }
 
 impl Base {
-    fn origin(branch: String) -> Self {
+    pub(crate) fn origin(branch: String) -> Self {
         Self {
             remote: Some(ORIGIN.to_string()),
             branch,
