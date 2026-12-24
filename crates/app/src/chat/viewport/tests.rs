@@ -4,7 +4,7 @@ use onehand_core::acp::{PermissionRequest, ToolCall, ToolKind, ToolStatus};
 use onehand_core::chat::{
     ActivityGroup, Chat, ChatItem, Md, PermItem, SessionDrive, ToolItem, TranscriptItemId, UserMsg,
 };
-use onehand_core::config::TranscriptView::Detailed;
+use onehand_core::config::TranscriptView::{Compact, Detailed};
 use std::path::PathBuf;
 
 /// Everything as it opens by itself.
@@ -961,4 +961,80 @@ fn only_the_turns_that_moved_are_planned_again() {
     chat.items.push(ChatItem::User(UserMsg::text("again")));
     plan(&mut kept, &chat, 1);
     same(&kept, &chat, 1, "a new prompt");
+}
+
+/// A block for each run of the agent, its answer under it, and nothing in a
+/// closed one worked out.
+#[test]
+fn compact_draws_a_block_a_cycle_and_its_answer_under_it() {
+    use onehand_core::acp::{AcpEvent, AcpRequest};
+    let said = |words: &str| AcpEvent::AgentChunk {
+        text: words.into(),
+        message: None,
+    };
+    let reads = |id: &str| {
+        AcpEvent::ToolCall(ToolCall {
+            id: id.into(),
+            title: format!("Read src/{id}.rs"),
+            description: None,
+            kind: ToolKind::Read,
+            status: ToolStatus::Completed,
+            content: Vec::new(),
+        })
+    };
+    let mut chat = chat();
+    chat.items.clear();
+    chat.link = onehand_core::chat::Link::Connected;
+    let mut chat = SessionDrive::new(chat);
+    for event in [
+        AcpEvent::Echo(AcpRequest::Prompt {
+            text: "go".into(),
+            attachments: Vec::new(),
+        }),
+        said("First I will read."),
+        reads("a"),
+        said("Done."),
+        AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        },
+        // With no turn open: a cycle of its own.
+        reads("b"),
+        said("And that too."),
+    ] {
+        chat.apply(event, onehand_core::Now::read());
+    }
+    let mut viewport = Viewport::default();
+    viewport.replan(&chat, Compact, 0, &ByItself);
+    let rows: Vec<_> = viewport
+        .plan
+        .iter()
+        .map(|run| (run.block.is_some(), run.members.clone()))
+        .collect();
+    let at = |ids: &[usize]| ids.iter().map(|i| TranscriptItemId::Live(*i)).collect();
+    assert_eq!(
+        rows,
+        [
+            (false, at(&[0])),
+            (true, at(&[1, 2])),
+            (false, at(&[3])),
+            (true, at(&[5])),
+            (false, at(&[6])),
+        ]
+    );
+    let blocks = viewport.plan.iter().filter_map(|run| {
+        let block = run.block.as_ref()?;
+        Some((run.open, block.going, block.runs.len()))
+    });
+    // The answered one is its line; the other still works.
+    assert_eq!(
+        blocks.collect::<Vec<_>>(),
+        [(false, false, 0), (true, true, 1)]
+    );
+
+    // The steps are found in the block that holds them.
+    assert_eq!(viewport.run_of(TranscriptItemId::Live(2)), Some(1));
+    // Every step in its own order is the other view of the same items.
+    viewport.replan(&chat, Detailed, 0, &ByItself);
+    assert!(viewport.plan.iter().all(|run| run.block.is_none()));
+    assert_eq!(viewport.run_of(TranscriptItemId::Live(2)), Some(2));
 }

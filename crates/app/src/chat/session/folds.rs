@@ -3,9 +3,9 @@
 //!
 //! **View state, kept here and nowhere in core.** What opens by itself (a
 //! step running or one that just failed, a thought still being written) is
-//! the model's to say, and a block of work the layout's; what the reader opened or closed on top of that is
-//! this side's, keyed by position, and forgotten when the transcript is
-//! numbered afresh.
+//! the model's to say, and for a block of work the layout's; what the reader
+//! opened or closed on top of that is this side's, keyed by position, and
+//! forgotten when the transcript is numbered afresh.
 
 use super::ChatSession;
 use onehand_core::chat::TranscriptItemId;
@@ -121,9 +121,9 @@ impl ChatSession {
     /// not run on to its new end, past what the reader pressed.
     ///
     /// In a card that is the float. In the conversation it is the block of its
-    /// cycle, or, each step shown on its own, the cluster that starts nearest before it: a cluster is every step between two
-    /// paragraphs, so only what is no step (a thought) stands after one and
-    /// outside it.
+    /// cycle, or, each step shown on its own, the cluster that starts nearest
+    /// before it: a cluster is every step between two paragraphs, so only what
+    /// is no step (a thought) stands after one and outside it.
     fn stay_by(&self, target: TranscriptItemId) {
         use TranscriptItemId::InCard;
         self.stay_by_block(target);

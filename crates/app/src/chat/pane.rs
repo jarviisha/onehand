@@ -498,6 +498,12 @@ impl ChatPane {
         conv.viewport.top()
     }
 
+    /// The item the view of the conversation starts in, for a test.
+    #[cfg(test)]
+    pub(crate) fn conversation_item(&self) -> Option<onehand_core::chat::TranscriptItemId> {
+        self.active_conversation()?.viewport.item_at_top()
+    }
+
     /// Whether the caret is in the composer, for a test.
     #[cfg(test)]
     pub(crate) fn composer_focused(&self, window: &Window, cx: &gpui::App) -> bool {

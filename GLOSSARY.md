@@ -44,6 +44,11 @@ One unbroken run of an agent: a turn, or what it does by itself after one, answe
 that ended. Each has its own answer, length and *Copy*.
 _Avoid_: turn (for the agent's own)
 
+**Block**:
+All the work of one cycle, held under one line in the *Compact* view of a transcript. The *Detailed*
+view shows the same work step by step.
+_Avoid_: group, section
+
 **Answer**:
 The words a cycle ends on: those the agent calls its answer, else the last it said with no work after
 them, once the cycle finished. A cycle can finish without one.

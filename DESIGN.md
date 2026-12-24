@@ -151,18 +151,24 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   clock, *N running*, and what the agent says it is doing. A workflow's steps, a stopped turn and
   onehand's note to a lead about its worker are notices, never prompts; what a note quotes folds
   under it behind *Show details*.
+- **Two views of the work**, every window's at once. *Compact*, the default, holds a cycle's work
+  (steps, thoughts, the words said on the way) in one block under one line, *Working for 12s*, then
+  *Worked for 3m 12s · edited 2 files*, with the answer under it. The block is open while the agent
+  works and closes as the answer is in, which stays where it is. It stays open while there is no
+  answer, until the next prompt, and for a reader scrolled up or who opened a row in it.
+  *Detailed* shows every step in its order. A switch moves nothing the reader opened or was reading.
 - **Folding blocks open from one line**, the chevron first, with no box, edge, fill or rule: what
   they hold sits indented under the line's words. What is worked on is open until the agent
   writes on or stops, not closing between two steps, the plan stays open, and a reader's fold wins.
-- **An opened cluster is held to a ceiling**, 25rem or half the pane, set in from its line at both
+- **An opened block, or cluster in Detailed, is held to a ceiling**, 25rem or half the pane, set in from its line at both
   edges. Its rows fade where more lies past an edge, and its bar shows only while the pointer is
   over it. At its end it follows what arrives; once the reader scrolls up or opens a row in it,
   nothing arriving moves it until they are back at its end: a mark at its foot counts it, *3 new
   rows*, and a press goes there. Its line takes Tab: Enter opens or closes it; the arrows, Page Up
   and Down, Home and End scroll its box, and at the box's end the conversation; Escape goes back to
-  the composer. In a subagent's float, which scrolls itself the same way and keeps the
-  same keys to its own ends, its rows are the float's.
-- **No more than 200 rows of a cluster or a float stand at once, and all can be reached**, each step
+  the composer. In a block, and in a subagent's float, which scrolls and takes the keys the
+  same way, a cluster's rows are the box's own.
+- **No more than 200 rows of a box or a float stand at once, and all can be reached**, each step
   of an opened *Read 300 files* being a row of its own. At a cut
   end stands *Show 100 earlier rows*, or *later*, and beside it how many are left out where one
   press does not bring them all. A press on it, or scrolling to within a box's height of that end,

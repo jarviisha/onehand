@@ -969,7 +969,7 @@ impl Viewport {
 
     /// The item the top of the view is in, or the last one over it; none where
     /// the view is not the reader's: the end is followed, or a prompt held.
-    fn item_at_top(&self) -> Option<TranscriptItemId> {
+    pub fn item_at_top(&self) -> Option<TranscriptItemId> {
         let (state, _) = self.list.as_ref()?;
         if state.is_following_tail() || self.holding() {
             return None;
