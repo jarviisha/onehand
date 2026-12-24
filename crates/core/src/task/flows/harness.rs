@@ -6,6 +6,7 @@
 //! (a write of no consequence, a clock, a redraw) is passed over.
 
 use crate::acp::{AcpEvent, AcpRequest, ReqTx};
+use crate::base::{self, Base, StartFrom};
 use crate::chat::drive::{Effect as SessionEffect, SessionDrive};
 use crate::chat::Chat;
 use crate::git::snapshot;
@@ -24,6 +25,7 @@ use crate::Now;
 use chrono::Utc;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 
 /// A window, as a front end names it.
 pub(super) type Win = u8;
@@ -245,8 +247,14 @@ impl Flow {
                 self.told.push((task, placed));
             }
             TasksEffect::Cut(start) => {
-                let made =
-                    crate::task::cut_blocking(start.launch.repo(), start.launch.title(), None, &[]);
+                let (repo, title) = (start.launch.repo(), start.launch.title());
+                let from = StartFrom::Branch(Base {
+                    remote: None,
+                    branch: "main".into(),
+                });
+                let made = base::settle_blocking(repo, &from, &[], &AtomicBool::new(false))
+                    .map_err(|why| why.to_string())
+                    .and_then(|at| crate::task::cut_blocking(repo, title, None, &[], at));
                 self.tasks_input(TasksInput::Cut { start, made });
             }
             TasksEffect::Keep(start) => {

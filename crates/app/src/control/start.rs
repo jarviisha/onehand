@@ -157,6 +157,7 @@ async fn place(
             agent: starting.agent.as_deref(),
             mode: starting.mode.as_deref(),
             permissions: starting.permissions,
+            base: None,
             ceiling,
         };
         let found = shell.run_preflight(

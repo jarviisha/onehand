@@ -28,6 +28,16 @@ impl Shell {
             .collect()
     }
 
+    /// Every session of this window with an agent, and what its row calls it.
+    pub(crate) fn sessions_open(
+        &self,
+        cx: &App,
+    ) -> Vec<(String, Entity<crate::chat::session::ChatSession>)> {
+        (self.session_uids().into_iter())
+            .filter_map(|uid| Some((self.session_label(uid, cx), self.session_entity(uid, cx)?)))
+            .collect()
+    }
+
     /// Every folder whose sessions run on this machine, a project's own or a
     /// worktree's, with how many sessions are open in it.
     pub fn roots_with_sessions(&self) -> Vec<(PathBuf, usize)> {

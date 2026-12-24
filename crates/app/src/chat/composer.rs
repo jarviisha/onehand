@@ -176,6 +176,8 @@ pub enum ComposerEvent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BranchAct {
     Rename,
+    /// A new branch in the folder the session is in.
+    Here,
     Worktree,
     Refresh,
 }
