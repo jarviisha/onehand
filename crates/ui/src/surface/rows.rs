@@ -198,6 +198,11 @@ impl RowScroll {
         self.handle.offset()
     }
 
+    /// How tall the box last stood.
+    pub fn height(&self) -> Pixels {
+        self.handle.bounds().size.height
+    }
+
     /// The rows this frame draws of `total` that only ever grow at their end,
     /// each built by `row`.
     pub fn show<E: IntoElement>(&self, total: usize, row: impl FnMut(usize) -> E) -> Rows {

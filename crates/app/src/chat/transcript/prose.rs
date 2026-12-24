@@ -9,8 +9,8 @@ use crate::chat::session::ChatSession;
 use crate::tokens::LEADING;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, ClickEvent, Entity, HighlightStyle, Hsla, IntoElement, ParentElement,
-    StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
+    App, ClickEvent, Entity, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement, StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
 use onehand_core::chat::{Md, Reply, Thought, TranscriptItemId, TurnAnswer};
 use onehand_ui::Layout;
@@ -43,6 +43,7 @@ pub(super) fn agent(
     let ink = words_ink(target, turn.as_ref().is_some_and(|t| t.progress), cx);
 
     div()
+        .debug_selector(|| "agent-words".into())
         .v_flex()
         .gap_2()
         .w_full()

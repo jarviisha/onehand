@@ -24,7 +24,12 @@ pub use plan::{is_record, item};
 const AT_REST_SLACK: Pixels = px(1.);
 /// How far past the viewport the list lays rows out ahead of a scroll, so a
 /// wheel notch lands on rows already measured.
-const OVERDRAW: Pixels = px(512.);
+///
+/// At least what a block can lose as it closes, which is its ceiling, at the
+/// largest zoom: what slides in from above must have been measured for the
+/// words under the block to stay where they are. A list is made with this once
+/// and the zoom changes after, so it is the largest from the start.
+const OVERDRAW: Pixels = px(850.);
 /// How much of the list the padding under the last run always leaves for rows,
 /// so the list still paints them; any row is taller.
 const ROW_SPACE: Pixels = px(1.);
@@ -171,6 +176,44 @@ fn room_for(floor: Pixels, cut: Pixels, measured: Option<Pixels>) -> Pixels {
     measured.map_or(bare, |measured| measured.max(bare))
 }
 
+/// Past the last row of `state`.
+fn tail(state: &ListState) -> ListOffset {
+    ListOffset {
+        item_ix: state.item_count(),
+        offset_in_item: px(0.),
+    }
+}
+
+/// The start of row `ix`.
+fn start_of(ix: usize) -> ListOffset {
+    ListOffset {
+        item_ix: ix,
+        offset_in_item: px(0.),
+    }
+}
+
+/// The height from the top of row `ix` to the bottom of the lowest row the
+/// list has measured, the list left at `ix`.
+///
+/// **The lowest measured one, not the last one.** A list measures the rows
+/// around its viewport and nothing else, and it forgets every measurement it
+/// holds whenever the run count changes -- which a turn does to itself, since
+/// finished steps fold into one strip as they settle.
+fn from_down(state: &ListState, ix: usize) -> Option<Pixels> {
+    state.scroll_to(start_of(ix));
+    let top = state.bounds_for_item(ix)?.top();
+    let last = (ix..state.item_count())
+        .rev()
+        .find_map(|ix| state.bounds_for_item(ix))?;
+    Some(last.bottom() - top)
+}
+
+/// How far down from the start `place` is, the list left there.
+fn offset_of(state: &ListState, place: ListOffset) -> Pixels {
+    state.scroll_to(place);
+    -state.scroll_px_offset_for_scrollbar().y
+}
+
 /// The padding under the last run, kept short of filling the list.
 ///
 /// **A list whose padding fills it paints no row at all**: it only draws its
@@ -190,9 +233,16 @@ pub fn paintable_pad(pad: Pixels, well: Pixels, head: Pixels) -> Pixels {
     pad.min((well - head - ROW_SPACE).max(Pixels::ZERO))
 }
 
-/// A prompt being kept at the top of the panel while its answer arrives.
+/// A row being kept where it stands: a prompt at the top of the panel while
+/// its answer arrives, or the words under a block that closed by itself.
 struct Hold {
-    prompt: TranscriptItemId,
+    row: TranscriptItemId,
+    /// How far down the panel it is kept; `None` for a prompt, at the top.
+    ///
+    /// Kept there by the room under it alone, which ends the transcript right
+    /// where the row stands in its place: with more above it than the panel
+    /// has room for, or with less, when empty room is left over it.
+    at: Option<Pixels>,
     /// The list has not been told about this position yet.
     ///
     /// A prompt is spotted while the layout is being rebuilt, one call before
@@ -255,6 +305,9 @@ pub struct Viewport {
     scroll_hooked: bool,
     /// The prompt held at the top of the panel, while one is.
     hold: Option<Hold>,
+    /// A block that closed by itself in the last replan, and how much height
+    /// it lost.
+    closing: Option<(TranscriptItemId, Pixels)>,
     /// The list's padding, over and under its rows together.
     pad: Pixels,
     /// How much of the list's foot the composer and its cards lie over.
@@ -594,7 +647,8 @@ impl Viewport {
             self.newest_prompt = newest;
             if let Some(prompt) = newest.filter(|_| !first) {
                 self.hold = Some(Hold {
-                    prompt,
+                    row: prompt,
+                    at: None,
                     pending: true,
                     reading: false,
                     room: None,
@@ -719,11 +773,11 @@ impl Viewport {
     /// first chunk's, and a spliced run is an unmeasured one -- so asked after,
     /// the growth this watches for is the one thing missing from the answer.
     fn settle_hold(&mut self, room: TopRoom) {
-        let Some(prompt) = self
+        let Some(held) = self
             .hold
             .as_ref()
             .filter(|hold| !hold.pending)
-            .map(|hold| hold.prompt)
+            .map(|hold| hold.row)
         else {
             return;
         };
@@ -732,7 +786,7 @@ impl Viewport {
         };
         let state = state.clone();
         let count = state.item_count();
-        let Some(run) = self.run_of(prompt) else {
+        let Some(run) = self.run_of(held) else {
             // The question is no longer drawn at all, so there is nothing left
             // to hold and no position worth keeping either.
             self.release(&state, None);
@@ -757,33 +811,40 @@ impl Viewport {
         // So this is not a latch. A wheel or a drag takes the position over,
         // and coming back to the question takes it back --
         // and either way the room stays exactly as it is, see [`Hold::reading`].
-        let at_rest =
-            top.item_ix >= count || (top.item_ix == run && top.offset_in_item <= AT_REST_SLACK);
+        let at_rest = top.item_ix >= count
+            || match hold.at {
+                None => top.item_ix == run && top.offset_in_item <= AT_REST_SLACK,
+                Some(at) => {
+                    let row = offset_of(&state, start_of(run));
+                    let stands = room.head + row - offset_of(&state, top);
+                    (stands - at).abs() <= AT_REST_SLACK
+                }
+            };
         hold.reading = !at_rest;
         let reading = hold.reading;
 
         // How tall the turn is: from the top of the held question to the bottom
         // of the lowest row the list has actually measured.
         //
-        // **The lowest measured one, not the last one.** A list measures the
-        // rows around its viewport and nothing else, and it forgets every
-        // measurement it holds whenever the run count changes -- which a turn
-        // does to itself, since finished steps fold into one strip as they
-        // settle. An unmeasured row is not a row below the fold, so asking the
-        // last row alone answered "off the bottom of the screen" every time a
-        // turn tidied up after itself. Walking back stops at the question, so
-        // the search is the length of one turn rather than of the conversation,
-        // and a turn with nothing measured in it yet is a turn that has not
-        // moved: the room it already has stands.
+        // An unmeasured row is not a row below the fold, so asking the last row
+        // alone answered "off the bottom of the screen" every time a turn
+        // tidied up after itself. Walking back stops at the question, so the
+        // search is the length of one turn rather than of the conversation, and
+        // a turn with nothing measured in it yet is a turn that has not moved:
+        // the room it already has stands. So it does while a question is above
+        // the view, being read past.
         let well = state.viewport_bounds().size.height;
-        let measured = state
-            .bounds_for_item(run)
-            .zip((run..count).rev().find_map(|ix| state.bounds_for_item(ix)));
-        let Some((head_row, last_row)) = measured.filter(|_| well > px(0.)) else {
+        let height = match hold.at.is_some() || top.item_ix <= run {
+            true => from_down(&state, run),
+            false => None,
+        };
+        state.scroll_to(top);
+        let Some(height) = height.filter(|_| well > px(0.)) else {
             return;
         };
 
-        let wanted = well - room.head - (last_row.bottom() - head_row.top());
+        let at = hold.at.unwrap_or(room.head);
+        let wanted = well - at - height;
         if wanted <= room.floor {
             self.release(&state, reading.then_some(top));
             return;
@@ -793,11 +854,82 @@ impl Viewport {
         }
     }
 
+    /// The block anchored at `block` has closed by itself, losing `lost` of
+    /// its height: what stands under it is to stay where it is.
+    ///
+    /// Told with the replan that closes it, before the list is.
+    pub fn closed_by_itself(&mut self, block: TranscriptItemId, lost: Pixels) {
+        self.closing = Some((block, lost));
+    }
+
+    /// Where the conversation has to stand for the words under the block that
+    /// just closed to stay put, taking up what keeps them there. `None` where
+    /// they do by themselves: the tail is followed, or the view starts under
+    /// the block.
+    fn settle_closing(&mut self, state: &ListState, room: TopRoom) -> Option<ListOffset> {
+        let (block, lost) = self.closing.take()?;
+        if state.is_following_tail() {
+            return None;
+        }
+        let run = self.run_of(block)?;
+        let view = state.viewport_bounds().size.height;
+        let top = state.logical_scroll_top();
+        // The rows as last laid out: the block is closed in the plan alone.
+        let now = self.stands_at(state, top);
+        let under = offset_of(state, start_of(run + 1));
+        let below = from_down(state, run + 1);
+        state.scroll_to(top);
+        let below = below?;
+        let at = room.head + under - now;
+        if at >= view || now >= under {
+            return None;
+        }
+        let place = self.place_at(state, (now - lost).max(px(0.)));
+        let wanted = view - at - below;
+        if wanted > room.floor {
+            state.set_follow_mode(FollowMode::Normal);
+            self.hold = Some(Hold {
+                row: self.plan.get(run + 1)?.members.first().copied()?,
+                at: Some(at),
+                pending: false,
+                reading: false,
+                room: Some(wanted),
+            });
+        } else if self.hold.is_some() {
+            self.release(state, None);
+        }
+        Some(place)
+    }
+
+    /// How far down from the start the list stands at `top`, its end counting
+    /// the padding, which its own rows do not. The list is left somewhere else.
+    fn stands_at(&self, state: &ListState, top: ListOffset) -> Pixels {
+        if top.item_ix < state.item_count() {
+            return offset_of(state, top);
+        }
+        let view = state.viewport_bounds().size.height;
+        (offset_of(state, tail(state)) + self.pad - view).max(px(0.))
+    }
+
+    /// The row and the way into it that `offset` down from the start is, with
+    /// the list left there.
+    fn place_at(&self, state: &ListState, offset: Pixels) -> ListOffset {
+        let height = offset_of(state, tail(state));
+        state.scroll_by(offset - height);
+        state.logical_scroll_top()
+    }
+
     /// The list state, brought back into step with the plan.
     pub fn list_state(&mut self, busy: bool, room: TopRoom) -> ListState {
         let count = self.plan.len();
         self.settle_hold(room);
-        let held = self.hold.as_ref().and_then(|hold| self.run_of(hold.prompt));
+        let state = self.list.as_ref().map(|(state, _)| state.clone());
+        let place = state.and_then(|state| self.settle_closing(&state, room));
+        let held = self
+            .hold
+            .as_ref()
+            .filter(|hold| hold.at.is_none())
+            .and_then(|hold| self.run_of(hold.row));
         let (state, known) = self.list.get_or_insert_with(|| {
             // `Bottom`: a transcript follows its tail, and the list's own
             // documentation names this the chat-log case.
@@ -871,6 +1003,11 @@ impl Viewport {
             state.remeasure_items(ix..ix + 1);
         }
         let state = state.clone();
+        if let Some(place) = place {
+            // After the rows are told of, which can take the place away.
+            state.scroll_to(place);
+            return state;
+        }
 
         // Now that the list knows how many runs there are, and with the room
         // under the last one already asked for this frame, the held prompt can
@@ -927,6 +1064,15 @@ impl Viewport {
                 }
             }
         }
+        // Kept where it stands by the room under it, its place is the end.
+        if lost_position
+            && self
+                .hold
+                .as_ref()
+                .is_some_and(|hold| hold.at.is_some() && !hold.reading)
+        {
+            state.scroll_to(tail(&state));
+        }
         state
     }
 
@@ -949,7 +1095,12 @@ impl Viewport {
             return;
         };
         let state = state.clone();
-        let held = self.hold.as_ref().map(|hold| hold.prompt);
+        if let Some(hold) = self.hold.as_mut().filter(|hold| hold.at.is_some()) {
+            hold.reading = false;
+            state.scroll_to(tail(&state));
+            return;
+        }
+        let held = self.hold.as_ref().map(|hold| hold.row);
         if let Some(run) = held.and_then(|prompt| self.run_of(prompt)) {
             state.scroll_to(ListOffset {
                 item_ix: run,
@@ -1005,24 +1156,19 @@ impl Viewport {
         // all of those at once.
         let by = by.max(-OVERDRAW);
         let count = state.item_count();
-        let tail = ListOffset {
-            item_ix: count,
-            offset_in_item: px(0.),
-        };
-        let at = |place: ListOffset| {
-            state.scroll_to(place);
-            -state.scroll_px_offset_for_scrollbar().y
-        };
         let top = state.logical_scroll_top();
         let resting = top.item_ix >= count;
         // A row further down than the list has measured counts for nothing in
         // its height, so the end is known only with the last of them.
         let known = resting || count == 0 || state.bounds_for_item(count - 1).is_some();
-        let height = at(tail);
+        let height = offset_of(&state, tail(&state));
         let end = (height + self.pad - view).max(px(0.));
-        let now = if resting { end } else { at(top) };
+        let now = match resting {
+            true => end,
+            false => offset_of(&state, top),
+        };
         let wanted = (now + by).max(px(0.));
-        at(tail);
+        state.scroll_to(tail(&state));
         if !(known && wanted >= end - AT_REST_SLACK) {
             state.scroll_by(wanted - height);
         } else if self.hold.is_none() {

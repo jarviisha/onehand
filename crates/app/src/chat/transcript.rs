@@ -617,6 +617,8 @@ fn live_index(target: TranscriptItemId) -> Option<usize> {
 }
 
 #[cfg(test)]
+mod closing_tests;
+#[cfg(test)]
 mod key_tests;
 #[cfg(test)]
 mod strain_tests;
