@@ -59,9 +59,13 @@ impl ChatSession {
     /// when it is first drawn open, at the end of work still `going`, else at
     /// the start.
     pub fn cluster_scroll(&self, anchor: TranscriptItemId, going: bool) -> onehand_ui::RowScroll {
+        self.scroll_of(anchor, going)
+    }
+
+    fn scroll_of(&self, key: TranscriptItemId, going: bool) -> onehand_ui::RowScroll {
         self.row_scroll
             .borrow_mut()
-            .entry(anchor)
+            .entry(key)
             .or_insert_with(|| onehand_ui::RowScroll::new(going))
             .clone()
     }
@@ -69,14 +73,12 @@ impl ChatSession {
     /// Where the float on subagent `card` is scrolled to, made as a cluster's
     /// is. Its clusters have no box of their own: their rows are the float's.
     pub fn card_scroll(&self, card: u64, going: bool) -> onehand_ui::RowScroll {
-        self.cluster_scroll(TranscriptItemId::InCard { card, index: 0 }, going)
+        self.scroll_of(float_box(card), going)
     }
 
     /// The float opens on subagent `card` afresh.
     pub fn forget_card_scroll(&self, card: u64) {
-        self.row_scroll
-            .borrow_mut()
-            .remove(&TranscriptItemId::InCard { card, index: 0 });
+        self.row_scroll.borrow_mut().remove(&float_box(card));
     }
 
     /// Something was opened or closed at `target`: the box holding it does
@@ -90,7 +92,7 @@ impl ChatSession {
         use TranscriptItemId::{History, InCard, Live};
         let held = self.row_scroll.borrow();
         let nearest = match target {
-            InCard { card, .. } => held.get(&InCard { card, index: 0 }),
+            InCard { card, .. } => held.get(&float_box(card)),
             _ if !matches!(
                 self.chat.item_at(target),
                 Some(onehand_core::chat::ChatItem::Tool(_))
@@ -245,4 +247,10 @@ impl ChatSession {
         self.row_scroll.borrow_mut().clear();
         self.fold_changed();
     }
+}
+
+/// What the float on subagent `card` keeps its scroll under: the card's first
+/// place, which no cluster in it uses, since none there has a box.
+fn float_box(card: u64) -> TranscriptItemId {
+    TranscriptItemId::InCard { card, index: 0 }
 }

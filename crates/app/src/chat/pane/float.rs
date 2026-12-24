@@ -5,6 +5,7 @@
 //! the conversation behind it still scrolls and takes presses, and the float
 //! reads the pane it stands in, not the window, for how much of it to take.
 
+use super::runs::item_element;
 use super::{ChatPane, FLOAT_BESIDE, FLOAT_W, SIDE_MARGIN_NARROW};
 use crate::chat::session::ChatSession;
 use crate::chat::transcript;
@@ -157,43 +158,37 @@ impl ChatPane {
             |anchor, default| read.activity_is_open(anchor, default),
             |target, default| read.item_is_open(target, default),
         );
-        let card_rows = viewport::card_rows(&runs);
-        let places: Vec<usize> = card_rows.iter().map(|row| row.place).collect();
+        let steps = viewport::StepRows::of_card(key, card.items.len(), &runs, |anchor| {
+            read.section_is_open(anchor)
+        });
         let rows = read
             .card_scroll(
                 key,
                 matches!(standing, Standing::Running | Standing::Waiting),
             )
-            .show_at(&places, card.items.len() * 2, |ix| {
-                let row = card_rows[ix];
-                let run = &runs[row.run];
-                match (&run.strip, row.section) {
-                    (Some(strip), Some(section)) => div()
+            .show_at(&steps.places, steps.end, |ix| {
+                let (run, part) = steps.rows[ix];
+                let run = &runs[run];
+                match (&run.strip, part) {
+                    (Some(strip), viewport::RowPart::Run) => {
+                        self.cluster_element(run, strip, session, &room, window, cx)
+                    }
+                    (Some(strip), part) => div()
                         .w_full()
                         .min_w_0()
                         .pl(transcript::FOLD_INDENT)
-                        .child(self.section_element(
-                            &strip.sections[section],
-                            session,
-                            &room,
-                            window,
-                            cx,
-                        ))
+                        .child(self.step_element(strip, part, session, &room, window, cx))
                         .into_any_element(),
-                    (Some(strip), None) => {
-                        self.cluster_element(run, strip, session, &room, window, cx)
-                    }
                     (None, _) => div()
                         .v_flex()
                         .gap_1()
                         .w_full()
                         .min_w_0()
-                        .children(run.members.iter().filter_map(|&target| {
-                            viewport::item(chat, target).map(|item| {
-                                transcript::item(session, item, target, room.clone(), window, cx)
-                                    .into_any_element()
-                            })
-                        }))
+                        .children(
+                            run.members
+                                .iter()
+                                .map(|at| item_element(*at, session, &room, window, cx)),
+                        )
                         .into_any_element(),
                 }
             });

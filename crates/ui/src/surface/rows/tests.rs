@@ -389,3 +389,18 @@ fn rows_in_sight_are_seen_where_the_readers_row_is_gone(cx: &mut TestAppContext)
         .read_with(drawn.cx, |page, _| page.scroll.state.borrow().seen);
     assert_eq!(seen, Some(62));
 }
+
+/// A list is cut only past the most rows drawn, and one row past it is
+/// already one that is said and can be shown.
+#[gpui::test]
+fn only_a_list_past_the_most_drawn_is_cut(cx: &mut TestAppContext) {
+    let mut drawn = open(cx, DRAWN, true, false);
+    let cut = |drawn: &mut Drawn| {
+        ["rows-earlier", "rows-later"].map(|end| drawn.cx.debug_bounds(end).is_some())
+    };
+    assert_eq!(drawn.window(), (0, DRAWN));
+    assert_eq!(cut(&mut drawn), [false, false]);
+    drawn.total(DRAWN + 1);
+    assert_eq!(drawn.window(), (1, DRAWN));
+    assert_eq!(cut(&mut drawn), [true, false]);
+}

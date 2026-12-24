@@ -45,7 +45,7 @@ impl RenderOnce for Capped {
         let fade = FADE
             .to_pixels(window.rem_size())
             .min(self.ceiling * FADE_SHARE);
-        let (rows, fresh) = self.rows.laid(
+        let (rows, fresh) = self.rows.parts(
             div()
                 .id("rows")
                 .w_full()

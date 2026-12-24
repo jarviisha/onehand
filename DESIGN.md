@@ -160,7 +160,8 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   nothing arriving moves it until they are back at its end: a mark at its foot counts it, *3 new
   rows*, and a press goes there. In a subagent's float, which scrolls itself the same way, its rows
   are the float's.
-- **No more than 200 rows of a cluster or a float stand at once, and all can be reached.** At a cut
+- **No more than 200 rows of a cluster or a float stand at once, and all can be reached**, each step
+  of an opened *Read 300 files* being a row of its own. At a cut
   end stands *Show 100 earlier rows*, or *later*, and beside it how many are left out where one
   press does not bring them all. A press on it, or scrolling to within a box's height of that end,
   puts 100 in there and takes 100 out at the other; the row at the reader's top edge does not move,

@@ -469,11 +469,63 @@ fn all_of_a_long_stretch_of_work_is_reached(cx: &mut TestAppContext) {
         }
     }
     cx.run_until_parked();
+    // The control over a cut start stands whole in the box, on one line,
+    // however narrow the pane and however far it is zoomed.
+    let mut zoomed = 0;
+    for steps in [0, zoom_steps(1.5), zoom_steps(crate::zoom::MAX)] {
+        zoom_pane(&shell, steps - zoomed, cx);
+        zoomed = steps;
+        let [narrow, wide] = [NARROWEST, WIDE].map(|w| {
+            width(cx, w);
+            let (control, held) = (bounds(cx, "rows-earlier"), bounds(cx, "cluster-box"));
+            assert!(
+                control.left() >= held.left() && control.right() <= held.right(),
+                "{steps} steps in, {w:?} wide: {control:?} {held:?}"
+            );
+            control.size
+        });
+        assert!(
+            same(narrow.height, wide.height) && same(narrow.width, wide.width),
+            "{steps} steps in: {narrow:?} {wide:?}"
+        );
+    }
     assert!(to_the_first("cluster-box", cx) > 0, "it opened at its end");
     assert!(cx.debug_bounds("rows-new").is_none());
     step(230, Completed, &mut events);
     cx.run_until_parked();
     assert!(cx.debug_bounds("rows-new").is_some());
+}
+
+/// Files read one after another are one line that opens into a row each, and
+/// those rows are held to the most drawn as any others are.
+#[gpui::test]
+fn a_long_run_of_reads_opens_into_no_more_rows_than_are_drawn(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("cluster-reads", cx);
+    say(&shell, "go", cx);
+    for i in 0..230 {
+        // An even step reads.
+        step(i * 2, onehand_core::acp::ToolStatus::Completed, &mut events);
+        if i % 10 == 0 {
+            cx.run_until_parked();
+        }
+    }
+    step(1, onehand_core::acp::ToolStatus::InProgress, &mut events);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rows-later").is_none(), "two rows");
+    cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            session.toggle_section(onehand_core::chat::TranscriptItemId::Live(1));
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rows-later").is_some(), "the rest are cut");
+    assert!(
+        cx.debug_bounds("rows-new").is_none(),
+        "and none of it is new"
+    );
 }
 
 #[gpui::test]

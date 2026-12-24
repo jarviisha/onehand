@@ -476,13 +476,13 @@ fn ratio_bar(file: &onehand_core::chat::FileChange, cx: &App) -> gpui::Div {
 ///
 /// **A row that stands for a section and a row that is one step are the same
 /// row.** The only difference is what each opens into: one unfolds a command
-/// and its output, the other unfolds the steps it stands for, inset under it.
+/// and its output, the other the steps it stands for, which are the rows
+/// after it.
 pub fn activity_group(
     section: &crate::chat::viewport::Section,
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
-    rows: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
     let (name, icon) = activity_identity(section.group);
@@ -491,43 +491,27 @@ pub fn activity_group(
     // row's own muted words.
     let running = section.outcome.outcome == onehand_core::chat::Outcome::Running;
 
-    div()
-        .v_flex()
-        .w_full()
-        .min_w_0()
-        .gap_2()
-        .child(activity_row(
-            ActivityRow::new(id, RowMark::of_run(section.outcome), icon, name)
-                .object(Some(Object::words(section.summary.clone())))
-                .meta((section.outcome.errors > 0).then(|| {
-                    div()
-                        .flex_none()
-                        .whitespace_nowrap()
-                        .when(running, |n| {
-                            n.text_color(crate::theme::status_ink(cx).danger)
-                        })
-                        .child(match section.outcome.errors {
-                            1 => "1 failed".to_string(),
-                            n => format!("{n} failed"),
-                        })
-                        .into_any_element()
-                }))
-                .fold(Some(open)),
-            on_click,
-            cx,
-        ))
-        .when(open, |block| {
-            block.child(
+    activity_row(
+        ActivityRow::new(id, RowMark::of_run(section.outcome), icon, name)
+            .object(Some(Object::words(section.summary.clone())))
+            .meta((section.outcome.errors > 0).then(|| {
                 div()
-                    .v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .pl(FOLD_INDENT)
-                    .gap_2()
-                    .children(rows),
-            )
-        })
-        .into_any_element()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .when(running, |n| {
+                        n.text_color(crate::theme::status_ink(cx).danger)
+                    })
+                    .child(match section.outcome.errors {
+                        1 => "1 failed".to_string(),
+                        n => format!("{n} failed"),
+                    })
+                    .into_any_element()
+            }))
+            .fold(Some(open)),
+        on_click,
+        cx,
+    )
+    .into_any_element()
 }
 
 /// Stable identity for a semantic activity section: its name, and the asset

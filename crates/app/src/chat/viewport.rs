@@ -368,42 +368,106 @@ pub fn card_runs(
     plan_clusters(chat, &addressed, &is_open, &item_open)
 }
 
-/// A row of a subagent's float: a run, or a section of an open cluster.
+/// What one row of a box of steps is.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct CardRow {
-    /// Where it stands among the card's items, twice over so that a cluster's
-    /// line comes before the section that starts on the same one. It stays
-    /// the row's own as clusters open and close around it.
-    pub place: usize,
-    pub run: usize,
-    pub section: Option<usize>,
+pub enum RowPart {
+    /// A run: a cluster's line, or the item that is one by itself.
+    Run,
+    /// A section of the run's cluster, by its count: the one step it is, or
+    /// the line standing for several.
+    Section(usize),
+    /// A step of an open section of several: the section's count, then its
+    /// own in it.
+    Step(usize, usize),
 }
 
-/// The rows `runs` stand in where nothing in them scrolls by itself: each run
-/// is one, and so is each section of a cluster that is open, under its line.
-pub fn card_rows(runs: &[RunPlan]) -> Vec<CardRow> {
-    let place = |members: &[TranscriptItemId]| members.first().map_or(0, |at| at.index() * 2);
-    runs.iter()
-        .enumerate()
-        .flat_map(|(run, plan)| {
-            let sections = match &plan.strip {
-                Some(strip) if plan.open => strip.sections.as_slice(),
-                _ => &[],
-            };
-            let line = CardRow {
-                place: place(&plan.members),
-                run,
-                section: None,
-            };
-            std::iter::once(line).chain(sections.iter().enumerate().map(move |(ix, section)| {
-                CardRow {
-                    place: place(&section.members) + 1,
-                    run,
-                    section: Some(ix),
+/// The rows a box of steps scrolls through. Each step an open section holds
+/// is one, so a box that bounds its rows bounds all it draws.
+#[derive(Default)]
+pub struct StepRows {
+    /// Each row's run, by its count, and which part of it the row is.
+    pub rows: Vec<(usize, RowPart)>,
+    /// Each row's place, rising: where its item stands in the transcript. It
+    /// stays the row's own as clusters and sections open, close and merge
+    /// around it.
+    pub places: Vec<usize>,
+    /// The place of what arrives next.
+    pub end: usize,
+}
+
+impl StepRows {
+    /// A cluster's line, a section's row and a step may start on one item,
+    /// and stand in that order.
+    const DEPTHS: usize = 3;
+
+    fn place(target: TranscriptItemId, depth: usize) -> usize {
+        // What is read back comes before all that is live.
+        let from = match target {
+            TranscriptItemId::Live(_) => usize::MAX / 2,
+            TranscriptItemId::History(_) | TranscriptItemId::InCard { .. } => 0,
+        };
+        from + target.index() * Self::DEPTHS + depth
+    }
+
+    fn push(&mut self, run: usize, part: RowPart, at: TranscriptItemId) {
+        let depth = match part {
+            RowPart::Run => 0,
+            RowPart::Section(_) => 1,
+            RowPart::Step(..) => 2,
+        };
+        self.rows.push((run, part));
+        self.places.push(Self::place(at, depth));
+    }
+
+    fn sections(
+        &mut self,
+        run: usize,
+        strip: &ActivityPlan,
+        section_open: &impl Fn(TranscriptItemId) -> bool,
+    ) {
+        for (ix, section) in strip.sections.iter().enumerate() {
+            let anchor = section.members[0];
+            self.push(run, RowPart::Section(ix), anchor);
+            if section.members.len() > 1 && section_open(anchor) {
+                for (step, at) in section.members.iter().enumerate() {
+                    self.push(run, RowPart::Step(ix, step), *at);
                 }
-            }))
-        })
-        .collect()
+            }
+        }
+    }
+
+    /// The rows under a cluster's line, in a box of its own.
+    pub fn of_cluster(
+        strip: &ActivityPlan,
+        section_open: impl Fn(TranscriptItemId) -> bool,
+    ) -> Self {
+        let mut rows = Self::default();
+        rows.sections(0, strip, &section_open);
+        let last = strip.sections.last().and_then(|last| last.members.last());
+        rows.end = last.map_or(0, |last| Self::place(*last, Self::DEPTHS));
+        rows
+    }
+
+    /// The rows of subagent card `card`, of `items` items: its `runs`, an open
+    /// cluster's rows under its line.
+    pub fn of_card(
+        card: u64,
+        items: usize,
+        runs: &[RunPlan],
+        section_open: impl Fn(TranscriptItemId) -> bool,
+    ) -> Self {
+        let mut rows = Self {
+            end: Self::place(TranscriptItemId::InCard { card, index: items }, 0),
+            ..Self::default()
+        };
+        for (ix, run) in runs.iter().enumerate() {
+            rows.push(ix, RowPart::Run, run.members[0]);
+            if let Some(strip) = run.strip.as_ref().filter(|_| run.open) {
+                rows.sections(ix, strip, &section_open);
+            }
+        }
+        rows
+    }
 }
 
 impl Viewport {

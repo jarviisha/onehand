@@ -601,50 +601,31 @@ impl ChatPane {
                     // reader scrolls up and back down.
                     .when(scrolled_up, |well| {
                         well.child(
-                            div()
-                                .absolute()
-                                // **Measured from the composer's own top edge,
-                                // not from where the transcript comes to rest.**
-                                // It was placed against that resting line, which
-                                // is deliberately the widest space in the
-                                // conversation -- so the control floated most of
-                                // an inch clear of the thing it belongs beside.
-                                // Held off by a block's gap and no more: two
-                                // floating surfaces touching read as one surface
-                                // with a notch taken out of it.
-                                .bottom(overlay_h + BLOCK_GAP.to_pixels(window.rem_size()))
-                                .left_0()
-                                .right_0()
-                                .h_flex()
-                                .justify_center()
-                                .child(
-                                    // The floating control's lift, on an opaque
-                                    // raised surface, so transcript text
-                                    // scrolling beneath cannot show through
-                                    // its corners.
-                                    div()
-                                        .rounded(cx.palette().radius)
-                                        .bg(cx.palette().popover.alpha(1.))
-                                        .shadow(crate::tokens::lift(cx))
-                                        .child(
-                                            // **The arrow alone**, a quiet
-                                            // control at a strip's size: the
-                                            // surface under it is what floats,
-                                            // and what it means is in the
-                                            // tooltip.
-                                            crate::controls::action("to-bottom")
-                                                .quiet_icon(false, cx)
-                                                .short_icon()
-                                                .rounded(cx.palette().radius)
-                                                .icon(onehand_ui::glyph(Icon::ChevronDown))
-                                                .named("Jump to the latest activity")
-                                                .on_click(cx.listener(
-                                                    |pane: &mut Self, _, _, cx| {
-                                                        pane.jump_to_latest(cx);
-                                                    },
-                                                )),
-                                        ),
-                                ),
+                            onehand_ui::afloat(
+                                // **The arrow alone**, a quiet control at a
+                                // strip's size: the surface under it is what
+                                // floats, and what it means is in the tooltip.
+                                crate::controls::action("to-bottom")
+                                    .quiet_icon(false, cx)
+                                    .short_icon()
+                                    .rounded(cx.palette().radius)
+                                    .icon(onehand_ui::glyph(Icon::ChevronDown))
+                                    .named("Jump to the latest activity")
+                                    .on_click(cx.listener(|pane: &mut Self, _, _, cx| {
+                                        pane.jump_to_latest(cx);
+                                    })),
+                                cx,
+                            )
+                            // **Measured from the composer's own top edge, not
+                            // from where the transcript comes to rest.** It was
+                            // placed against that resting line, which is
+                            // deliberately the widest space in the conversation
+                            // -- so the control floated most of an inch clear
+                            // of the thing it belongs beside. Held off by a
+                            // block's gap and no more: two floating surfaces
+                            // touching read as one surface with a notch taken
+                            // out of it.
+                            .bottom(overlay_h + BLOCK_GAP.to_pixels(window.rem_size())),
                         )
                     })
                     .children(float)

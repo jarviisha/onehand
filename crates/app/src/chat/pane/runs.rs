@@ -375,11 +375,14 @@ impl ChatPane {
             // It scrolls inside itself, so what a step in it opens into does
             // not.
             let inner = room.clone().within(transcript::Within::Cluster);
+            let steps =
+                viewport::StepRows::of_cluster(strip, |anchor| read.section_is_open(anchor));
             transcript::Held {
                 rows: read
                     .cluster_scroll(anchor, going)
-                    .show(strip.sections.len(), |ix| {
-                        self.section_element(&strip.sections[ix], session, &inner, window, cx)
+                    .show_at(&steps.places, steps.end, |ix| {
+                        let (_, part) = steps.rows[ix];
+                        self.step_element(strip, part, session, &inner, window, cx)
                     }),
                 ceiling: room.ceiling(window.rem_size()),
                 narrow: room.narrow,
@@ -406,68 +409,71 @@ impl ChatPane {
         .into_any_element()
     }
 
-    /// One stretch of one kind of work inside an opened cluster.
+    /// One row under an opened cluster's line, where its cluster is `strip`:
+    /// anything but the line itself.
     ///
-    /// A section of one member is that member's own row; a section of several
-    /// is one row standing for them that opens into the rest.
-    pub(super) fn section_element(
+    /// **A section of one is that step's own row, and so is a section of
+    /// several — the merge is in the row's own words.** A row standing for one
+    /// step would be the same row twice, one inside the other; and a row
+    /// standing for three reads says `Read 3 files` and opens into the three
+    /// paths, set in under it, which is one level rather than two.
+    pub(super) fn step_element(
         &self,
-        section: &viewport::Section,
+        strip: &viewport::ActivityPlan,
+        part: viewport::RowPart,
         session: &Entity<ChatSession>,
         room: &transcript::Room,
         window: &Window,
         cx: &App,
     ) -> gpui::AnyElement {
-        let chat = &session.read(cx).chat();
-        let body =
-            |targets: &[TranscriptItemId], room: &transcript::Room| -> Vec<gpui::AnyElement> {
-                targets
-                    .iter()
-                    .filter_map(|&target| {
-                        viewport::item(chat, target).map(|item| {
-                            transcript::item(session, item, target, room.clone(), window, cx)
-                                .into_any_element()
-                        })
-                    })
-                    .collect()
-            };
-
+        let section = match part {
+            viewport::RowPart::Run => return gpui::Empty.into_any_element(),
+            viewport::RowPart::Section(ix) => &strip.sections[ix],
+            viewport::RowPart::Step(ix, step) => {
+                let at = strip.sections[ix].members[step];
+                return div()
+                    .w_full()
+                    .min_w_0()
+                    .pl(transcript::FOLD_INDENT)
+                    .child(item_element(at, session, room, window, cx))
+                    .into_any_element();
+            }
+        };
         let anchor = section.members[0];
-        let open = session.read(cx).section_is_open(anchor);
+        if section.members.len() < 2 {
+            return item_element(anchor, session, room, window, cx);
+        }
         let this = self.handle.clone();
         let folded = session.clone();
+        transcript::activity_group(
+            section,
+            session.read(cx).section_is_open(anchor),
+            move |_, _, cx: &mut App| {
+                folded.update(cx, |session, cx| {
+                    session.toggle_section(anchor);
+                    cx.notify();
+                });
+                let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
+            },
+            ("section", transcript::fold_key(anchor)).into(),
+            cx,
+        )
+    }
+}
 
-        // **A section of one is that step's own row, and so is a section of
-        // several — the merge is in the row's own words.** A row standing for
-        // one step would be the same row twice, one inside the other; and a row
-        // standing for three reads says `Read 3 files` and opens into the three
-        // paths, which is one level rather than two.
-        let single = section.members.len() < 2;
-        div()
-            .v_flex()
-            .w_full()
-            .min_w_0()
-            .map(|block| match single {
-                true => block.children(body(&section.members, room)),
-                false => block.child(transcript::activity_group(
-                    section,
-                    open,
-                    move |_, _, cx: &mut App| {
-                        folded.update(cx, |session, cx| {
-                            session.toggle_section(anchor);
-                            cx.notify();
-                        });
-                        let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
-                    },
-                    ("section", transcript::fold_key(anchor)).into(),
-                    match open {
-                        true => body(&section.members, room),
-                        false => Vec::new(),
-                    },
-                    cx,
-                )),
-            })
-            .into_any_element()
+/// The transcript's item at `at`, as its row in a box of steps.
+pub(super) fn item_element(
+    at: TranscriptItemId,
+    session: &Entity<ChatSession>,
+    room: &transcript::Room,
+    window: &Window,
+    cx: &App,
+) -> gpui::AnyElement {
+    match viewport::item(session.read(cx).chat(), at) {
+        Some(item) => {
+            transcript::item(session, item, at, room.clone(), window, cx).into_any_element()
+        }
+        None => gpui::Empty.into_any_element(),
     }
 }
 

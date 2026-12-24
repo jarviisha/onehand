@@ -56,6 +56,28 @@ pub fn region(cx: &App) -> Div {
         .overflow_hidden()
 }
 
+/// `control` floating over the middle of what scrolls under it, across its
+/// width; the caller says how far up it stands. Over it rather than in a row
+/// of its own, so its coming and going moves nothing, and on an opaque lifted
+/// surface, so nothing shows through its corners.
+pub fn afloat(control: crate::button::Action, cx: &App) -> Div {
+    use gpui::ParentElement as _;
+    let theme = cx.palette();
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h_flex()
+        .justify_center()
+        .child(
+            div()
+                .rounded(theme.radius)
+                .bg(theme.popover.alpha(1.))
+                .shadow(tokens::lift(cx))
+                .child(control),
+        )
+}
+
 /// What a scrollbar follows: a box's scroll, or a list's.
 pub trait Scrolled: private::Handle {}
 

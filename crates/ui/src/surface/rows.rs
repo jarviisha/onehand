@@ -14,7 +14,7 @@
 
 use super::bar;
 use crate::button::{Quiet as _, action};
-use crate::{Layout as _, Paint as _, Short as _, tokens};
+use crate::{Layout as _, Short as _};
 use gpui::{
     AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     Point, ScrollHandle, Size, Stateful, StatefulInteractiveElement as _, Styled as _, canvas, div,
@@ -60,14 +60,21 @@ struct State {
     stood: Point<Pixels>,
     /// What was last laid out.
     laid: Option<Laid>,
-    /// A press asked for the window toward the start when true, else the end.
-    asked: Option<bool>,
+    /// The end a press asked for the window to move toward.
+    asked: Option<End>,
     /// The bar's thumb is held, or was let go since the last frame. Where a
     /// held thumb stands is the pointer's to say, so a window moved under it
     /// would be at its cut end again with the next pixel.
     thumb: Thumb,
     /// Where the bar last put it.
     barred: Option<Point<Pixels>>,
+}
+
+/// An end of the list.
+#[derive(Clone, Copy, PartialEq)]
+enum End {
+    Start,
+    Newest,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -101,8 +108,10 @@ struct Laid {
     places: Vec<usize>,
     /// Where the list ended.
     end: usize,
-    /// Whether rows were left out before these, and after them.
-    cut: (bool, bool),
+    /// Whether rows were left out before these.
+    cut_start: bool,
+    /// Whether rows were left out after them.
+    cut_newest: bool,
     /// The child that put a row in its place, if the frame had one.
     mark: Option<usize>,
     /// Whether the reader's row stood where they left it: not while it is out
@@ -114,17 +123,17 @@ impl Laid {
     /// Which child the `row`th drawn is: after the control over a cut start,
     /// and the mark.
     fn child(&self, row: usize) -> usize {
-        let child = usize::from(self.cut.0) + row;
+        let child = usize::from(self.cut_start) + row;
         child + usize::from(self.mark.is_some_and(|mark| mark <= child))
     }
 }
 
 /// Where the window that starts at row `first` of `total` starts once moved a
-/// [`STEP`], toward the start when `earlier`.
-fn moved(first: usize, total: usize, earlier: bool) -> usize {
-    match earlier {
-        true => first.saturating_sub(STEP),
-        false => (first + STEP).min(total.saturating_sub(DRAWN)),
+/// [`STEP`] toward `end`.
+fn moved(first: usize, total: usize, end: End) -> usize {
+    match end {
+        End::Start => first.saturating_sub(STEP),
+        End::Newest => (first + STEP).min(total.saturating_sub(DRAWN)),
     }
 }
 
@@ -195,7 +204,8 @@ impl RowScroll {
             laid: Laid {
                 places: places[drawn.clone()].to_vec(),
                 end,
-                cut: (drawn.start > 0, drawn.end < total),
+                cut_start: drawn.start > 0,
+                cut_newest: drawn.end < total,
                 mark: None,
                 held: false,
             },
@@ -258,8 +268,8 @@ impl RowScroll {
             .is_some_and(|laid| laid.places.first() == places.get(first));
         let reached = (scrolled && state.thumb != Thumb::Held) || let_go;
         let toward = asked.or_else(|| self.near().filter(|_| reached));
-        if let Some(earlier) = toward.filter(|_| current) {
-            first = moved(first, total, earlier);
+        if let Some(toward) = toward.filter(|_| current) {
+            first = moved(first, total, toward);
             state.first = places.get(first).copied().unwrap_or(0);
             // Pressed from further off than the two windows share.
             let shown = first..first + DRAWN;
@@ -295,17 +305,17 @@ impl RowScroll {
         state
             .laid
             .as_ref()
-            .filter(|laid| !laid.cut.1 && !self.more_below())
+            .filter(|laid| !laid.cut_newest && !self.more_below())
     }
 
-    /// The cut end the box is within its own height of: the start when true.
-    fn near(&self) -> Option<bool> {
+    /// The end of what is drawn the box is within its own height of.
+    fn near(&self) -> Option<End> {
         let near = self.handle.bounds().size.height;
         let above = -self.handle.offset().y;
         let below = self.handle.max_offset().y - above;
         match (above < near, below < near) {
-            (true, _) => Some(true),
-            (false, true) => Some(false),
+            (true, _) => Some(End::Start),
+            (false, true) => Some(End::Newest),
             (false, false) => None,
         }
     }
@@ -323,14 +333,14 @@ impl RowScroll {
         })
     }
 
-    /// Asks for the window toward the start when `earlier`, else the end.
-    fn ask(&self, earlier: bool) {
+    /// Asks for the window to move toward `end`.
+    fn ask(&self, end: End) {
         let mut state = self.state.borrow_mut();
         if state.reading.is_none() {
             state.reading = self.top(&state);
         }
         state.follows = false;
-        state.asked = Some(earlier);
+        state.asked = Some(end);
     }
 
     /// Goes to the newest row, and follows on from there.
@@ -344,7 +354,7 @@ impl RowScroll {
     /// Takes in `laid`, just laid out, and puts right a row `hold` did not
     /// find where it was put: the box itself moved in this frame, or a row
     /// over it grew. Whether it had to.
-    fn laid(&self, mut laid: Laid, hold: Option<Hold>) -> bool {
+    fn take_in(&self, mut laid: Laid, hold: Option<Hold>) -> bool {
         let mut offset = self.handle.offset();
         let mut wrong = false;
         laid.held = hold.is_none();
@@ -376,7 +386,7 @@ impl RowScroll {
     fn unsettled(&self, next: &Laid, row: usize) -> bool {
         self.state.borrow().laid.as_ref().is_none_or(|laid| {
             !laid.held
-                || laid.cut.0 != next.cut.0
+                || laid.cut_start != next.cut_start
                 || laid.places.get(..=row) != next.places.get(..=row)
         })
     }
@@ -441,7 +451,7 @@ impl Rows {
     /// arrived past the reader. The box is as tall as `body`, and gives way
     /// as it does.
     pub fn scrolled(self, body: Stateful<Div>, cx: &App) -> Div {
-        let (body, fresh) = self.laid(body, cx);
+        let (body, fresh) = self.parts(body, cx);
         div()
             .relative()
             .v_flex()
@@ -453,7 +463,7 @@ impl Rows {
 
     /// The rows a step apart in `body`, with what measures it after it; and
     /// what counts the ones that arrived past the reader, to stand over them.
-    pub(super) fn laid(
+    pub(super) fn parts(
         self,
         body: Stateful<Div>,
         cx: &App,
@@ -465,11 +475,11 @@ impl Rows {
         // one's differs.
         let edges = scroll.edges();
 
-        let step = |earlier: bool| {
-            let adds = moved(drawn.start, total, earlier).abs_diff(drawn.start);
-            let (id, which, cut) = match earlier {
-                true => ("rows-earlier", "earlier", Cut::earlier(drawn.start)),
-                false => ("rows-later", "later", Cut::more(total - drawn.end)),
+        let step = |end: End| {
+            let adds = moved(drawn.start, total, end).abs_diff(drawn.start);
+            let (id, which, cut) = match end {
+                End::Start => ("rows-earlier", "earlier", Cut::earlier(drawn.start).above()),
+                End::Newest => ("rows-later", "later", Cut::more(total - drawn.end)),
             };
             let scroll = scroll.clone();
             div()
@@ -478,12 +488,13 @@ impl Rows {
                 .min_w_0()
                 .child(
                     div().debug_selector(move || id.into()).flex_none().child(
+                        // Filled, since it starts its line.
                         action(id)
-                            .quiet(cx)
+                            .secondary()
                             .short()
                             .label(format!("Show {}", ROWS.count(adds, which)))
                             .on_click(move |_, window, _| {
-                                scroll.ask(earlier);
+                                scroll.ask(end);
                                 window.refresh();
                             }),
                     ),
@@ -498,12 +509,11 @@ impl Rows {
                 .into_any_element()
         };
         let mut children: Vec<AnyElement> = laid
-            .cut
-            .0
-            .then(|| step(true))
+            .cut_start
+            .then(|| step(End::Start))
             .into_iter()
             .chain(elements)
-            .chain(laid.cut.1.then(|| step(false)))
+            .chain(laid.cut_newest.then(|| step(End::Newest)))
             .enumerate()
             .map(|(i, row)| {
                 let row = div().w_full().min_w_0().child(row);
@@ -537,7 +547,7 @@ impl Rows {
             let scroll = scroll.clone();
             canvas(
                 move |_, window, cx| {
-                    if scroll.laid(laid, hold) || scroll.edges() != edges {
+                    if scroll.take_in(laid, hold) || scroll.edges() != edges {
                         // After this frame: a refresh asked for mid-draw is
                         // dropped.
                         window.defer(cx, |window, _| window.refresh());
@@ -560,31 +570,20 @@ impl Rows {
 /// What arrived past the reader, over the rows' foot so it moves none of
 /// them; pressed, it goes there.
 fn new_rows(count: usize, scroll: RowScroll, cx: &App) -> Div {
-    div()
-        .absolute()
-        .bottom_1()
-        .left_0()
-        .right_0()
-        .h_flex()
-        .justify_center()
-        .child(
-            // Opaque and lifted, so the rows under it cannot show through.
-            div()
-                .debug_selector(|| "rows-new".into())
-                .rounded(cx.palette().radius)
-                .bg(cx.palette().popover.alpha(1.))
-                .shadow(tokens::lift(cx))
-                .child(
-                    action("rows-new")
-                        .quiet(cx)
-                        .short()
-                        .label(ROWS.count(count, "new"))
-                        .on_click(move |_, window, _| {
-                            scroll.to_end();
-                            window.refresh();
-                        }),
-                ),
-        )
+    super::afloat(
+        action("rows-new")
+            .quiet(cx)
+            .short()
+            .label(ROWS.count(count, "new"))
+            .tooltip("Jump to the newest row")
+            .on_click(move |_, window, _| {
+                scroll.to_end();
+                window.refresh();
+            }),
+        cx,
+    )
+    .debug_selector(|| "rows-new".into())
+    .bottom_1()
 }
 
 #[cfg(test)]
