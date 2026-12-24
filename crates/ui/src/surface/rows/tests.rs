@@ -24,6 +24,7 @@ struct Page {
     end: usize,
     caps: bool,
     tall: Pixels,
+    wide: Pixels,
     /// How many presses a row took.
     pressed: Rc<Cell<usize>>,
 }
@@ -40,7 +41,7 @@ impl Render for Page {
                     move |_, _, _| pressed.set(pressed.get() + 1)
                 })
         });
-        let page = div().w(px(300.)).h(self.tall).flex().flex_col();
+        let page = div().w(self.wide).h(self.tall).flex().flex_col();
         match self.caps {
             true => page.child(crate::capped("box", rows, self.tall)),
             false => {
@@ -65,6 +66,7 @@ fn open(cx: &mut TestAppContext, total: usize, follows: bool, caps: bool) -> Dra
             end: total,
             caps,
             tall: px(200.),
+            wide: px(300.),
             pressed: Rc::default(),
         });
         page = Some(made.clone());
@@ -120,12 +122,20 @@ impl Drawn<'_> {
 
     /// The first row and how many are drawn.
     fn window(&mut self) -> (usize, usize) {
-        let places = self.page.read_with(self.cx, |page, _| page.places.clone());
-        let drawn: Vec<usize> = (0..places.len())
-            .filter(|ix| self.row(places[*ix]).is_some())
-            .collect();
-        assert!(drawn.windows(2).all(|two| two[1] == two[0] + 1));
-        (drawn[0], drawn.len())
+        self.page.read_with(self.cx, |page, _| {
+            let state = page.scroll.state.borrow();
+            let laid = state.laid.as_ref().expect("drawn");
+            let first = page.places.partition_point(|at| *at < laid.places[0]);
+            (first, laid.places.len())
+        })
+    }
+
+    /// How many of those were built.
+    fn built(&mut self) -> usize {
+        self.page.read_with(self.cx, |page, _| {
+            let state = page.scroll.state.borrow();
+            state.laid.as_ref().expect("drawn").built.len()
+        })
     }
 
     /// The row at the box's top edge, and where it stands.
@@ -198,7 +208,7 @@ fn every_row_is_reached_and_the_readers_never_jumps(cx: &mut TestAppContext) {
 fn the_control_at_a_cut_end_moves_the_window(cx: &mut TestAppContext) {
     let mut drawn = open(cx, 500, true, false);
     // To just past a box's height of the cut start, then a taller box.
-    while drawn.row(300).expect("drawn").top() < px(-230.) {
+    while drawn.row(300).is_none_or(|row| row.top() < px(-230.)) {
         drawn.notch(10.);
     }
     assert_eq!(drawn.window(), (300, DRAWN));
@@ -414,4 +424,35 @@ fn only_a_list_past_the_most_drawn_is_cut(cx: &mut TestAppContext) {
     drawn.total(DRAWN + 1);
     assert_eq!(drawn.window(), (1, DRAWN));
     assert_eq!(cut(&mut drawn), [true, false]);
+}
+
+/// Once each row's height is known, a frame builds those about to be seen and
+/// no more; at another width all of them are measured again.
+#[gpui::test]
+fn only_the_rows_about_to_be_seen_are_built(cx: &mut TestAppContext) {
+    for caps in [true, false] {
+        let mut drawn = open(cx, 500, true, caps);
+        assert_eq!(drawn.window(), (300, DRAWN));
+        for by in [0., 60., 60., 2_000., -60.] {
+            drawn.notch(by);
+            drawn.total(500);
+            let built = drawn.built();
+            assert!((5..=30).contains(&built), "{caps} {by}: {built} built");
+            let (row, _) = drawn.top();
+            for in_sight in row..row + 4 {
+                assert!(drawn.row(in_sight).is_some(), "{in_sight} is in sight");
+            }
+        }
+        drawn.page.update(drawn.cx, |page, cx| {
+            page.wide = px(180.);
+            cx.notify();
+        });
+        drawn.cx.run_until_parked();
+        drawn.total(500);
+        assert!(drawn.built() <= 30);
+        let fit = drawn
+            .page
+            .read_with(drawn.cx, |page, _| page.scroll.state.borrow().fit);
+        assert!(fit.0 <= px(180.), "{fit:?}");
+    }
 }
