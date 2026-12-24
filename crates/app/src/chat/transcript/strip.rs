@@ -5,9 +5,9 @@ use super::metrics::{
 };
 use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
-    detail_well, fold_box, fold_line, line_counts, show_more, working_text,
+    detail_well, fold_box, fold_line, show_more, working_text,
 };
-use super::tool::{diff_rows, rows_text};
+use super::tool::rows_text;
 use crate::chat::session::ChatSession;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -167,7 +167,7 @@ fn cluster_line(
                     .child(format!("{} stopped", summary.stopped)),
             )
         })
-        .children(line_counts(summary.added, summary.removed, cx))
+        .children(onehand_ui::line_counts(summary.added, summary.removed, cx))
         // **Only once the cluster has stopped.** While a step is still going
         // the number is the total of what has already settled, which is not
         // the elapsed time of anything a reader can see.
@@ -237,7 +237,7 @@ pub(in crate::chat) fn turn_summary(
                 .whitespace_nowrap()
                 .child(format!("{} files changed", changes.files.len())),
         )
-        .children(line_counts(changes.added, changes.removed, cx));
+        .children(onehand_ui::line_counts(changes.added, changes.removed, cx));
 
     let block = fold_box().child(head);
     if !open {
@@ -405,11 +405,11 @@ fn file_row(
                     .w(COUNTS_W)
                     .h_flex()
                     .justify_end()
-                    .children(line_counts(file.added, file.removed, cx)),
+                    .children(onehand_ui::line_counts(file.added, file.removed, cx)),
             )
         })
         .when(alone, |row| {
-            row.children(line_counts(file.added, file.removed, cx))
+            row.children(onehand_ui::line_counts(file.added, file.removed, cx))
         });
 
     if !open {
@@ -426,7 +426,7 @@ fn file_row(
     let fresh = file.verdict == FileVerdict::Added;
     let text = rows_text(&hunks, fresh);
     let mut budget = SUMMARY_DIFF;
-    let lines = diff_rows(&hunks, &mut budget, fresh, cx);
+    let lines = onehand_ui::diff_rows(&hunks, &mut budget, fresh, cx);
     let whole = (!text.is_empty()).then(|| text.join("\n"));
     div()
         .v_flex()

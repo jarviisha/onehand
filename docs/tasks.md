@@ -142,7 +142,7 @@ It opens in place of the boxes when a row's text is pressed:
   a vertical stepper (a dot per visit on a rail, a check once ended, its number ringed in `info`
   while it runs), a line per visit (the step, why it ended, when it started and how long), each
   opening onto what it kept or printed (last 60 lines) and the files changed between its marks with
-  added and removed lines. A file opens its line diff in the transcript's diff renderer, cut at 400
+  added and removed lines. A file opens its line diff, drawn as the transcript draws one, cut at 400
   lines; a binary file is listed but does not open. A visit under way says *In progress*; an open
   visit of a task not at work says *Cut off*, with no duration; one missing a mark says *No marks
   were pinned for this visit*; a failed read says *Reading the diff failed: <why>* in the warning
