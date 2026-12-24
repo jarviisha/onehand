@@ -89,7 +89,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   said nowhere: a desktop notice would repeat at each reconnection; a header mark or
   rate-limited notice would not.
 - **The keyboard reaches into the transcript in part**: a cluster's line takes Tab, other fold
-  lines and activity rows do not, and nothing does off screen, where an opened step also
+  lines and activity rows do not, and nothing does off screen, where an opened step
   forgets its scroll.
 - **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**: the removed one matched whole items and
