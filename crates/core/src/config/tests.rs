@@ -562,3 +562,19 @@ fn an_unchosen_motion_is_no_key() {
     let cfg: AppConfig = toml::from_str("reduce_motion = false").unwrap();
     assert_eq!(cfg.reduce_motion, Some(false));
 }
+
+/// The transcript's view reads back as it is written, among the bare keys, and
+/// a word nobody knows is the default rather than a config lost.
+#[test]
+fn the_transcripts_view_reads_back() {
+    let read = |text: &str| AppConfig::parse(text).unwrap().transcript;
+    assert_eq!(read(""), TranscriptView::Compact);
+    assert_eq!(read("transcript = \"sideways\"\n"), TranscriptView::Compact);
+    for view in TranscriptView::ALL {
+        let cfg = AppConfig {
+            transcript: view,
+            ..AppConfig::default()
+        };
+        assert_eq!(read(&toml::to_string_pretty(&cfg).unwrap()), view);
+    }
+}

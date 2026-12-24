@@ -12,10 +12,11 @@ use crate::shell::rig::{folder, nowhere, shell_on, shown_session, zoom_pane};
 use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext};
 use onehand_core::acp::{AcpEvent, Elicitation, PermissionOption, PermissionRequest, ToolKind};
 use onehand_core::config::PanelLayout;
+use onehand_core::config::TranscriptView;
 use onehand_core::workspace::Workspace;
 
 /// A window whose pane is at its least beside the narrowest rail, a session
-/// shown in it, and the agent's channel.
+/// shown in it in the Detailed view, and the agent's channel.
 pub(super) fn pane<'a>(
     name: &str,
     cx: &'a mut TestAppContext,
@@ -30,7 +31,14 @@ pub(super) fn pane<'a>(
     let (_, shell, cx) = shell_on(cx, dir.join("tasks"), vec![nowhere()], ws);
     let (_, events, requests) = shown_session(&shell, "/tmp".into(), nowhere(), cx);
     std::mem::forget(requests);
+    read_in(TranscriptView::Detailed, cx);
     (shell, events, cx)
+}
+
+/// Read every conversation in `view`, as the header's switch does.
+pub(super) fn read_in(view: TranscriptView, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| crate::saves::set_transcript(view, window, cx));
+    cx.run_until_parked();
 }
 
 fn option(id: &str, name: &str, kind: &str) -> PermissionOption {

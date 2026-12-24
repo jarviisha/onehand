@@ -69,24 +69,60 @@ pub fn cluster(
     held: Option<Held>,
     cx: &App,
 ) -> gpui::AnyElement {
-    let body = held.map(|held| {
-        let (start, end) = match held.narrow {
-            true => (CLUSTER_INSET_NARROW, CLUSTER_INSET_END_NARROW),
-            false => (CLUSTER_INSET, CLUSTER_INSET_END),
-        };
-        let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "held".into());
-        div()
-            .debug_selector(|| "cluster-box".into())
-            .w_full()
-            .min_w_0()
-            .pl(start)
-            .pr(end)
-            .child(onehand_ui::capped(key, held.rows, held.ceiling))
-    });
+    let body = held.map(|held| held.under(&id).debug_selector(|| "cluster-box".into()));
     fold_box()
         .child(cluster_line(plan, open, on_click, id, focus, cx))
         .children(body)
         .into_any_element()
+}
+
+/// A cycle's whole work: one line saying `words`, which opens into its rows,
+/// `held` to a ceiling as a cluster's are. Its words are said whole on a
+/// hover where they `can_be_cut`.
+#[allow(clippy::too_many_arguments)]
+pub fn block(
+    words: String,
+    open: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    can_be_cut: bool,
+    id: gpui::ElementId,
+    focus: &gpui::FocusHandle,
+    held: Option<Held>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let body = held.map(|held| held.under(&id).debug_selector(|| "block-box".into()));
+    let name = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "words".into());
+    let words = match can_be_cut {
+        true => onehand_ui::cut_name(name, words).into_any_element(),
+        false => div().min_w_0().truncate().child(words).into_any_element(),
+    };
+    let line = pressed_by_key(fold_line(id, open, cx), focus, cx)
+        .debug_selector(|| "block-line".into())
+        .on_click(on_click)
+        .child(words);
+    fold_box().child(line).children(body).into_any_element()
+}
+
+/// `line`, taking Tab as `focus`; Enter and Space press it, as they press any
+/// control.
+fn pressed_by_key(
+    line: gpui::Stateful<gpui::Div>,
+    focus: &gpui::FocusHandle,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let ring = cx.palette().ring;
+    line.track_focus(focus)
+        // The ring stands clear of the words, which stay where they are.
+        .mx(rems(-TIGHT_GAP.0))
+        .px(TIGHT_GAP)
+        .rounded(cx.palette().radius)
+        .focus_visible(move |line| {
+            line.shadow(vec![
+                gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring)
+                    .spread_radius(crate::tokens::BARE_RING_W)
+                    .inset(),
+            ])
+        })
 }
 
 /// An opened cluster's rows, and how they are held in the conversation.
@@ -95,6 +131,23 @@ pub struct Held {
     pub ceiling: gpui::Pixels,
     /// In a panel too narrow to spend much on the inset.
     pub narrow: bool,
+}
+
+impl Held {
+    /// The rows in their box, set in under the line `id`.
+    fn under(self, id: &gpui::ElementId) -> gpui::Div {
+        let (start, end) = match self.narrow {
+            true => (CLUSTER_INSET_NARROW, CLUSTER_INSET_END_NARROW),
+            false => (CLUSTER_INSET, CLUSTER_INSET_END),
+        };
+        let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "held".into());
+        div()
+            .w_full()
+            .min_w_0()
+            .pl(start)
+            .pr(end)
+            .child(onehand_ui::capped(key, self.rows, self.ceiling))
+    }
 }
 
 /// The collapsed line, which is also the control that opens the rows: the
@@ -115,22 +168,8 @@ fn cluster_line(
     // Beside the step in hand, what settled keeps its place and the running
     // words give way.
     let beside = words.in_hand.is_some() && !words.settled.is_empty();
-    let ring = cx.palette().ring;
-    fold_line(id, open, cx)
+    pressed_by_key(fold_line(id, open, cx), focus, cx)
         .debug_selector(|| "cluster-line".into())
-        // Enter and Space press it, as they press any control.
-        .track_focus(focus)
-        // The ring stands clear of the words, which stay where they are.
-        .mx(rems(-TIGHT_GAP.0))
-        .px(TIGHT_GAP)
-        .rounded(cx.palette().radius)
-        .focus_visible(move |line| {
-            line.shadow(vec![
-                gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring)
-                    .spread_radius(crate::tokens::BARE_RING_W)
-                    .inset(),
-            ])
-        })
         .on_click(move |event, window, cx| on_click(event, window, cx))
         .children(
             words.in_hand.map(|step| {
@@ -204,8 +243,8 @@ const RATIO_W: Rems = rems(3.);
 /// on. A file written three times is three entries up there and one row here,
 /// deliberately: the two are not the same list drawn twice.
 ///
-/// How long the turn took is not said here: the footer under its answer
-/// already says it.
+/// How long the turn took is not said here: the line over its work, or the
+/// footer under its answer, already says it.
 pub(in crate::chat) fn turn_summary(
     session: &Entity<ChatSession>,
     plan: &crate::chat::viewport::ChangePlan,

@@ -76,7 +76,6 @@ fn opening_a_group_leaves_the_space_above_it_alone() {
             sections: Vec::new(),
             going: false,
         }),
-        changes: None,
         open,
         // What the layout classifies an opened group as: a block's worth
         // of reading, which is what the run *after* it has to answer to.
@@ -85,6 +84,7 @@ fn opening_a_group_leaves_the_space_above_it_alone() {
         } else {
             RunKind::Compact
         },
+        ..Default::default()
     };
 
     assert_eq!(

@@ -83,6 +83,7 @@ gpui::actions!(
         ToggleWorkbenchVisibility,
         OpenSettings,
         SaveFile,
+        SwitchTranscript,
         ToggleTerminal,
         OpenNeovim,
         FocusComposer,

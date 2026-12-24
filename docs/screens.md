@@ -80,9 +80,9 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 
 Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs`, `crates/app/src/chat/pane/worker_band.rs`, `crates/core/src/chat/model/background.rs`
 
-- Left to right: the name; the dots menu; a spacer; the issue the conversation holds (*#42*, to
-  the Workbench); *N in background*; past conversations; *Close session* (only while a session
-  shows).
+- Left to right: the name; the dots menu; a spacer; *Compact* or *Detailed* (`Ctrl+T`; in a
+  narrow pane a row of the menu); the conversation's issue (*#42*, to the Workbench); *N in
+  background*; past conversations; *Close session*.
 - The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
   conversation*, refused mid-turn and while a run works there; *Restart the agent* and *Switch
   agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused
@@ -91,7 +91,7 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
   row stopping that item and never the turn; 12, then *N more*. When one ends the transcript keeps
   *Background work finished after 2m 14s: npm test*, an error, or *interrupted*.
 - Past conversations are not offered on a host session.
-- On a worker its standing comes first in that cluster: *<lead> is coordinating this worker* and
+- On a worker its standing comes next: *<lead> is coordinating this worker* and
   *Back to lead* (*Its lead*, no button, while the lead is another window's); once the person has
   sent it a prompt, *You hold this worker* and *Give back to the lead* while that is offered.
 - Over a page that names itself, no name and no dots menu; over a project's page, only the
@@ -277,7 +277,7 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
 - The nav, in order: Appearance, Workspace, Agents, Hosts, Projects, Connections, Shortcuts.
 - With no room for both, a row or a way in (*Project settings…*) shows the sub-page alone under
   *Settings* (back). Back shows the nav, the same row picked, the keyboard on Settings; Esc neither.
-- Appearance: the theme (*System*, *Light*, *Dark*) and *Reduce motion*.
+- Appearance: the theme (*System*, *Light*, *Dark*), the transcript's view and *Reduce motion*.
 - Projects: one project whose folder is here, a worker's row aside, picked by *Project*, the last
   picked while the window has it, else the first; also from a project's dots menu.
 - Then one box: *Check command*; *Build hosts*; *Routed commands*, its dialog suggesting those the
@@ -319,7 +319,7 @@ Where a setting lives is decided by whose it is; what it means stays in its feat
 
 | Whose it is | Its page | Kept in | Code |
 |---|---|---|---|
-| The person's, in every window and workspace: the theme, the agents, the hosts, the connections, a key | Appearance, Agents, Hosts, Connections, Shortcuts | `onehand.toml` | `crates/core/src/config.rs`, `crates/core/src/config/drive.rs` |
+| The person's, in every window and workspace: the theme, the transcript's view, the agents, the hosts, the connections, a key | Appearance, Agents, Hosts, Connections, Shortcuts | `onehand.toml` | `crates/core/src/config.rs`, `crates/core/src/config/drive.rs` |
 | One workspace's: its name | Workspace | the workspace's `onehand-workspace.toml` | `crates/core/src/config/workspace.rs`, `crates/core/src/workspace/drive.rs` |
 | One project's: the check command, build hosts, routed commands, the worktree folder | Projects | the project's `project.toml` | `crates/core/src/project/file.rs`, `crates/core/src/project/drive.rs` |
 | A project's board | Projects, the *Board* box | `board.toml` beside `project.toml` ([board.md](board.md#setting-it-up)) | `crates/core/src/board/file.rs` |

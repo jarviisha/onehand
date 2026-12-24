@@ -58,7 +58,7 @@ keeps no view state.
 
 | Application state | View state |
 |---|---|
-| a queued prompt, a card and its answer, a setting, a session's name, a run's step, the agent's picks | which sections, turns, tools and thoughts are open; scroll positions; focus; parsed markdown and decoded images |
+| a queued prompt, a card and its answer, a setting, a session's name, a run's step, the agent's picks | which sections, turns, blocks, tools and thoughts are open; scroll positions; focus; parsed markdown and decoded images |
 
 ### 4. The shape of a drive
 

@@ -899,6 +899,11 @@ impl UserMsg {
         Some(done.saturating_sub(sent))
     }
 
+    /// Whether onehand sent it, rather than the agent putting it in its turn.
+    pub fn is_sent(&self) -> bool {
+        self.sent_at.is_some()
+    }
+
     pub fn text(s: impl Into<String>) -> Self {
         Self {
             text: s.into(),

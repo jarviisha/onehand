@@ -84,6 +84,17 @@ pub(super) fn appearance_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     cx,
                 ))
                 .child(field(
+                    "Transcript",
+                    about("How a conversation shows the work of a turn"),
+                    crate::controls::transcript_views(
+                        "settings-transcript",
+                        onehand_ui::ControlSize::Tall,
+                        false,
+                        cx,
+                    ),
+                    cx,
+                ))
+                .child(field(
                     "Motion",
                     about("With it on, the shimmer over what runs and the spinners stand still"),
                     motion_toggle(handle, cx),

@@ -61,6 +61,8 @@ pub struct RowScroll {
 struct State {
     /// Kept at its end as rows arrive.
     follows: bool,
+    /// Opened that way.
+    followed: bool,
     /// The place of the first row drawn.
     first: usize,
     /// Where the list ended when the reader last had its end in sight; none
@@ -210,6 +212,7 @@ impl RowScroll {
             handle: ScrollHandle::new(),
             state: Rc::new(RefCell::new(State {
                 follows,
+                followed: follows,
                 ..State::default()
             })),
         }
@@ -228,9 +231,21 @@ impl RowScroll {
         }
     }
 
+    /// Whether the reader left the end it was opened to follow, by scrolling
+    /// up from it or by opening a row.
+    pub fn is_left(&self) -> bool {
+        let state = self.state.borrow();
+        state.followed && !state.follows
+    }
+
     /// How far it is scrolled, as a scroll handle says it.
     pub fn offset(&self) -> Point<Pixels> {
         self.handle.offset()
+    }
+
+    /// How tall the box last stood.
+    pub fn height(&self) -> Pixels {
+        self.handle.bounds().size.height
     }
 
     /// The rows this frame draws of `total` that only ever grow at their end,

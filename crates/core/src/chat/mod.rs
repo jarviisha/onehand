@@ -24,11 +24,12 @@ pub use drive::SessionDrive;
 pub use export::export_markdown;
 pub use model::{
     draft_blocker, fork_seed, ApplyOutcome, AskItem, AskPlace, AskRow, Away, BackgroundItem,
-    CardAbout, Chat, ChatItem, CutShort, ForkPoint, ForkSeed, KeptSettings, LastSaid, Level, Link,
-    Md, MdId, Meter, NoticeLevel, PermItem, Permissions, PlanItem, QueuedPrompt, Reply, Selector,
-    SelectorChoice, Standing, SubagentItem, SubagentState, SubmitBlock, SwitchKind, SwitchNote,
-    TermView, Thought, ToolItem, TranscriptItemId, TurnActivity, TurnAnswer, TurnEnding, UserAsk,
-    UserMsg, MAX_TERM_BYTES, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR,
+    CardAbout, Chat, ChatItem, CutShort, CycleParts, CycleState, CycleSummary, ForkPoint, ForkSeed,
+    KeptSettings, LastSaid, LastTest, Level, Link, Md, MdId, Meter, NoticeLevel, PermItem,
+    Permissions, PlanItem, QueuedPrompt, Reply, Selector, SelectorChoice, Standing, SubagentItem,
+    SubagentState, SubmitBlock, SwitchKind, SwitchNote, TermView, Thought, ToolItem,
+    TranscriptItemId, TurnActivity, TurnAnswer, TurnEnding, UserAsk, UserMsg, MAX_TERM_BYTES,
+    MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR,
 };
 pub use steps::cluster::{clusters, section_summary, Cluster};
 pub use steps::{

@@ -14,6 +14,7 @@ pub fn shown(control: &mut ControlDrive, value: &Value) {
         }
         Value::Appearance(_)
         | Value::ReduceMotion(_)
+        | Value::Transcript(_)
         | Value::Agents
         | Value::Hosts
         | Value::TelegramOn(_)

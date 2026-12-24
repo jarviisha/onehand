@@ -331,6 +331,9 @@ pub struct ChatPane {
     /// is silent: focus handed to an input that is not on screen leaves the
     /// window with nothing focused at all.
     composer_drawn: bool,
+    /// How wide the conversation was last drawn, which decides what its header
+    /// has room for.
+    width: Option<Rems>,
     /// When the turn on screen started, and the ticker keeping its clock true.
     ///
     /// **Stamped here because the model does not carry it.** A turn's start is
@@ -439,6 +442,7 @@ impl ChatPane {
                 composer_h: Default::default(),
                 cards_h: Default::default(),
                 composer_drawn: false,
+                width: None,
                 turn_began: None,
                 ticker: None,
             }
@@ -492,6 +496,20 @@ impl ChatPane {
     pub(crate) fn conversation_top(&self) -> gpui::ListOffset {
         let conv = self.active_conversation().expect("a conversation");
         conv.viewport.top()
+    }
+
+    /// The item the view of the conversation starts in, for a test.
+    #[cfg(test)]
+    pub(crate) fn conversation_item(&self) -> Option<onehand_core::chat::TranscriptItemId> {
+        self.active_conversation()?.viewport.item_at_top()
+    }
+
+    /// The room over the first row and the height the list knows that row by,
+    /// for a test.
+    #[cfg(test)]
+    pub(crate) fn conversation_first_row(&self) -> (gpui::Pixels, gpui::Pixels) {
+        let conv = self.active_conversation().expect("a conversation");
+        conv.viewport.first_row()
     }
 
     /// Whether the caret is in the composer, for a test.

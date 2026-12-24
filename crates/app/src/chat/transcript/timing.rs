@@ -4,11 +4,12 @@
 //! `cargo test --release -p onehand --lib -- --ignored --nocapture
 //! --test-threads=1 transcript::timing`.
 
-use super::strain_tests::{pane, say, step};
+use super::strain_tests::{pane, read_in, say, step};
 use crate::shell::Shell;
 use gpui::{Entity, TestAppContext, TestDispatcher, VisualTestContext, point, px, size};
 use onehand_core::acp::{AcpEvent, ToolCallUpdate, ToolContent, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
+use onehand_core::config::TranscriptView::{self, Compact, Detailed};
 use std::time::{Duration, Instant};
 
 type Events = futures::channel::mpsc::Sender<AcpEvent>;
@@ -88,6 +89,13 @@ fn turn(
     TranscriptItemId::Live(first)
 }
 
+/// Opens the work whose first step is `first`: its stretch, and the block of
+/// its turn, which its prompt began two items before.
+fn open(session: &mut crate::chat::session::ChatSession, first: TranscriptItemId) {
+    session.set_block_open(TranscriptItemId::Live(first.index() - 2), true);
+    session.set_activity_open(first, true);
+}
+
 fn with_session<R>(
     shell: &Entity<Shell>,
     cx: &mut VisualTestContext,
@@ -139,9 +147,12 @@ const MARGIN: f32 = 1262.;
 
 fn rig<'a>(
     name: &str,
+    view: TranscriptView,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Shell>, Events, &'a mut VisualTestContext) {
-    let (shell, events, cx) = pane(name, cx);
+    println!("timing {name}, {}", view.label());
+    let (shell, events, cx) = pane(&format!("{name}-{}", view.label()), cx);
+    read_in(view, cx);
     cx.simulate_resize(size(px(1280.), px(800.)));
     cx.run_until_parked();
     (shell, events, cx)
@@ -156,11 +167,9 @@ fn memory() -> u64 {
 }
 
 /// Two thousand items, everything closed.
-#[test]
-#[ignore = "a timing, run alone"]
-fn a_long_conversation() {
+fn a_long_conversation(view: TranscriptView) {
     let mut cx = real_text();
-    let (shell, mut events, cx) = rig("timing-long", &mut cx);
+    let (shell, mut events, cx) = rig("timing-long", view, &mut cx);
     while items(&shell, cx) < 2000 {
         turn(12, &shell, &mut events, cx);
     }
@@ -186,7 +195,7 @@ fn a_long_conversation() {
                 let session = crate::windows::session(uid, cx).expect("live");
                 let session = session.read(cx);
                 let at = Instant::now();
-                viewport.replan(session.chat(), 0, |_, d| d, |_, d| d, |_, d| d);
+                viewport.replan(session.chat(), view, 0, session);
                 replans.push(at.elapsed());
             });
         }
@@ -199,15 +208,13 @@ fn a_long_conversation() {
 
 /// One block of two hundred steps, ten of them opened, scrolled inside; then
 /// a command in it that goes on printing.
-#[test]
-#[ignore = "a timing, run alone"]
-fn one_open_block() {
+fn one_open_block(view: TranscriptView) {
     let mut cx = real_text();
-    let (shell, mut events, cx) = rig("timing-mixed", &mut cx);
+    let (shell, mut events, cx) = rig("timing-mixed", view, &mut cx);
     turn(12, &shell, &mut events, cx);
     let first = turn(200, &shell, &mut events, cx);
     with_session(&shell, cx, |session| {
-        session.set_activity_open(first, true);
+        open(session, first);
         for n in 0..10 {
             session.toggle_item(TranscriptItemId::Live(first.index() + n * 20), false);
         }
@@ -247,18 +254,36 @@ fn one_open_block() {
 }
 
 /// Ten turns with every block of two hundred steps open.
-#[test]
-#[ignore = "a timing, run alone"]
-fn several_open_blocks() {
+fn several_open_blocks(view: TranscriptView) {
     let mut cx = real_text();
-    let (shell, mut events, cx) = rig("timing-several", &mut cx);
+    let (shell, mut events, cx) = rig("timing-several", view, &mut cx);
     let firsts: Vec<_> = (0..10)
         .map(|_| turn(200, &shell, &mut events, cx))
         .collect();
     with_session(&shell, cx, |session| {
         for first in firsts {
-            session.set_activity_open(first, true);
+            open(session, first);
         }
     });
     scrolled("several", (MARGIN, 330.), STEP, FRAMES / 2, cx);
 }
+
+macro_rules! in_both_views {
+    ($($scenario:ident)*) => {$(
+        mod $scenario {
+            use super::*;
+            #[test]
+            #[ignore = "a timing, run alone"]
+            fn compact() {
+                super::$scenario(Compact);
+            }
+            #[test]
+            #[ignore = "a timing, run alone"]
+            fn detailed() {
+                super::$scenario(Detailed);
+            }
+        }
+    )*};
+}
+
+in_both_views! { a_long_conversation one_open_block several_open_blocks }

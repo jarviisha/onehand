@@ -2,6 +2,98 @@
 
 use super::*;
 
+/// What the reader has open: asked with what a thing does by itself, and
+/// answered with their own choice once they made one.
+pub trait Opened {
+    /// A cluster's steps, by its first.
+    fn cluster(&self, _anchor: TranscriptItemId, itself: bool) -> bool {
+        itself
+    }
+    fn item(&self, _at: TranscriptItemId, itself: bool) -> bool {
+        itself
+    }
+    /// The files a turn changed, by its prompt.
+    fn turn(&self, _anchor: TranscriptItemId, itself: bool) -> bool {
+        itself
+    }
+    /// A cycle's work, by what began the cycle.
+    fn block(&self, _anchor: TranscriptItemId, itself: bool) -> bool {
+        itself
+    }
+}
+
+/// The rows of a turn's `items` in Compact: each cycle's work as one block,
+/// and what it left to read under it.
+///
+/// A block is open while the agent works, and closes once it has answered.
+/// One whose end nothing tells stays open, since nothing says it is over; and
+/// so does one that ended without an answer, there being nothing under it to
+/// read instead, until the next prompt goes out: `newest` while none has.
+pub(super) fn plan_blocks(
+    chat: &Chat,
+    items: &[(TranscriptItemId, &ChatItem)],
+    newest: bool,
+    opened: &impl Opened,
+) -> Vec<RunPlan> {
+    use onehand_core::chat::{CycleState, Reply};
+    let (Some((first, _)), Some((last, _))) = (items.first(), items.last()) else {
+        return Vec::new();
+    };
+    let shown = |ids: &[TranscriptItemId]| -> Vec<(TranscriptItemId, &ChatItem)> {
+        ids.iter()
+            .filter_map(|&at| Some((at, item(chat, at)?)))
+            .filter(|(_, item)| !is_pinned(item))
+            .collect()
+    };
+    let mut out = Vec::new();
+    for cycle in chat.cycles(*first, *last) {
+        out.extend(plan_clusters(
+            chat,
+            &shown(cycle.began.as_slice()),
+            false,
+            opened,
+        ));
+        let (work, rest) = (shown(&cycle.work), shown(&cycle.rest));
+        let blocked = !work.is_empty();
+        if let Some((at, _)) = work.first() {
+            let anchor = cycle.began.unwrap_or(*at);
+            let going = cycle.state == CycleState::Running;
+            let itself = going
+                || cycle.state == CycleState::Unknown
+                || (newest && cycle.reply != Reply::Answer);
+            let open = opened.block(anchor, itself);
+            out.push(RunPlan {
+                members: work.iter().map(|(at, _)| *at).collect(),
+                block: Some(BlockPlan {
+                    anchor,
+                    // Closed, it is a line, and nothing in it is worked out.
+                    runs: match open {
+                        true => plan_clusters(chat, &work, !rest.is_empty(), opened),
+                        false => Vec::new(),
+                    },
+                    summary: cycle.summary,
+                    going,
+                }),
+                open,
+                kind: match open {
+                    true => RunKind::Block,
+                    false => RunKind::Compact,
+                },
+                ..RunPlan::default()
+            });
+        }
+        out.extend(
+            plan_clusters(chat, &rest, false, opened)
+                .into_iter()
+                .map(|run| RunPlan {
+                    under_block: blocked,
+                    ..run
+                }),
+        );
+    }
+    out
+}
+
 /// `addressed` split into its turns, a prompt opening each; what stands before
 /// the first prompt is one too.
 pub(super) fn turns_of(addressed: &[(TranscriptItemId, &ChatItem)]) -> Vec<std::ops::Range<usize>> {
@@ -106,7 +198,7 @@ pub(super) fn closing(
     chat: &Chat,
     turn: &[(TranscriptItemId, &ChatItem)],
     newest: bool,
-    is_open: &impl Fn(TranscriptItemId, bool) -> bool,
+    opened: &impl Opened,
 ) -> Option<RunPlan> {
     let anchor = turn
         .first()
@@ -120,16 +212,15 @@ pub(super) fn closing(
         .collect();
     let items: Vec<&ChatItem> = body.iter().filter_map(|&at| item(chat, at)).collect();
     onehand_core::chat::turn_changes(&items).map(|changes| RunPlan {
-        members: Vec::new(),
-        strip: None,
         changes: Some(ChangePlan {
             anchor,
             changes,
             body,
             opens_itself: newest,
         }),
-        open: is_open(anchor, newest),
+        open: opened.turn(anchor, newest),
         kind: RunKind::Compact,
+        ..RunPlan::default()
     })
 }
 
@@ -173,6 +264,8 @@ pub(super) fn draws_the_same(was: &RunPlan, now: &RunPlan) -> bool {
         // a one-line height for a row that has become a list of files.
         && was.changes.as_ref().map(|c| (c.anchor, &c.changes))
             == now.changes.as_ref().map(|c| (c.anchor, &c.changes))
+        && was.block.as_ref().map(|b| (b.going, &b.summary))
+            == now.block.as_ref().map(|b| (b.going, &b.summary))
 }
 
 /// Split a cluster into the stretches of one kind of work the frame lists.
@@ -224,6 +317,7 @@ pub fn is_pinned(item: &ChatItem) -> bool {
 pub fn is_record(chat: &Chat, run: &RunPlan) -> bool {
     run.strip.is_none()
         && run.changes.is_none()
+        && run.block.is_none()
         && matches!(run.members.as_slice(), [target] if matches!(
             item(chat, *target),
             Some(ChatItem::Permission(p)) if p.resolved.is_some()
@@ -254,8 +348,9 @@ pub(super) fn with_record_above(chat: &Chat, plan: &[Rc<RunPlan>], diverged: usi
 pub(super) fn single_kind(
     target: TranscriptItemId,
     item: &ChatItem,
-    open: &impl Fn(TranscriptItemId, bool) -> bool,
+    opened: &impl Opened,
 ) -> RunKind {
+    let open = |at, itself| opened.item(at, itself);
     match item {
         ChatItem::User(_) => RunKind::Prompt,
         ChatItem::Tool(tool) => {
@@ -280,22 +375,29 @@ pub(super) fn single_kind(
 /// **A running step is one of them, wherever it sits.** It is open while it
 /// runs and its output arrives into it, and an agent that hands work off
 /// writes on below it meanwhile, so it is not the tail and nothing about its
-/// run's plan moves as it grows.
+/// run's plan moves as it grows. So is an open block still worked in, which
+/// takes thoughts and steps in place.
 pub(super) fn card_runs(chat: &Chat, plan: &[Rc<RunPlan>], all: bool) -> Vec<usize> {
     use onehand_core::acp::ToolStatus;
     plan.iter()
         .enumerate()
         .filter(|(_, run)| {
-            run.members.iter().any(|t| match item(chat, *t) {
-                Some(ChatItem::Subagent(card)) => {
-                    all || card.state == onehand_core::chat::SubagentState::Working
-                }
-                Some(ChatItem::Tool(step)) => matches!(
-                    step.call.status,
-                    ToolStatus::Pending | ToolStatus::InProgress
-                ),
-                _ => false,
-            })
+            let block = run.block.as_ref();
+            if block.is_some_and(|block| run.open && (all || block.going)) {
+                return true;
+            }
+            // A closed block is one line, whatever goes on in it.
+            block.is_none()
+                && run.members.iter().any(|t| match item(chat, *t) {
+                    Some(ChatItem::Subagent(card)) => {
+                        all || card.state == onehand_core::chat::SubagentState::Working
+                    }
+                    Some(ChatItem::Tool(step)) => matches!(
+                        step.call.status,
+                        ToolStatus::Pending | ToolStatus::InProgress
+                    ),
+                    _ => false,
+                })
         })
         .map(|(ix, _)| ix)
         .collect()

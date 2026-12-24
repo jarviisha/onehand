@@ -8,8 +8,8 @@
 
 use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _, Window};
-use onehand_core::config::AppConfig;
 use onehand_core::config::drive::{self, Edit, Effect, Input, Signal, Value};
+use onehand_core::config::{AppConfig, TranscriptView};
 use onehand_ui::Overlays as _;
 use std::rc::Rc;
 
@@ -73,6 +73,12 @@ pub(crate) fn write_config<V: Clone + 'static>(
         .detach();
 }
 
+/// Read every conversation in `view`: shown at once and written after.
+pub(crate) fn set_transcript(view: TranscriptView, window: &mut Window, cx: &mut App) {
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.settings.set_transcript(view));
+    carry_settings(fx, window, cx);
+}
+
 /// Carry out what the settings' drive answers, in order, each once.
 ///
 /// A check's agent is held here until it comes up, fails or is called off:
@@ -93,6 +99,8 @@ pub(crate) fn carry_settings(fx: Vec<Effect>, window: &mut Window, cx: &mut App)
             Effect::Show(value @ (Value::TelegramOn(_) | Value::TelegramChats(_))) => {
                 crate::remote::shown(&value, cx)
             }
+            // Every open conversation reads the setting as it draws.
+            Effect::Show(Value::Transcript(_)) => cx.refresh_windows(),
             Effect::Show(Value::Agents | Value::Hosts) => {}
             Effect::Write { pending, edit } => {
                 let written = write_edit(&edit, cx);
