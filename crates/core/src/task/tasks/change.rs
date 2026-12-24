@@ -18,7 +18,7 @@ pub struct Seat {
     pub name: String,
     /// The folder it runs in, and each other its agent was given.
     pub folders: Vec<PathBuf>,
-    /// Its agent is at work.
+    /// Its agent is at work, or about to be.
     pub works: bool,
 }
 

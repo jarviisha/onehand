@@ -185,10 +185,11 @@ fn a_new_branch_in_a_worktree_is_recorded_for_no_issue() {
         ..split(path)
     };
     let _ = d.record_worktree(&a.id, was("/code/a-x"));
-    let _ = d.record_worktree(&a.id, was("/code/a-xy"));
+    // One of its own, though it stands inside the other.
+    let _ = d.record_worktree(&a.id, was("/code/a-x/wt"));
     let _ = d.record_worktree(&sub.id, was("/code/a-x/sub"));
     let made = Made {
-        top: "/code/a-x".into(),
+        folders: vec!["/code/a-x".into(), "/code/a-x/sub".into()],
         branch: "new".into(),
         start: crate::base::Point {
             name: "origin/main".into(),
@@ -208,7 +209,7 @@ fn a_new_branch_in_a_worktree_is_recorded_for_no_issue() {
         ..was(path)
     };
     let of = |id| d.get(id).unwrap().worktrees.clone();
-    assert_eq!(of(&a.id), [now("/code/a-x"), was("/code/a-xy")]);
+    assert_eq!(of(&a.id), [now("/code/a-x"), was("/code/a-x/wt")]);
     assert_eq!(of(&sub.id), [now("/code/a-x/sub")]);
 }
 
