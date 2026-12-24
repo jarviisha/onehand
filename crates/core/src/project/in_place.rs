@@ -11,6 +11,7 @@
 use super::split::{top_of, Unsettled};
 use crate::base::{self, Point, StartFrom};
 use crate::connector::Connector;
+use crate::editor::neovim::Neovim;
 use crate::git::branch::{branch_exists_blocking, current_branch_blocking, validate_branch};
 use crate::git::repo::repo_of_blocking;
 use crate::git::run::read_blocking;
@@ -29,6 +30,8 @@ pub struct Place {
     /// are in the same checkout is asked of git: a worktree can stand inside
     /// another and be none of it.
     pub folders: Vec<PathBuf>,
+    /// Every Neovim running here, in any window.
+    pub neovims: Vec<Neovim>,
     /// The files issues are kept in, of every project here: another may have
     /// a folder in the same checkout, and a session there.
     pub issues: Vec<PathBuf>,
@@ -112,6 +115,25 @@ pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Ma
     })
 }
 
+/// Why no new branch is checked out over `n` files of the checkout edited in
+/// the Workbench's editor and not saved, which git knows nothing of: the one
+/// thing asked here that only a front end sees.
+pub fn edited_refuses(n: usize) -> Option<String> {
+    unsaved_refuses(n, "")
+}
+
+fn unsaved_refuses(n: usize, by: &str) -> Option<String> {
+    match n {
+        0 => None,
+        1 => Some(format!(
+            "1 file from here is edited{by} and not saved: save or close it first"
+        )),
+        n => Some(format!(
+            "{n} files from here are edited{by} and not saved: save or close them first"
+        )),
+    }
+}
+
 /// Where `folder` is in the checkout at `top`, both read as git does; none
 /// for one elsewhere, gone, or in another checkout that stands inside this.
 fn under_blocking(top: &Path, folder: &Path) -> Result<Option<PathBuf>, String> {
@@ -163,11 +185,32 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
             ));
         }
     }
-    match held_blocking(place, &top)? {
-        // Its pull request is looked for by the branch checked out.
-        Some(number) => Err(format!(
+    // Its pull request is looked for by the branch checked out.
+    if let Some(number) = held_blocking(place, &top)? {
+        return Err(format!(
             "A session here is on issue #{number}: finish work on the issue first"
-        )),
+        ));
+    }
+    // Asked last: it goes on taking keys meanwhile.
+    let mut unsaved = 0;
+    for neovim in &place.neovims {
+        // One opened elsewhere is not asked: it could keep this waiting on
+        // something that has nothing to do with it.
+        if under_blocking(&top, &neovim.folder)?.is_some() {
+            for file in neovim.unsaved_blocking()? {
+                // Where it is to be written: through a link where the file
+                // is one, and the file may be a new one.
+                let file = std::fs::canonicalize(&file).unwrap_or(file);
+                let at = file.ancestors().skip(1).find(|at| at.is_dir());
+                unsaved += usize::from(match at {
+                    Some(at) => under_blocking(&top, at)?.is_some(),
+                    None => false,
+                });
+            }
+        }
+    }
+    match unsaved_refuses(unsaved, " in Neovim") {
+        Some(why) => Err(why),
         None => Ok(()),
     }
 }

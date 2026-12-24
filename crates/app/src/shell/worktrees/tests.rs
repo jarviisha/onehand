@@ -154,7 +154,7 @@ fn a_missing_worktree_folder_is_refused_in_the_form(cx: &mut TestAppContext) {
             let idx = shell.window.workspace.local_index(&main).unwrap();
             shell.begin_worktree(idx, window, cx);
             shell.worktree_branch.set_value("feat", window, cx);
-            shell.commit_worktree(cx);
+            shell.commit_worktree(window, cx);
         })
     });
     let gone = dir.join("gone");
@@ -162,7 +162,7 @@ fn a_missing_worktree_folder_is_refused_in_the_form(cx: &mut TestAppContext) {
     until(cx, |cx| {
         said = cx.update(|_, cx| {
             let shell = shell.read(cx);
-            shell.worktree_draft.as_ref().and_then(|d| d.error.clone())
+            shell.split.form().and_then(|d| d.error.clone())
         });
         said.is_some()
     });

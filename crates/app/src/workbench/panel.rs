@@ -225,6 +225,13 @@ impl Workbench {
             .sum()
     }
 
+    /// Every Neovim the modes keep running.
+    pub fn neovims(&self, cx: &App) -> Vec<onehand_workbench::Neovim> {
+        (self.modes.iter())
+            .flat_map(|mode| mode.neovims(cx))
+            .collect()
+    }
+
     /// Every process the modes keep running, each with what it is called.
     pub fn processes(&self, cx: &App) -> Vec<onehand_core::git::worktree::removal::Process> {
         self.modes

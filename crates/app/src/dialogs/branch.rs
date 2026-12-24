@@ -40,15 +40,21 @@ const RENAMING_BRANCH: &str = "The branch is being renamed";
 /// another is picked.
 pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.worktree_branch().clone();
-    let Some(draft) = shell.worktree_draft() else {
+    let Some(draft) = shell.split_form() else {
         return Dialog::new(cx);
     };
-    let (label, error, busy) = (draft.label.clone(), draft.error.clone(), draft.busy);
-    let fetching = draft.fetching.is_some();
+    let (label, error, busy) = (
+        draft.label.clone(),
+        draft.error.clone(),
+        draft.press.under_way(),
+    );
+    let fetching = draft.press.settling();
+    let rule = crate::projects::start_from(&draft.root, cx);
+    let from = draft.start_from(rule.clone());
     let way = draft.way.as_ref().map(WayOn::label);
     let choices = draft.bases.clone().unwrap_or_else(Choices::unread);
     // What is here already is not fetched, though it can be called off too.
-    let waits = fetching && choices.fetched(&draft.start_from(cx)).is_some();
+    let waits = fetching && choices.fetched(&from).is_some();
     // What the form is, under its field's label what it makes, and why its
     // buttons refuse while git works.
     let (title, about, act, making) = match &draft.here {
@@ -91,8 +97,8 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         id: "worktree-base",
         size: onehand_ui::ControlSize::Short,
         choices,
-        rule: crate::projects::start_from(&draft.root, cx),
-        from: draft.start_from(cx),
+        rule,
+        from,
         fetching,
         refused: working,
     };
@@ -109,7 +115,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             cx.entity().downgrade(),
             !busy && named,
             vec![input.focus_handle(cx)],
-            |shell, _, cx| shell.commit_worktree(cx),
+            |shell, window, cx| shell.commit_worktree(window, cx),
         ))
         .content(move |content, window, cx: &mut App| {
             let body = div()
@@ -158,7 +164,9 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                             .w_full()
                             .child(onehand_ui::problem_line(why, cx))
                             .children(way.clone().map(|label| {
-                                way_on(label, &handle, |shell, _, cx| shell.take_worktree_way(cx))
+                                way_on(label, &handle, |shell, window, cx| {
+                                    shell.take_worktree_way(window, cx)
+                                })
                             })),
                     )
                 });
@@ -192,11 +200,11 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                 let why = working.or((!named).then_some("Name the branch first"));
                 match why {
                     Some(why) => create.refuses(Some(why)),
-                    None => {
-                        create.on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
-                            shell.commit_worktree(cx);
-                        }))
-                    }
+                    None => create.on_click(cx.listener(
+                        |shell: &mut Shell, _: &ClickEvent, window, cx| {
+                            shell.commit_worktree(window, cx);
+                        },
+                    )),
                 }
             })
             // A third action, at the footer's start, apart from the two

@@ -22,7 +22,7 @@
 pub mod drive;
 pub mod files;
 pub mod history;
-mod launch;
+pub mod launch;
 pub mod marks;
 pub mod queue;
 pub mod rooms;

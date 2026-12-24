@@ -1,4 +1,3 @@
-use super::drafts::answered;
 use super::settings_page::apply_appearance;
 use super::{CloseGuard, FocusedPanel, Shell, init_keymap};
 use crate::chat::ChatPane;
@@ -464,9 +463,7 @@ impl Shell {
             window,
             cx,
             |shell: &mut Self, _, _, cx| {
-                if let Some(draft) = shell.worktree_draft.as_mut() {
-                    draft.answered();
-                }
+                shell.split.typed();
                 cx.notify();
             },
         )
@@ -477,7 +474,9 @@ impl Shell {
         // The complaint above the field is about a name the user has started
         // replacing, so it goes on the first keystroke that replaces it.
         onehand_ui::on_typed_in(&branch_input, window, cx, |shell: &mut Self, _, _, cx| {
-            answered(&mut shell.branch_draft);
+            if let Some(draft) = &mut shell.branch_draft {
+                draft.error = None;
+            }
             cx.notify();
         })
         .detach();
@@ -496,7 +495,7 @@ impl Shell {
             page_starts: Default::default(),
             page_waits: Default::default(),
             page_owed: Default::default(),
-            page_fetches: Default::default(),
+            page_asks: Default::default(),
             settings_focus: cx.focus_handle(),
             keymap_editor: cx.new(|cx| crate::keymap::Editor::new(window, cx)),
             settings_view: {
@@ -512,7 +511,7 @@ impl Shell {
             rename_input: onehand_ui::TextBox::new(window, cx, |b| {
                 b.placeholder("What this conversation is about")
             }),
-            worktree_draft: None,
+            split: Default::default(),
             branch_draft: None,
             host_project: None,
             host_waits: Default::default(),
@@ -531,6 +530,7 @@ impl Shell {
             board_refused: None,
             board_level: None,
             workflow_launcher: None,
+            launch: Default::default(),
             branch_input,
             worktree_branch,
             dock,

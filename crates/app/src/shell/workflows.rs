@@ -4,10 +4,11 @@
 use super::Shell;
 use crate::state::Shared;
 use gpui::{Context, SharedString, Window};
-use onehand_core::base::{self, Choices, Kept, Refusal, StartFrom, UnderWay};
+use onehand_core::base::{self, Choices, StartFrom};
 use onehand_core::git::repo;
 use onehand_core::preflight;
 use onehand_core::task::drive::Lane;
+use onehand_core::task::launch::drive::{Effect as LaunchEffect, LaunchDrive};
 use onehand_core::task::tasks::{Begin, SESSION_NOT_STARTED};
 use onehand_core::task::{Launch, Task};
 use onehand_core::workflow::{Brief, Failure, Setup, Template};
@@ -24,30 +25,12 @@ pub struct WorkflowLauncher {
     pub title: onehand_ui::TextBox,
     pub body: onehand_ui::TextArea,
     pub instructions: onehand_ui::TextArea,
-    /// Why the last press of *Run* did not start anything.
-    pub error: Option<String>,
-    /// What a person picked for its new branch to start from; `None` for
-    /// what the project says.
-    pub from: Option<StartFrom>,
-    /// The last copy of the branch that could not be fetched, to start from
-    /// when the person says so.
-    pub kept: Option<Kept>,
-    /// What the last press of *Run* is still doing.
-    pub starting: Option<Starting>,
     /// The preview of what the run starts with is open.
     pub preview: bool,
     /// Whether the project is in git, the forge serving it and its place,
     /// `None` while they are being found out; the cached git status cannot
     /// say, since it is empty until its first read lands.
     pub ground: Option<Ground>,
-}
-
-/// What a start on a worktree does before its run is kept.
-pub enum Starting {
-    /// The branch it starts from is being fetched, which can be called off.
-    Fetching(UnderWay),
-    /// Its worktree is being made, which cannot.
-    Cutting,
 }
 
 /// What the launcher learns of its project off the UI loop.
@@ -63,6 +46,11 @@ pub struct Ground {
 impl Shell {
     pub fn workflow_launcher(&self) -> Option<&WorkflowLauncher> {
         self.workflow_launcher.as_ref()
+    }
+
+    /// How the launcher's *Run* goes.
+    pub fn launch(&self) -> &LaunchDrive {
+        &self.launch
     }
 
     /// Put the launcher up for the project on screen.
@@ -125,6 +113,7 @@ impl Shell {
             b.placeholder("Optional: asked of every step")
         });
         title.focus(window, cx);
+        self.launch.open(root.clone());
         self.workflow_launcher = Some(WorkflowLauncher {
             root,
             project: project.to_string(),
@@ -132,10 +121,6 @@ impl Shell {
             title,
             body,
             instructions,
-            error: None,
-            from: None,
-            kept: None,
-            starting: None,
             preview: false,
             ground: None,
         });
@@ -175,12 +160,10 @@ impl Shell {
     }
 
     pub fn pick_workflow_template(&mut self, template: usize, cx: &mut Context<Self>) {
-        if let Some(launcher) =
-            (self.workflow_launcher.as_mut()).filter(|launcher| launcher.starting.is_none())
+        if let Some(launcher) = self.workflow_launcher.as_mut()
+            && self.launch.picks_workflow()
         {
             launcher.template = template;
-            launcher.error = None;
-            launcher.kept = None;
         }
         cx.notify();
     }
@@ -194,14 +177,7 @@ impl Shell {
 
     /// Start the launcher's new branch from `from`, for this run alone.
     pub fn pick_workflow_base(&mut self, from: StartFrom, cx: &mut Context<Self>) {
-        // What is being fetched for a start is what it was asked for.
-        if let Some(launcher) =
-            (self.workflow_launcher.as_mut()).filter(|launcher| launcher.starting.is_none())
-        {
-            launcher.from = Some(from);
-            launcher.kept = None;
-            launcher.error = None;
-        }
+        self.launch.pick_base(from);
         cx.notify();
     }
 
@@ -209,33 +185,22 @@ impl Shell {
     /// project says.
     pub fn workflow_base(&self, cx: &gpui::App) -> Option<StartFrom> {
         let launcher = self.workflow_launcher.as_ref()?;
-        let picked = launcher.from.clone();
+        let picked = self.launch.from().cloned();
         Some(picked.unwrap_or_else(|| crate::projects::start_from(&launcher.root, cx)))
     }
 
     /// Start the launcher's run from the last copy a failed fetch offered.
     pub fn commit_workflow_from_kept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let kept = (self.workflow_launcher.as_mut()).and_then(|launcher| launcher.kept.take());
-        if let Some(kept) = kept {
-            self.pick_workflow_base(StartFrom::Kept(kept), cx);
+        if self.launch.take_kept() {
             self.commit_workflow(window, cx);
         }
     }
 
-    /// Put the launcher away. While its branch is fetched that is called off
-    /// and the launcher stays, as it was written; while its worktree is made
-    /// nothing is: that cannot be called back, and a run with nowhere to
-    /// report would be a folder made for nothing.
-    pub fn cancel_workflow(&mut self, cx: &mut Context<Self>) {
-        let Some(launcher) = self.workflow_launcher.as_mut() else {
-            return;
-        };
-        match launcher.starting {
-            Some(Starting::Cutting) => return,
-            Some(Starting::Fetching(_)) => launcher.starting = None,
-            None => self.workflow_launcher = None,
-        }
-        cx.notify();
+    /// Put the launcher away, or call its fetch off, the launcher staying as
+    /// it was written.
+    pub fn cancel_workflow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let fx = self.launch.cancel();
+        self.carry_launch(fx, window, cx);
     }
 
     /// What the preflight finds of the run the launcher describes.
@@ -340,127 +305,76 @@ impl Shell {
         let Some(launcher) = self.workflow_launcher.as_ref() else {
             return;
         };
-        let (busy, root) = (launcher.starting.is_some(), launcher.root.clone());
-        let launch = match self.described(launcher, cx) {
-            Ok(launch) => launch,
-            Err(why) => {
-                if let Some(launcher) = self.workflow_launcher.as_mut() {
-                    launcher.error = Some(why);
-                }
-                cx.notify();
-                return;
-            }
-        };
-        if busy {
-            return;
-        }
-        if !launch.cuts() {
-            self.workflow_launcher = None;
-            return self.start_launch(launch, window, cx);
-        }
-        let from = self.workflow_base(cx).unwrap_or_default();
-        let going = UnderWay::default();
-        let flag = going.flag();
-        if let Some(launcher) = self.workflow_launcher.as_mut() {
-            launcher.starting = Some(Starting::Fetching(going));
-            launcher.error = None;
-            launcher.kept = None;
-        }
-        cx.notify();
-        cx.spawn_in(window, async move |shell, cx| {
-            let settled = {
-                let (root, flag) = (root.clone(), flag.clone());
-                cx.background_executor()
-                    .spawn(async move {
-                        let forges = crate::features::connectors();
-                        base::settle_blocking(&root, &from, forges, &flag)
-                    })
-                    .await
-            };
-            let _ = shell.update_in(cx, |shell: &mut Self, window, cx| {
-                // Only for the press it was: one called off, and pressed
-                // again since, answers for itself.
-                let Some(launcher) = (shell.workflow_launcher.as_ref()).filter(
-                    |l| matches!(&l.starting, Some(Starting::Fetching(on)) if on.is(&flag)),
-                ) else {
-                    return;
-                };
-                // What was written while it was fetched is what runs.
-                let described = shell.described(launcher, cx);
-                let (starting, why, kept) = match (settled, described) {
-                    (Ok(start), Ok(launch)) => {
-                        shell.cut_for_launch(root, launch, start, window, cx);
-                        (Some(Starting::Cutting), None, None)
-                    }
-                    (Ok(_), Err(why)) => (None, Some(why), None),
-                    (Err(why), _) => {
-                        let said = why.to_string();
-                        let kept = match why {
-                            Refusal::NotFetched { kept, .. } => kept.map(|kept| *kept),
-                            Refusal::NoBase | Refusal::CalledOff | Refusal::Other(_) => None,
-                        };
-                        (None, Some(said), kept)
-                    }
-                };
-                if let Some(launcher) = shell.workflow_launcher.as_mut() {
-                    launcher.starting = starting;
-                    launcher.error = why;
-                    launcher.kept = kept;
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+        let described = self.described(launcher, cx);
+        let rule = crate::projects::start_from(&launcher.root, cx);
+        let fx = self.launch.commit(described, rule);
+        self.carry_launch(fx, window, cx);
     }
 
-    /// Cut the worktree of `launch`, on the project at `root`, at `start`,
-    /// then start its run there.
-    fn cut_for_launch(
-        &mut self,
-        root: PathBuf,
-        launch: Launch,
-        start: base::Point,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let title = launch.title().to_string();
-        // In the project's worktree folder, set on its page.
-        let parent = crate::projects::worktree_parent(&root, cx);
-        cx.spawn_in(window, async move |shell, cx| {
-            let made = {
-                let root = root.clone();
-                cx.background_executor()
-                    .spawn(async move {
-                        let forges = crate::features::connectors();
-                        let parent = parent.as_deref();
-                        onehand_core::task::cut_blocking(&root, &title, parent, forges, start)
+    /// Carry out what the launcher's drive answered.
+    fn carry_launch(&mut self, fx: Vec<LaunchEffect>, window: &mut Window, cx: &mut Context<Self>) {
+        for effect in fx {
+            match effect {
+                LaunchEffect::Settle { root, from, stop } => cx
+                    .spawn_in(window, async move |shell, cx| {
+                        let asked = stop.clone();
+                        let settled = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let forges = crate::features::connectors();
+                                base::settle_blocking(&root, &from, forges, &asked)
+                            })
+                            .await;
+                        let _ = shell.update_in(cx, |shell: &mut Self, window, cx| {
+                            let Some(launcher) = shell.workflow_launcher.as_ref() else {
+                                return;
+                            };
+                            let described = shell.described(launcher, cx);
+                            let fx = shell.launch.settled(&stop, settled, described);
+                            shell.carry_launch(fx, window, cx);
+                        });
                     })
-                    .await
-            };
-            let _ = shell.update_in(cx, |shell: &mut Self, window, cx| match made {
-                Ok(cut) => {
-                    shell.workflow_launcher = None;
-                    let project = crate::projects::record_cut(&root, &cut, launch.issue(), cx);
-                    let (_, fx) = shell
+                    .detach(),
+                LaunchEffect::Cut {
+                    root,
+                    launch,
+                    start,
+                } => {
+                    let (at, title) = (root.clone(), launch.title().to_string());
+                    // In the project's worktree folder, set on its page.
+                    let parent = crate::projects::worktree_parent(&root, cx);
+                    cx.spawn_in(window, async move |shell, cx| {
+                        let cut = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let forges = crate::features::connectors();
+                                let parent = parent.as_deref();
+                                onehand_core::task::cut_blocking(&at, &title, parent, forges, start)
+                            })
+                            .await;
+                        let _ = shell.update_in(cx, |shell: &mut Self, window, cx| {
+                            let fx = shell.launch.cut(root, *launch, cut);
+                            shell.carry_launch(fx, window, cx);
+                        });
+                    })
+                    .detach()
+                }
+                LaunchEffect::Close => self.workflow_launcher = None,
+                LaunchEffect::Keep { root, cut, issue } => {
+                    let project = crate::projects::record_cut(&root, &cut, issue.as_ref(), cx);
+                    let (_, fx) = self
                         .window
                         .workspace
-                        .keep_project(cut.dir.clone(), project.as_ref());
-                    shell.carry_workspace(fx, window, cx);
-                    let launch = launch.on_worktree(cut);
-                    shell.start_launch(launch, window, cx);
+                        .keep_project(cut.dir, project.as_ref());
+                    self.carry_workspace(fx, window, cx);
                 }
-                // The launcher stays up with what was written in it, and the
-                // failure is said once.
-                Err(why) => {
-                    if let Some(launcher) = shell.workflow_launcher.as_mut() {
-                        launcher.starting = None;
-                    }
-                    window.toast(crate::toast::failed("Making the worktree", why), cx);
-                    cx.notify();
+                LaunchEffect::Start(launch) => self.start_launch(*launch, window, cx),
+                LaunchEffect::NotCut(why) => {
+                    window.toast(crate::toast::failed("Making the worktree", why), cx)
                 }
-            });
-        })
-        .detach();
+            }
+        }
+        cx.notify();
     }
 
     /// Keep the new task `launch` describes, then ask for its place: kept

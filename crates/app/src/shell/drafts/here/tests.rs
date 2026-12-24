@@ -36,7 +36,7 @@ fn form(up: &mut Up, folder: &std::path::Path, branch: &str) {
     let shell = up.shell.clone();
     until(up.cx, |cx| {
         cx.update(|_, cx| {
-            let draft = shell.read(cx).worktree_draft.as_ref().expect("up");
+            let draft = shell.read(cx).split.form().expect("up");
             draft.bases.is_some()
         })
     });
@@ -46,7 +46,7 @@ fn form(up: &mut Up, folder: &std::path::Path, branch: &str) {
 fn made(up: &mut Up) {
     let shell = up.shell.clone();
     until(up.cx, |cx| {
-        cx.update(|_, cx| match shell.read(cx).worktree_draft.as_ref() {
+        cx.update(|_, cx| match shell.read(cx).split.form() {
             Some(draft) => {
                 assert_eq!(draft.error, None);
                 false
@@ -77,9 +77,9 @@ fn a_new_branch_takes_the_place_of_the_one_there(cx: &mut TestAppContext) {
     rig::git(&wt, &["commit", "-q", "--allow-empty", "-m", "done"]);
     let (uid, _events, _requests) = shown_session(&up.shell, wt.clone(), nowhere(), up.cx);
     form(&mut up, &wt, "feat/y");
-    up.act(|shell, _, cx| {
+    up.act(|shell, window, cx| {
         assert_eq!(shell.open_here(&wt, cx).sessions, 1);
-        shell.commit_worktree(cx)
+        shell.commit_worktree(window, cx)
     });
     made(&mut up);
     assert_eq!(on(&wt), "feat/y");
@@ -112,14 +112,14 @@ fn an_agent_at_work_there_refuses_it(cx: &mut TestAppContext) {
     let origin = origin.to_str().unwrap();
     rig::git(&up.main, &["remote", "set-url", "origin", "/nowhere"]);
     form(&mut up, &wt, "feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     let said = up.refused();
     assert!(said.contains("is still working here"), "{said}");
     assert_eq!(on(&wt), "w");
     rig::git(&up.main, &["remote", "set-url", "origin", origin]);
     turn(&mut events);
     up.cx.run_until_parked();
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     made(&mut up);
     assert_eq!(on(&wt), "feat/y");
 }
@@ -131,7 +131,7 @@ fn one_refused_changes_nothing_and_lets_the_checkout_go(cx: &mut TestAppContext)
     let (uid, _events, _requests) = shown_session(&up.shell, wt.clone(), nowhere(), up.cx);
     std::fs::write(wt.join("new.txt"), "new").unwrap();
     form(&mut up, &wt, "feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     let said = up.refused();
     assert!(said.contains("not committed"), "{said}");
     assert_eq!(on(&wt), "w");
@@ -166,7 +166,7 @@ fn fetched(up: &mut Up) {
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let script = script.to_str().unwrap();
     rig::git(&up.main, &["config", "remote.origin.uploadpack", script]);
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     step_until(up, || there.exists());
 }
 
@@ -207,7 +207,7 @@ fn a_file_edited_there_and_not_saved_refuses_it(cx: &mut TestAppContext) {
     assert_eq!(up.refused(), UNSAVED);
     assert_eq!(on(&wt), "w");
     rig::git(&up.main, &["remote", "set-url", "origin", "/nowhere"]);
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     assert_eq!(up.refused(), UNSAVED);
 }
 
@@ -231,11 +231,11 @@ fn cancel_calls_its_fetch_off_and_switches_nothing(cx: &mut TestAppContext) {
     fetched(&mut up);
     up.act(|shell, _, cx| {
         shell.cancel_worktree(cx);
-        assert!(!shell.worktree_draft.as_ref().expect("still up").busy);
+        assert!(!shell.split.form().expect("still up").press.under_way());
     });
     up.settle();
     assert_eq!(on(&wt), "w");
-    up.act(|shell, _, _| assert_eq!(shell.worktree_draft.as_ref().unwrap().error, None));
+    up.act(|shell, _, _| assert_eq!(shell.split.form().unwrap().error, None));
 }
 
 /// The window closed while git switches: it is recorded all the same. Until
@@ -244,12 +244,12 @@ fn cancel_calls_its_fetch_off_and_switches_nothing(cx: &mut TestAppContext) {
 fn one_whose_window_closes_meanwhile_is_recorded(cx: &mut TestAppContext) {
     let (mut up, wt) = up("here-closed", 917_011, MadeBy::Split, cx);
     form(&mut up, &wt, "feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     step_until(&mut up, || on(&wt) == "feat/y");
     assert_eq!(up.worktrees()[0].branch, "w", "not kept yet");
     up.act(|shell, window, cx| {
         shell.cancel_worktree(cx);
-        assert!(shell.worktree_draft.as_ref().expect("still up").busy);
+        assert!(shell.split.form().expect("still up").press.under_way());
         window.remove_window();
     });
     let main = up.main.clone();
@@ -265,7 +265,7 @@ fn a_base_out_of_reach_starts_from_the_copy_the_person_takes(cx: &mut TestAppCon
     let (mut up, wt) = up("here-away", 917_006, MadeBy::Split, cx);
     up.away();
     form(&mut up, &wt, "feat/y");
-    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    up.act(|shell, window, cx| shell.commit_worktree(window, cx));
     let said = up.refused();
     assert!(said.starts_with("origin/main could not"), "{said}");
     up.press("way-on");
@@ -281,7 +281,7 @@ fn the_form_opens_only_on_a_persons_worktree(cx: &mut TestAppContext) {
     for folder in [&main, &wt] {
         up.act(|shell, window, cx| {
             shell.begin_branch_here(folder, window, cx);
-            assert!(shell.worktree_draft.is_none());
+            assert!(shell.split.form().is_none());
         });
     }
 }
@@ -341,14 +341,17 @@ fn a_long_branch_stays_inside_the_form(cx: &mut TestAppContext) {
     let (mut up, wt) = up("here-long", 917_009, MadeBy::Split, cx);
     let (_uid, _events, _requests) = shown_session(&up.shell, wt.clone(), nowhere(), up.cx);
     form(&mut up, &wt, "feat/y");
+    let main = up.main.clone();
     for branch in [
         strain::SHORT.to_string(),
         strain::long(),
         strain::unbroken(),
     ] {
         up.act(|shell, _, cx| {
-            let draft = shell.worktree_draft.as_mut().unwrap();
-            draft.here.as_mut().unwrap().1 = branch;
+            let form = shell.split.form().unwrap();
+            let (top, mut on) = (form.top.clone(), form.bases.clone().unwrap());
+            on.current = Some(branch);
+            shell.split.read(&main, Some(&wt), top, on);
             cx.notify();
         });
         for width in [strain::NARROWEST, px(1400.)] {
