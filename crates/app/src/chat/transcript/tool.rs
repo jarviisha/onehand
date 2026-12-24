@@ -16,7 +16,6 @@ use gpui::{
 use onehand_core::acp::{ToolContent, ToolKind, ToolStatus};
 use onehand_core::chat::activity;
 use onehand_core::chat::{ToolItem, TranscriptItemId};
-use onehand_core::diff::Row as DiffRow;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -25,7 +24,6 @@ use std::path::Path;
 mod command;
 mod diff;
 pub(super) use command::{CommandBlock, command_cwd};
-pub(crate) use diff::rows_text;
 use diff::{diff_detail, diff_text};
 
 /// Less than a pixel left to scroll is the scroller's rounding, not more text

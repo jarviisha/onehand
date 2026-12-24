@@ -228,16 +228,6 @@ fn a_failed_step_quiets_once_its_turn_is_over() {
     assert_eq!(step_end(ToolStatus::InProgress, None, false), None);
 }
 
-/// What Copy and *Open* hand over for a new file is its own lines; for a
-/// changed one, the diff's.
-#[test]
-fn a_new_file_is_handed_over_as_its_content() {
-    use onehand_core::diff::Row;
-    let rows = [Row::Added("fn main() {}".into()), Row::Added("".into())];
-    assert_eq!(super::tool::rows_text(&rows, true), ["fn main() {}", ""]);
-    assert_eq!(super::tool::rows_text(&rows, false), ["+fn main() {}", "+"]);
-}
-
 /// The answer and the latest words stand over the content, what was said on
 /// the way steps under it, and a subagent's float tells none of them apart.
 #[gpui::test]

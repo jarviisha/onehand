@@ -24,6 +24,7 @@ impl Render for Folds {
             .child(
                 fold_row("folds", &self.focus, "word ".repeat(30))
                     .detail("why it ran")
+                    .tip(vec!["its name whole".into()])
                     .time("2h ago")
                     .toggles(
                         false,
@@ -145,4 +146,18 @@ fn a_fold_rows_detail_takes_the_room_left(cx: &mut TestAppContext) {
         drawn >= whole,
         "the detail is cut to {drawn:?} under its {whole:?}"
     );
+}
+
+/// A name the row cuts is said whole on a hover.
+#[gpui::test]
+fn a_fold_rows_tip_shows_on_a_hover(cx: &mut TestAppContext) {
+    let (_, cx) = mounted(cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tooltip").is_none());
+    let row = cx.debug_bounds("folds").expect("row");
+    cx.simulate_mouse_move(row.center(), None, gpui::Modifiers::none());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(600));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tooltip").is_some());
 }

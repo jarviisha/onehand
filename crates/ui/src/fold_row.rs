@@ -44,6 +44,7 @@ pub fn fold_row(
         facts: None,
         time: None,
         toggles: None,
+        tip: Vec::new(),
         timeline: false,
     }
 }
@@ -59,6 +60,7 @@ pub struct FoldRow {
     facts: Option<AnyElement>,
     time: Option<SharedString>,
     toggles: Option<(bool, Press)>,
+    tip: Vec<SharedString>,
     timeline: bool,
 }
 
@@ -97,6 +99,13 @@ impl FoldRow {
         self
     }
 
+    /// What a hover over it says, a line each: its name whole, then what it
+    /// cuts beside it.
+    pub fn tip(mut self, lines: Vec<SharedString>) -> Self {
+        self.tip = lines;
+        self
+    }
+
     /// It is a step of a timeline, at a step's pitch.
     pub fn in_timeline(mut self) -> Self {
         self.timeline = true;
@@ -116,6 +125,7 @@ impl RenderOnce for FoldRow {
             facts,
             time,
             toggles,
+            tip,
             timeline: _,
         } = self;
         let muted = cx.palette().muted_foreground;
@@ -181,8 +191,15 @@ impl RenderOnce for FoldRow {
                 Some(detail) => row.child(detail),
                 None => row.child(div().flex_1()),
             })
-            .children(facts.map(|facts| div().flex_none().text_xs().child(facts)))
+            .children(facts.map(|facts| {
+                div()
+                    .debug_selector(marked("facts"))
+                    .flex_none()
+                    .text_xs()
+                    .child(facts)
+            }))
             .children(time)
+            .when(!tip.is_empty(), |row| row.tooltip(crate::lines_tip(tip)))
             .map(|row| match toggles {
                 Some((_, press)) => row.on_click(move |event, window, cx| press(event, window, cx)),
                 None => row.cursor_default(),
