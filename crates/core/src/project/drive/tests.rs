@@ -169,6 +169,72 @@ fn a_branch_renamed_here_keeps_its_issue() {
     assert_eq!((now.branch.as_str(), now.issue), ("new", Some(4)));
 }
 
+/// It says what its branch is of, and what was cut before it no more.
+#[test]
+fn a_new_branch_in_a_worktree_is_recorded_for_no_issue() {
+    let (mut d, p) = drive();
+    let made = Made {
+        branch: "new".into(),
+        start: crate::base::Point {
+            name: "origin/main".into(),
+            commit: "abc".into(),
+            into: None,
+        },
+        failed: None,
+    };
+    let _ = d.record_worktree(
+        &p.id,
+        Worktree {
+            issue: Some(4),
+            build_pin: Some(BuildPin::ThisMachine),
+            ..split("/code/a-x")
+        },
+    );
+    assert!(d.branch_made(&p.id, Path::new("/code/a"), &made).is_empty());
+    let write = write_of(d.branch_made(&p.id, Path::new("/code/a-x"), &made));
+    let expected = Worktree {
+        branch: "new".into(),
+        from: Some("origin/main".into()),
+        start: Some("abc".into()),
+        build_pin: Some(BuildPin::ThisMachine),
+        ..split("/code/a-x")
+    };
+    assert_eq!(write.project.worktrees, [expected]);
+}
+
+/// A task's own is left alone, and so is what runs elsewhere.
+#[test]
+fn only_a_persons_worktree_here_takes_a_new_branch() {
+    let (_, p) = drive();
+    let takes = |worktree: Worktree, host: Option<&str>| {
+        let project = Project {
+            host: host.map(|host| HostName(host.into())),
+            worktrees: vec![worktree],
+            ..p.clone()
+        };
+        assert!(project.takes_new_branch(Path::new("/code/a")).is_none());
+        project.takes_new_branch(Path::new("/code/a-x")).is_some()
+    };
+    let by = |made_by| Worktree {
+        made_by,
+        ..split("/code/a-x")
+    };
+    assert!(takes(by(MadeBy::Split), None));
+    assert!(takes(by(MadeBy::Added), None));
+    assert!(!takes(by(MadeBy::Run), None));
+    assert!(!takes(by(MadeBy::Worker), None));
+    assert!(!takes(by(MadeBy::Split), Some("win")));
+    let away = Worktree {
+        offload: Some(Offloaded {
+            host: HostName("h".into()),
+            mirror: "/m".into(),
+            branch: None,
+        }),
+        ..by(MadeBy::Split)
+    };
+    assert!(!takes(away, None));
+}
+
 #[test]
 fn renaming_trims_and_ignores_blank_and_unchanged() {
     let (mut d, p) = drive();

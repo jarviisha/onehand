@@ -15,6 +15,7 @@
 //! (a check command typed, an offload's moves) is written once things have
 //! been still for [`SAVE_DEBOUNCE`].
 
+use super::in_place::Made;
 use super::{BuildPin, Folder, MadeBy, Placement, Project, ProjectId, Projects, Worktree};
 use crate::saving::{Pending, Saves};
 use crate::workspace::{BuildHost, HostName, Offloaded, RoutedCommand};
@@ -280,6 +281,32 @@ impl ProjectsDrive {
         if project.worktrees == before {
             return Vec::new();
         }
+        let after = project.worktrees.clone();
+        self.change(
+            id,
+            Thing::Worktrees,
+            Value::Worktrees(before),
+            Value::Worktrees(after),
+            false,
+        )
+    }
+
+    /// The worktree at `path` of project `id` stands on `made` now, a new
+    /// branch cut there: written now, for no issue, whatever the branch
+    /// before it was cut for.
+    #[must_use = "its effects are to be carried"]
+    pub fn branch_made(&mut self, id: &ProjectId, path: &Path, made: &Made) -> Vec<Effect> {
+        let Some(project) = self.projects.get_mut(id) else {
+            return Vec::new();
+        };
+        let before = project.worktrees.clone();
+        let Some(worktree) = project.worktrees.iter_mut().find(|w| w.path == path) else {
+            return Vec::new();
+        };
+        worktree.branch = made.branch.clone();
+        worktree.issue = None;
+        worktree.from = Some(made.start.name.clone());
+        worktree.start = Some(made.start.commit.clone());
         let after = project.worktrees.clone();
         self.change(
             id,

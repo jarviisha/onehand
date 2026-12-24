@@ -198,6 +198,40 @@ pub(crate) fn branch_off_blocking(
     )
 }
 
+/// Check a **new** branch `branch` at the commit `start` out in the checkout
+/// at `dir`, in place of the one there. What git still had to say when it
+/// failed after all that, as it does over a hook of the person's; an error
+/// means the checkout is where it was. Blocking.
+///
+/// **The branch checked out decides, not git's exit code**, which is a
+/// failure once a `post-checkout` hook fails, the switch long made.
+///
+/// A file git ignores here and `start` tracks is git's refusal: by itself it
+/// writes over one without a word.
+pub(crate) fn switch_to_new_blocking(
+    dir: &Path,
+    branch: &str,
+    start: &str,
+) -> Result<Option<String>, String> {
+    let mut switch = act(dir);
+    switch
+        .args(["switch", "--no-track", "--no-overwrite-ignore", "-c"])
+        .args([branch, start]);
+    let said = match output_within(&mut switch, ADD_LIMIT) {
+        Ok(out) if out.status.success() => None,
+        Ok(out) => Some(git_message(&out.stderr)),
+        Err(err) => Some(format!("git switch {err}")),
+    };
+    match (super::branch::current_branch_blocking(dir), said) {
+        (Ok(now), said) if now == branch => Ok(said),
+        (_, Some(why)) => Err(why),
+        (now, None) => Err(match now {
+            Ok(now) => format!("git left {now} checked out, not {branch}"),
+            Err(_) => format!("git left no branch checked out, not {branch}"),
+        }),
+    }
+}
+
 /// One checkout `git worktree list` names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {

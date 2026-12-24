@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 pub mod drive;
 pub mod file;
+pub mod in_place;
 mod place;
 pub mod split;
 pub mod worktrees;
@@ -227,6 +228,20 @@ impl Project {
             .iter()
             .position(|worktree| worktree.path == path)
             .map(Folder::Worktree)
+    }
+
+    /// The worktree at `folder` when a new branch may be checked out in it: a
+    /// person's own, made or taken in here, its sessions running here. A
+    /// task's or a worker's goes with its branch, and the project's own
+    /// folder keeps no record of what its branch was cut from.
+    pub fn takes_new_branch(&self, folder: &Path) -> Option<&Worktree> {
+        (self.worktrees.iter())
+            .filter(|_| self.host.is_none())
+            .find(|worktree| worktree.path == folder && worktree.offload.is_none())
+            .filter(|worktree| match worktree.made_by {
+                MadeBy::Split | MadeBy::Added => true,
+                MadeBy::Run | MadeBy::Worker => false,
+            })
     }
 
     /// The build pin of `folder`, the project's own or a recorded

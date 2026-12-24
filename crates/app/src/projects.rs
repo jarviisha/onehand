@@ -12,6 +12,7 @@ use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
 use onehand_core::base::{Base, StartFrom};
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
+use onehand_core::project::in_place::Made;
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
 use onehand_core::task::IssueRef;
 use onehand_core::workspace::HostName;
@@ -315,6 +316,18 @@ pub(crate) fn record(of: &Path, worktree: Worktree, cx: &mut App) -> Option<Proj
 /// now.
 pub(crate) fn branch_renamed(of: &Path, from: &str, to: &str, cx: &mut App) {
     change_of(of, cx, |drive, id| drive.branch_renamed(id, from, to));
+}
+
+/// The worktree at `folder` stands on `made` now, a new branch cut there.
+pub(crate) fn branch_made(folder: &Path, made: &Made, cx: &mut App) {
+    change_of(folder, cx, |drive, id| drive.branch_made(id, folder, made));
+}
+
+/// Whether `folder`, one here, is a worktree a new branch may be checked out
+/// in.
+pub(crate) fn takes_new_branch(folder: &Path, cx: &App) -> bool {
+    (Shared::global(cx).projects.find(None, folder))
+        .is_some_and(|(project, _)| project.takes_new_branch(folder).is_some())
 }
 
 /// Take in `listed`, a checkout git lists, as a worktree of the project

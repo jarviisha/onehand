@@ -10,6 +10,7 @@
 use super::Shell;
 use gpui::{App, Context, Window};
 use onehand_core::git::worktree::removal::{self, Judged, Process};
+use onehand_core::workspace::ProjectRoot;
 use std::path::Path;
 
 impl Shell {
@@ -116,11 +117,18 @@ impl Shell {
                     }),
             )
             .collect();
-        let users = self
-            .window
-            .workspace
-            .roots
-            .iter()
+        let users = (self.open_by_project(folder, cx).into_iter())
+            .filter_map(|(root, open)| {
+                removal::project_user(&root.label, said, open, root.path.starts_with(folder))
+            })
+            .collect();
+        (users, processes)
+    }
+
+    /// What this window has open inside `folder`, by the project it is of,
+    /// each with a folder of its own there.
+    fn open_by_project(&self, folder: &Path, cx: &App) -> Vec<(&ProjectRoot, removal::OpenIn)> {
+        (self.window.workspace.roots.iter())
             // A host's folder of the same path is not this worktree.
             .filter(|root| root.local_path().is_some())
             // Its folders inside: its own, a worktree of it, a session's.
@@ -130,24 +138,36 @@ impl Shell {
                     .collect();
                 (!inside.is_empty()).then_some((root, inside))
             })
-            .filter_map(|(root, inside)| {
+            .map(|(root, inside)| {
                 let terminal = self.terminal.read(cx);
-                let terminals: usize = inside.iter().map(|path| terminal.shells_in(path)).sum();
-                let sessions = (root.sessions.iter())
-                    .filter(|session| inside.contains(&session.folder))
-                    .count();
                 let workbench = self.workbench.read(cx);
-                let unsaved: usize = (inside.iter())
-                    .map(|path| workbench.unsaved_in(path, false, cx))
-                    .sum();
                 let open = removal::OpenIn {
-                    sessions,
-                    terminals,
-                    unsaved,
+                    sessions: (root.sessions.iter())
+                        .filter(|session| inside.contains(&session.folder))
+                        .count(),
+                    terminals: inside.iter().map(|path| terminal.shells_in(path)).sum(),
+                    unsaved: (inside.iter())
+                        .map(|path| workbench.unsaved_in(path, false, cx))
+                        .sum(),
                 };
-                removal::project_user(&root.label, said, open, root.path.starts_with(folder))
+                (root, open)
             })
-            .collect();
-        (users, processes)
+            .collect()
+    }
+
+    /// What every window has open inside `folder`.
+    pub(crate) fn open_there(&self, folder: &Path, cx: &Context<Self>) -> removal::OpenIn {
+        let others = crate::windows::others(cx.entity_id(), cx);
+        let here = self.open_by_project(folder, cx);
+        (others.iter())
+            .flat_map(|(_, other)| other.read(cx).open_by_project(folder, cx))
+            .chain(here)
+            .fold(removal::OpenIn::default(), |all, (_, open)| {
+                removal::OpenIn {
+                    sessions: all.sessions + open.sessions,
+                    terminals: all.terminals + open.terminals,
+                    unsaved: all.unsaved + open.unsaved,
+                }
+            })
     }
 }

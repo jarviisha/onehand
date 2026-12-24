@@ -227,8 +227,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 - The page's composer: the field, `+`, the agent chip (the first agent while none is picked or the
   pick is gone), then what that agent offered when a session of it last came up, each on what was
   then in force; *Agent's default* before any has. Picking another agent drops the picks. A pick no
-  longer offered is not sent: *<group> <value> is no longer offered; the session runs on the agent's
-  default*.
+  longer offered is not sent, and that is said.
 - *Send* refuses with no issue, words or file (*Write a prompt first*), while a staged file
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose
@@ -238,9 +237,9 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   fresh instead*, the title kept; *Works #N “<title>”* (`docs/tasks.md`), with *Show prompt* and ✕.
 - What is written, staged and picked is kept per project.
 - *Send* cuts the worktree, then starts the session off screen: *Starting <agent>…*, the words
-  locked; once up it shows if the person still stands on the page, else waits on the rail. An agent
-  that never comes up leaves no session, the page saying why, the words kept, *Start in* on the
-  worktree cut. A first prompt the agent could not take returns to that session's composer.
+  locked; once up it shows if the page still does, else waits on the rail. An agent that never comes
+  up leaves no session: the page says why, the words kept, *Start in* on the worktree cut. A first
+  prompt it could not take returns to that session's composer.
 - A new worktree, here or in its dialog, starts from *From* (`docs/workflows.md`): *Fetching
   <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists here is
   refused, with *Open it as it stands*. `crates/core/src/project/split.rs`
@@ -266,27 +265,26 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/shell/settings_page.rs`, `crates/core/src/config/drive.rs`
 
 - The nav, in order: Appearance, Workspace, Agents, Hosts, Projects, Connections, Shortcuts.
-- One at a time where there is no room: a row, or a way in (*Project settings…*, *Open the agent
-  settings*), shows the sub-page alone under *Settings* (back). Back shows the nav, the same row
-  picked, the keyboard on Settings; Esc does neither.
+- With no room for both, a row or a way in (*Project settings…*) shows the sub-page alone under
+  *Settings* (back). Back shows the nav, the same row picked, the keyboard on Settings; Esc neither.
 - Appearance: the theme (*System*, *Light*, *Dark*) and *Reduce motion*.
 - Projects: one project whose folder is here, a worker's row aside, picked by *Project*, the last
-  picked while the window has it, else the first. A project's dots menu offers *Project settings…*
-  after *Copy project path*.
-- Then one box holding, in order: *Check command*; *Build hosts*; *Routed commands*, its dialog
-  suggesting the commands the folder offers and it does not route yet
-  (`RoutedCommand::suggested`);
-  *Base branch*; *Worktree folder* (*Beside the repository* or a folder). After it, *Worktrees*,
-  then the *Board* box (`docs/board.md`).
+  picked while the window has it, else the first; also from a project's dots menu.
+- Then one box: *Check command*; *Build hosts*; *Routed commands*, its dialog suggesting those the
+  folder offers and it does not route; *Base branch*; *Worktree folder* (*Beside the repository*
+  or a folder). After it, *Worktrees*, then the *Board* box (`docs/board.md`).
 - *Worktrees*, of a project folder on this machine, offloaded or not (an offloaded one shows this
   alone): a row per recorded worktree, its *Builds:* picker where *Builds* shows (*Follow project*,
-  *This machine*, each Linux build host), *New session* in it, and *Remove
-  worktree…*; *Missing* with *Forget*; *Not in this project* with *Add to this project*; then *New
-  worktree…*. 20; no box outside git.
-- *Remove worktree…*, on a worktree no task keeps (a task's is removed from the task:
-  [tasks.md](tasks.md#removing-a-worktree)), asks, saying whether the branch goes (merged only), and
-  refuses while anything uses the checkout (uncommitted files, a session, a shell, an unsaved file,
-  a process, another project, a task), listing each; judged again when answered.
+  *This machine*, each Linux build host), *New session*, and what follows;
+  *Missing* with *Forget*; *Not in this project*, *Add to this project*; then *New worktree…*. 20; no box outside git.
+- *Remove worktree…*, not of a task's ([tasks.md](tasks.md#removing-a-worktree)), asks, saying whether
+  the branch goes (merged only); refused while anything uses the checkout (files uncommitted or
+  unsaved, a session, a shell, a process, another project, a task), each listed;
+  judged again when answered.
+- *New branch here…*, also in the branch chip's menu, of a worktree a person made or added that runs
+  here: a branch from *From* in the same folder, for no issue; the old one stays. Refused while an
+  agent or task works there, a session there holds an issue, or files are uncommitted or unsaved.
+  `crates/core/src/project/in_place.rs`
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last

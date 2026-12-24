@@ -20,7 +20,8 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
 - **A default branch renamed on `origin` is not noticed** while the repository keeps the old name:
   pick the new one as *Base branch*.
 - **No cap on concurrency across every task.** A task waits only for its place.
-- **Removing a worktree holds no agent off** while it runs, as *Rename branch…* does.
+- **Removing a worktree**, unlike *Rename branch…*, holds no agent off.
+- ***New branch here…* updates no submodule**, as git does not.
 - **No arbitrary commands as tasks.** Only the project's check command, until a need shows.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.
 

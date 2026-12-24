@@ -236,8 +236,8 @@ outside git, so two projects in one checkout share it. A check holds one too, a 
 none. A task whose window or folder is gone when its turn comes stays interrupted, and the
 place passes on.
 
-**onehand changes no checkout somebody works in**: *Rename branch…* is refused while a task holds
-the place or a session's agent works there; until it is done tasks queue for it and its sessions
+**onehand changes no checkout somebody works in**: *Rename branch…* and *New branch here…* are
+refused while a task holds the place or an agent works there; meanwhile tasks queue and sessions
 send no prompt.
 
 **A task waiting for room still holds its place.** It sits under *Running* (*Waiting for room at

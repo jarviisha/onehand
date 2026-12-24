@@ -71,6 +71,21 @@ impl From<String> for Unsettled {
     }
 }
 
+impl From<Refusal> for Unsettled {
+    fn from(refusal: Refusal) -> Self {
+        let why = refusal.to_string();
+        match refusal {
+            Refusal::CalledOff => Self::CalledOff,
+            Refusal::NoBase => NO_BASE.to_string().into(),
+            Refusal::NotFetched { kept, .. } => Self::Refused {
+                why,
+                way: kept.map(|kept| WayOn::LastCopy(*kept)),
+            },
+            Refusal::Other(_) => why.into(),
+        }
+    }
+}
+
 /// Where a new `branch` asked to start `from` starts, its base fetched first
 /// by the first of `connectors` serving the project at `root`. What would
 /// refuse it whatever was fetched is said before anything is. `parent` is the
@@ -93,18 +108,7 @@ pub fn settle_blocking(
             way: Some(WayOn::AsItStands),
         });
     }
-    base::settle_blocking(root, from, connectors, cancel).map_err(|refusal| {
-        let why = refusal.to_string();
-        match refusal {
-            Refusal::CalledOff => Unsettled::CalledOff,
-            Refusal::NoBase => NO_BASE.to_string().into(),
-            Refusal::NotFetched { kept, .. } => Unsettled::Refused {
-                why,
-                way: kept.map(|kept| WayOn::LastCopy(*kept)),
-            },
-            Refusal::Other(_) => why.into(),
-        }
-    })
+    base::settle_blocking(root, from, connectors, cancel).map_err(Unsettled::from)
 }
 
 /// Cut a worktree of the project at `root` on `branch`: a new one at `start`,
@@ -152,7 +156,7 @@ fn still_there(parent: Option<&Path>) -> Result<(), String> {
 }
 
 /// The repository `root` sits in, which is what git checks out.
-fn top_of(root: &Path) -> Result<PathBuf, String> {
+pub(super) fn top_of(root: &Path) -> Result<PathBuf, String> {
     let repo = repo::repo_of_blocking(root)?
         .ok_or_else(|| format!("{} is not in a git repository", root.display()))?;
     Ok(repo.top)
