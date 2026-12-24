@@ -293,7 +293,13 @@ fn a_task_is_listed_by_what_it_does_and_how_it_ended() {
         (O::Stopped(Stop::TimedOut), Group::Ended),
         (O::Stopped(Stop::LinkLost), Group::Ended),
         (O::Stopped(Stop::Closed), Group::Ended),
-        (O::Exhausted { step: "x".into() }, Group::Ended),
+        (
+            O::Exhausted {
+                step: "x".into(),
+                unanswered: false,
+            },
+            Group::Ended,
+        ),
         (O::Failed("x".into()), Group::Ended),
     ] {
         let mut t = task("1");
@@ -812,7 +818,8 @@ fn only_a_schedules_task_that_is_done_closes_its_session() {
     assert!(!ended(
         Some(schedule),
         Some(Outcome::Exhausted {
-            step: "Verify".into()
+            step: "Verify".into(),
+            unanswered: false
         })
     ));
     // A person's task or a tool's keeps it: somebody chose to start it.

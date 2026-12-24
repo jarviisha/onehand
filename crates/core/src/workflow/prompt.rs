@@ -235,6 +235,13 @@ fn rule(gate: GateKind, place: Place) -> &'static str {
     }
 }
 
+/// What a step's prompt ends with when its work was done and the run was cut
+/// off before it had the answer: the session it goes on in may know none of it.
+pub(crate) const ANSWER_OWED: &str =
+    "\nThis step's work was already done before this session took it \
+     up, and is in place; only its answer is missing. Look at what is there, do none of it again, \
+     and end the turn with the step's result, in full.\n";
+
 /// The prompt that sends a session back to work after `gate` failed, given
 /// what was read of the work.
 pub(crate) fn carry_on(gate: GateKind, facts: &Facts, place: Place) -> String {
@@ -254,7 +261,9 @@ pub(crate) fn carry_on(gate: GateKind, facts: &Facts, place: Place) -> String {
     };
     let said = match gate {
         GateKind::Answered => {
-            "that turn gave no answer. Answer with the result itself.".to_string()
+            "that turn ended without an answer. What you did stands: do not do any of it again, \
+             and change nothing. Answer now with the result itself, in full."
+                .to_string()
         }
         GateKind::CodeUnchanged => format!(
             "that turn changed the code, and this step is not to. {put_back}, then answer \

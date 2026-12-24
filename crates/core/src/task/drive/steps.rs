@@ -3,7 +3,7 @@
 //! the forge called, the wait begun, the run finished.
 
 use super::{settings, Asked, Effect, Lane, RunDrive};
-use crate::chat::{Chat, Link};
+use crate::chat::{Chat, LastSaid, Link};
 use crate::preflight::{found_late, mode_refused, About};
 use crate::workflow::{Action, Outcome, Pick, Settings, StepKind, StepSpec, Stop};
 use crate::Now;
@@ -353,13 +353,14 @@ fn short(commit: &str) -> &str {
     &commit[..commit.len().min(10)]
 }
 
-/// The answer to the prompt sent at `from` items, what the agent said last,
-/// cut at
-/// [`ANSWER_MAX`] characters.
-fn turn_answer(chat: &Chat, from: usize) -> String {
-    let prose = chat.answer_since(from);
-    match prose.char_indices().nth(ANSWER_MAX) {
-        Some((cut, _)) => format!("{}\n\n(cut at {ANSWER_MAX} characters)", &prose[..cut]),
-        None => prose,
+/// What the prompt sent at `from` items came to, cut at [`ANSWER_MAX`]
+/// characters.
+fn turn_answer(chat: &Chat, from: usize) -> LastSaid {
+    let mut said = chat.came_to(from);
+    if let Some((cut, _)) = said.text.char_indices().nth(ANSWER_MAX) {
+        said.text.truncate(cut);
+        said.text
+            .push_str(&format!("\n\n(cut at {ANSWER_MAX} characters)"));
     }
+    said
 }

@@ -52,11 +52,11 @@ impl Facts {
 }
 
 /// Whether `gate` holds for a turn that left `facts`, measured from `from`,
-/// and answered `answer`.
-pub(crate) fn holds(gate: GateKind, facts: &Facts, from: &Mark, answer: &str) -> bool {
+/// and `answered`.
+pub(crate) fn holds(gate: GateKind, facts: &Facts, from: &Mark, answered: bool) -> bool {
     let touched = facts.head != from.head || !from.digests.contains(&facts.digest);
     match gate {
-        GateKind::Answered => !answer.trim().is_empty(),
+        GateKind::Answered => answered,
         GateKind::CodeUnchanged => !touched,
         GateKind::CodeChanged => touched,
         GateKind::Committed => !facts.dirty && facts.commits > 0,

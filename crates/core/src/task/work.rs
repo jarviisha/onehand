@@ -280,8 +280,13 @@ fn stand(
                     run.map_or("", |run| run.template.timeout.as_str()),
                 )),
             },
-            Some(Outcome::Exhausted { step }) => Stand::Exhausted {
-                said: format!("Too many misses at {}", step_label(run, Some(&step))),
+            Some(Outcome::Exhausted { step, unanswered }) => Stand::Exhausted {
+                said: match (unanswered, step_label(run, Some(&step))) {
+                    (true, step) => {
+                        format!("{step} finished without an answer, and a retry does it again")
+                    }
+                    (false, step) => format!("Too many misses at {step}"),
+                },
                 last: last_why(run),
             },
             Some(Outcome::Failed(why)) => Stand::Failed {

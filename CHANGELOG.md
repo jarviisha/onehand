@@ -638,6 +638,9 @@ minor bump may break any of them.
 
 ### Fixed
 
+- A workflow step's *Answered* gate no longer passes on something the agent said on the way: only an
+  answer passes it. An agent that finished without one is asked for the answer alone and told not to do
+  its work again, and a run that never gets it says that a *Retry* does the step again.
 - *Copy* at the foot of a turn hands over the whole answer, not its last paragraph. A turn that was
   stopped, cut short or failed while the agent was writing offers the unfinished words, and says so. One
   that ended on work, with no words after it, offers nothing and says *no final answer*. Where the

@@ -690,59 +690,42 @@ impl Chat {
         joined(items, super::cycle::reply(items, end).1)
     }
 
-    /// The answer to a prompt sent when the transcript held `from` items:
-    /// what the agent said last, its words since its last tool or other work,
-    /// joined. What it said on the way, between its work, is not the answer.
+    /// What the prompt sent when the transcript held `from` items came to, for
+    /// the run that sent it, once it is over: every answer given since, or the
+    /// last words said, called no answer.
     ///
-    /// Counted from where the prompt went rather than back from the last
-    /// item, so a turn that said nothing answers nothing instead of reading
-    /// as the turn before it.
+    /// Every answer, since an agent that gave its plan can say later that a
+    /// background command ended, and that must not stand in the plan's place.
     ///
-    /// **What a workflow judges a step by, so it reads as it did before cycles
-    /// were marked**: a [`Woke`](super::Woke) is no work, nor is a plan the
-    /// agent went on changing, which used to change in place. Words after
-    /// either were part of the block before them, or a block apart once that
-    /// one was on disk.
-    pub fn answer_since(&self, from: usize) -> String {
-        let items = self.items.get(from..).unwrap_or_default();
-        let mut parts: Vec<&str> = Vec::new();
-        let mut between = None;
-        let mut goes_on = false;
-        for (at, item) in items.iter().enumerate().rev() {
-            match item {
-                ChatItem::Agent(md) => {
-                    if !parts.is_empty() {
-                        // Two kinds of message in a row were one block.
-                        let joined = if goes_on { "" } else { "\n\n" };
-                        parts.push(between.take().unwrap_or(joined));
-                    }
-                    parts.push(&md.source);
-                    goes_on = md.goes_on;
-                }
-                _ if parts.is_empty() => {}
-                ChatItem::Woke(_) => {
-                    between = Some(match self.store {
-                        Some(_) => "\n\n",
-                        None => "",
-                    })
-                }
-                ChatItem::Plan(_) if Self::plan_goes_on(&items[..at]) => {
-                    between = between.or(Some(""));
-                }
-                _ => break,
+    /// Counted from where the prompt went rather than back from the last item,
+    /// so a turn that said nothing answers nothing instead of reading as the
+    /// turn before it.
+    pub fn came_to(&self, from: usize) -> LastSaid {
+        let from = from.min(self.items.len());
+        // Past the prompt itself.
+        let from = self.items[from..]
+            .iter()
+            .position(|item| matches!(item, ChatItem::User(_)))
+            .map_or(from, |at| from + at + 1);
+        let (mut answers, mut words) = (Vec::new(), None);
+        for cycle in cycles_back(&self.items, from) {
+            // Whoever asks has decided it is over, silence or not.
+            let end = super::cycle::end(&self.items, cycle.clone(), false);
+            let (reply, text) = left(&self.items[cycle], end);
+            match reply {
+                Reply::Answer => answers.push(text),
+                Reply::Unfinished | Reply::None if text.is_empty() => {}
+                Reply::Unfinished | Reply::None => words = words.or(Some(text)),
             }
         }
-        parts.reverse();
-        parts.concat()
-    }
-
-    /// Whether the turn `before` ends in already had a plan.
-    fn plan_goes_on(before: &[ChatItem]) -> bool {
-        before
-            .iter()
-            .rev()
-            .take_while(|item| !matches!(item, ChatItem::User(_)))
-            .any(|item| matches!(item, ChatItem::Plan(_)))
+        answers.reverse();
+        LastSaid {
+            unanswered: answers.is_empty(),
+            text: match answers.is_empty() {
+                true => words.unwrap_or_default(),
+                false => answers.join("\n\n"),
+            },
+        }
     }
 
     /// Whether a prompt went out beyond the first `sent`: what a lead reads
@@ -947,42 +930,24 @@ impl Chat {
             .rposition(|item| matches!(item, ChatItem::User(_)))
             .map_or(0, |index| index + 1);
         let mut words = None;
-        let mut to = self.items.len();
-        while to > from {
-            let start = self.items[from..to]
-                .iter()
-                .rposition(super::cycle::starts)
-                .map_or(from, |at| from + at + 1);
-            let items = &self.items[start..to];
-            let end = self.cycle_end(TranscriptItemId::Live(start), &(start..to));
+        for cycle in cycles_back(&self.items, from) {
+            let end = self.cycle_end(TranscriptItemId::Live(cycle.start), &cycle);
             let runs = end == End::Running;
-            if !(runs && start > from) {
-                let (reply, held) = super::cycle::reply(items, end);
-                let text = match reply {
-                    Reply::Answer | Reply::Unfinished => joined(items, held),
-                    Reply::None => items
-                        .iter()
-                        .rev()
-                        .find_map(|item| match item {
-                            ChatItem::Agent(md) => Some(md.source.trim()),
-                            _ => None,
-                        })
-                        .unwrap_or_default()
-                        .to_string(),
-                };
-                let unanswered = !runs && reply != Reply::Answer;
-                if !text.is_empty() && (!unanswered || words.is_none()) {
-                    words = Some(LastSaid {
-                        text: excerpt(&text, max),
-                        unanswered,
-                    });
-                }
-                if !unanswered {
-                    break;
-                }
+            if runs && cycle.start > from {
+                continue;
             }
-            // Before the mark this cycle starts at.
-            to = start.saturating_sub(1);
+            let (reply, text) = left(&self.items[cycle], end);
+            if text.is_empty() {
+                continue;
+            }
+            let said = LastSaid {
+                text: excerpt(&text, max),
+                unanswered: !runs && reply != Reply::Answer,
+            };
+            if !said.unanswered {
+                return Some(said);
+            }
+            words = words.or(Some(said));
         }
         words
     }
@@ -1104,6 +1069,40 @@ pub(super) fn ending(items: &[ChatItem]) -> super::TurnEnding {
         }
     }
     ending
+}
+
+/// The cycles in `items` from `from` on, the latest first: what the agent did by
+/// itself after the prompt before `from`, then the turn.
+fn cycles_back(items: &[ChatItem], from: usize) -> Vec<std::ops::Range<usize>> {
+    let mut cycles = Vec::new();
+    let mut to = items.len();
+    for at in (from..items.len()).rev() {
+        if let ChatItem::Woke(_) = items[at] {
+            cycles.push(at + 1..to);
+            to = at;
+        }
+    }
+    cycles.push(from..to);
+    cycles
+}
+
+/// What the cycle holding `items`, which ended as `end`, left to read: its
+/// reply, or its last words where it has none.
+fn left(items: &[ChatItem], end: End) -> (Reply, String) {
+    let (reply, held) = super::cycle::reply(items, end);
+    let text = match reply {
+        Reply::Answer | Reply::Unfinished => joined(items, held),
+        Reply::None => items
+            .iter()
+            .rev()
+            .find_map(|item| match item {
+                ChatItem::Agent(md) => Some(md.source.trim()).filter(|text| !text.is_empty()),
+                _ => None,
+            })
+            .unwrap_or_default()
+            .to_string(),
+    };
+    (reply, text)
 }
 
 /// The words of the blocks at `held` in `items`, a blank line between two

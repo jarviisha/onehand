@@ -3,6 +3,16 @@ use super::*;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// Words are an answer, and none are none, wherever a test says no other.
+impl From<&str> for crate::chat::LastSaid {
+    fn from(text: &str) -> Self {
+        Self {
+            text: text.into(),
+            unanswered: text.trim().is_empty(),
+        }
+    }
+}
+
 fn brief() -> Brief {
     Brief {
         title: "Fix the thing".into(),
@@ -566,15 +576,125 @@ fn a_missed_gate_carries_on_and_too_many_exhaust_the_step() {
     prompt_of(run.measured(mark("a", "d0"), 0));
     for missed in 1..=3 {
         let text = prompt_of(run.turn_ended(&facts("a", false, 0, "d0"), "  ", 0));
-        assert!(text.contains("gave no answer"), "{text}");
+        assert!(text.contains("without an answer"), "{text}");
         assert_eq!(run.misses, missed);
     }
     assert_eq!(
         run.turn_ended(&facts("a", false, 0, "d0"), "", 0),
         Action::Finish(Outcome::Exhausted {
-            step: "Plan".into()
+            step: "Plan".into(),
+            unanswered: true
         })
     );
+}
+
+/// Words that are no answer: said on the way, or broken off.
+fn remark(text: &str) -> crate::chat::LastSaid {
+    crate::chat::LastSaid {
+        text: text.into(),
+        unanswered: true,
+    }
+}
+
+/// A run at its first step, whose gates are `gates` and whose answer is kept.
+fn at_step(gates: &[GateKind]) -> Run {
+    let mut template = checkout();
+    let StepKind::Agent {
+        gates: held,
+        keep_answer,
+        ..
+    } = &mut template.steps[0].kind
+    else {
+        panic!("the first step is an agent's");
+    };
+    *held = gates.to_vec();
+    *keep_answer = true;
+    let (mut run, _) = begin("1".into(), template, brief(), setup(None));
+    prompt_of(run.measured(mark("a", "d0"), 0));
+    run
+}
+
+/// Asked for the answer alone, an agent is told to change nothing: that is
+/// never said while another gate still wants work of it.
+#[test]
+fn a_missing_answer_is_asked_for_only_once_every_other_gate_holds() {
+    let mut run = at_step(&[GateKind::Answered, GateKind::Committed]);
+    let text = prompt_of(run.turn_ended(&facts("a", true, 0, "d1"), remark("Hm."), 0));
+    assert!(text.contains("commit it on this branch") || text.contains("changes no commit has"));
+    assert!(!text.contains("without an answer"), "{text}");
+    let text = prompt_of(run.turn_ended(&facts("b", false, 1, "d0"), remark("Hm."), 0));
+    assert!(text.contains("without an answer"), "{text}");
+    assert!(text.contains("do not do any of it again"), "{text}");
+}
+
+#[test]
+fn a_run_out_of_misses_owes_only_an_answer_where_all_else_held() {
+    for (left, unanswered) in [
+        (facts("b", false, 1, "d0"), true),
+        (facts("a", true, 0, "d1"), false),
+    ] {
+        let mut run = at_step(&[GateKind::Answered, GateKind::Committed]);
+        let mut last = Action::Idle;
+        for _ in 0..=run.template.misses {
+            last = run.turn_ended(&left, remark(""), 0);
+        }
+        assert_eq!(
+            last,
+            Action::Finish(Outcome::Exhausted {
+                step: "Plan".into(),
+                unanswered
+            })
+        );
+    }
+}
+
+/// A step not judged on its answer still hands on the last its agent said.
+#[test]
+fn a_step_without_the_gate_keeps_the_last_words() {
+    let mut run = at_step(&[]);
+    run.turn_ended(&facts("a", false, 0, "d0"), remark("Left as it was."), 0);
+    assert_eq!(run.misses, 0);
+    assert_eq!(
+        run.outputs.get("plan").map(String::as_str),
+        Some("Left as it was.")
+    );
+}
+
+/// The work was done before the run was cut off, and the session it goes on in
+/// may know nothing of that: the step's prompt goes again and says so.
+#[test]
+fn a_run_resumed_while_an_answer_is_owed_says_the_work_is_done() {
+    let owed = "only its answer is missing";
+    let resumed = |run: &Run| {
+        let saved = serde_json::to_string(run).unwrap();
+        let mut back: Run = serde_json::from_str(&saved).unwrap();
+        prompt_of(back.resume(0))
+    };
+    let mut run = at_step(&[GateKind::Answered, GateKind::CodeUnchanged]);
+    assert!(!resumed(&run).contains(owed), "nothing is known done yet");
+    prompt_of(run.turn_ended(&facts("a", false, 0, "d0"), remark("Hm."), 0));
+    assert!(resumed(&run).contains(owed));
+    // A step it goes on to owes nothing.
+    run.turn_ended(&facts("a", false, 0, "d0"), "The plan.", 0);
+    assert!(!serde_json::to_string(&run).unwrap().contains("answer_owed"));
+}
+
+/// A run kept by a build that did not tell the two apart.
+#[test]
+fn an_exhausted_run_saved_before_reads_as_too_many_misses() {
+    let mut saved = serde_json::to_value(Outcome::Exhausted {
+        step: "Plan".into(),
+        unanswered: true,
+    })
+    .unwrap();
+    let text = saved.to_string();
+    let older = text
+        .replace(r#","unanswered":true"#, "")
+        .replace(r#""unanswered":true,"#, "");
+    assert_ne!(text, older);
+    saved = serde_json::from_str(&older).unwrap();
+    let back: Outcome = serde_json::from_value(saved).unwrap();
+    assert!(back.said().contains("too many misses"));
 }
 
 #[test]
@@ -1153,16 +1273,22 @@ fn gates_read_the_work_against_the_mark() {
     let same = facts("a", false, 0, "d0");
     let edited = facts("a", true, 0, "d1");
     let committed = facts("b", false, 1, "d0");
-    assert!(holds(GateKind::Answered, &same, "yes") && !holds(GateKind::Answered, &same, " "));
+    assert!(holds(GateKind::Answered, &same, true) && !holds(GateKind::Answered, &same, false));
     assert!(
-        holds(GateKind::CodeUnchanged, &same, "") && !holds(GateKind::CodeUnchanged, &edited, "")
+        holds(GateKind::CodeUnchanged, &same, false)
+            && !holds(GateKind::CodeUnchanged, &edited, false)
     );
     assert!(
-        holds(GateKind::CodeChanged, &committed, "") && !holds(GateKind::CodeChanged, &same, "")
+        holds(GateKind::CodeChanged, &committed, false)
+            && !holds(GateKind::CodeChanged, &same, false)
     );
-    assert!(holds(GateKind::Committed, &committed, "") && !holds(GateKind::Committed, &edited, ""));
     assert!(
-        holds(GateKind::Uncommitted, &edited, "") && !holds(GateKind::Uncommitted, &committed, "")
+        holds(GateKind::Committed, &committed, false)
+            && !holds(GateKind::Committed, &edited, false)
+    );
+    assert!(
+        holds(GateKind::Uncommitted, &edited, false)
+            && !holds(GateKind::Uncommitted, &committed, false)
     );
 }
 
@@ -1175,7 +1301,13 @@ fn only_an_ending_nobody_chose_needs_attention() {
         (Outcome::Stopped(Stop::TimedOut), true),
         (Outcome::Stopped(Stop::LinkLost), true),
         (Outcome::Stopped(Stop::Closed), true),
-        (Outcome::Exhausted { step: "x".into() }, true),
+        (
+            Outcome::Exhausted {
+                step: "x".into(),
+                unanswered: false,
+            },
+            true,
+        ),
         (Outcome::Failed("x".into()), true),
     ] {
         assert_eq!(outcome.needs_attention(), needs, "{outcome:?}");
@@ -2358,14 +2490,16 @@ fn reviews_that_never_agree_exhaust_the_run() {
     assert_eq!(
         back(&mut run),
         Action::Finish(Outcome::Exhausted {
-            step: "Review".into()
+            step: "Review".into(),
+            unanswered: false
         })
     );
     let mut run = at_the_review(0);
     assert_eq!(
         run.reviewed(None, "", 0),
         Action::Finish(Outcome::Exhausted {
-            step: "Review".into()
+            step: "Review".into(),
+            unanswered: false
         })
     );
 }
