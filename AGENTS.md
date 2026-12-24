@@ -1,7 +1,7 @@
 # AGENTS.md
 
 `onehand` is a Rust desktop GUI (**GPUI**) that hosts AI coding agents: a left
-**rail**, a central **agent pane** (a native chat), a right **Workbench** dock (editor, file tree,
+**rail**, a central **agent pane** (a native chat), a right **Workbench** dock (editor, file tree, changes,
 Markdown, Neovim, Issues, Plugins) and a bottom **terminal** dock. A *workspace* groups
 *projects*; each project runs *sessions*, and every session is an ACP agent
 ([Agent Client Protocol](https://agentclientprotocol.com)).

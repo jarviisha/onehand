@@ -33,6 +33,7 @@ onehand-editor = { path = "../editor" }
 onehand-issues = { path = "../issues" }
 onehand-markdown = { path = "../markdown" }
 onehand-neovim = { path = "../neovim" }
+onehand-changes = { path = "../changes" }
 onehand-claude-plugins = { path = "../claude-plugins" }
 
 # The UI stack is pinned once, in the workspace manifest.

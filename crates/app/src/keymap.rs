@@ -758,6 +758,17 @@ mod tests {
                 ),
             ),
             (
+                "Changes",
+                command!(
+                    "t_changes",
+                    "Changes j",
+                    ["j"],
+                    crate::rail::RailUp,
+                    "Changes && !Input",
+                    "Changes list"
+                ),
+            ),
+            (
                 "PluginList",
                 command!(
                     "t_plugins",

@@ -6,6 +6,7 @@
 [workspace]
 members = [
     "crates/app",
+    "crates/changes",
     "crates/claude-plugins",
     "crates/core",
     "crates/editor",

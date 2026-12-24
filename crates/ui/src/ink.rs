@@ -4,6 +4,7 @@
 use crate::Paint as _;
 use crate::palette::Mix as _;
 use gpui::{App, Hsla};
+use onehand_core::git::status::FileChange;
 
 /// Status colours used as ink on the app's normal surfaces.
 ///
@@ -39,6 +40,18 @@ pub fn status_ink(cx: &App) -> StatusInk {
         warning: status_hue(theme.yellow, theme.foreground),
         success: status_hue(theme.green, theme.foreground),
         closed: status_hue(theme.magenta, theme.foreground),
+    }
+}
+
+/// The ink a changed file's letter takes. Severity, not category: red is
+/// something that lost content, amber is something that changed, green is
+/// something that arrived.
+pub fn change_ink(change: FileChange, cx: &App) -> Hsla {
+    let status = status_ink(cx);
+    match change {
+        FileChange::Modified => status.warning,
+        FileChange::Added | FileChange::Untracked | FileChange::Renamed => status.success,
+        FileChange::Deleted | FileChange::Conflicted => status.danger,
     }
 }
 

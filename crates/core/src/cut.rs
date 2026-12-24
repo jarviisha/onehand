@@ -24,6 +24,11 @@ impl Noun {
         format!("{count} {which} {}", self.of(count))
     }
 
+    /// `count` of them: *1 file*, *12 files*.
+    pub fn counted(self, count: usize) -> String {
+        format!("{count} {}", self.of(count))
+    }
+
     fn of(self, count: usize) -> &'static str {
         match count {
             1 => self.one,

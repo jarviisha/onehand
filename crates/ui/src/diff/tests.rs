@@ -1,4 +1,4 @@
-use super::{DiffRow, diff_rows, line_counts, side};
+use super::{DiffRow, WRAPPED_MOST, diff_rows, line_counts, side, wrapped};
 use gpui::TestAppContext;
 
 /// Files drawn one after another spend one budget, a line each, a skipped
@@ -19,6 +19,16 @@ fn files_share_one_budget_of_lines(cx: &mut TestAppContext) {
         assert_eq!(budget, 0);
         assert!(diff_rows(&file, &mut budget, false, cx).is_empty());
     });
+}
+
+/// A file written on one line is cut where it wraps, at a character and not
+/// inside one.
+#[test]
+fn a_line_that_wraps_is_cut_at_its_most() {
+    assert_eq!(wrapped("short"), "short");
+    let most = "ệ".repeat(WRAPPED_MOST);
+    assert_eq!(wrapped(&most), most);
+    assert_eq!(wrapped(&format!("{most}x")), format!("{most}…"));
 }
 
 /// A change of no lines draws no counts, and a side of none is not said.

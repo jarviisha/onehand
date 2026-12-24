@@ -40,6 +40,9 @@ pub fn workbench_modes(
         // still its own crate and still its own mode, composed inside this one
         // rather than listed beside it.
         Box::new(onehand_editor::Mode::new(ask.clone(), cx)),
+        // Beside the files it lists: what somebody reads after a turn, and
+        // opens in the Editor from.
+        Box::new(onehand_changes::Mode::new(ask.clone(), base_of(), cx)),
         Box::new(onehand_markdown::Mode::new(ask.clone(), cx)),
         Box::new(onehand_issues::Mode::new(
             connectors(),
@@ -63,6 +66,12 @@ pub fn workbench_modes(
 /// this process holds.
 pub fn work_of() -> onehand_issues::WorkOf {
     std::rc::Rc::new(crate::task::work_of_file)
+}
+
+/// How the Changes mode finds where a project's new work starts: asked of
+/// the projects this process holds.
+pub fn base_of() -> onehand_changes::BaseOf {
+    std::rc::Rc::new(crate::projects::start_from)
 }
 
 /// How an Issues view finds the board of the project keeping an issues
@@ -106,6 +115,7 @@ mod tests {
     fn only_a_live_grid_takes_the_terminal_context_and_refuses_the_rem_scale() {
         let declared: Vec<WorkbenchModeSpec> = vec![
             onehand_editor::SPEC,
+            onehand_changes::SPEC,
             onehand_markdown::SPEC,
             onehand_neovim::SPEC,
             onehand_issues::SPEC,

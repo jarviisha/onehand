@@ -87,6 +87,7 @@ fn sources() -> Vec<(String, String)> {
 fn ui_sources() -> Vec<(String, String)> {
     sources_under(&[
         "crates/app/src",
+        "crates/changes/src",
         "crates/claude-plugins/src",
         "crates/editor/src",
         "crates/files/src",
@@ -112,6 +113,7 @@ fn ui_sources() -> Vec<(String, String)> {
 fn workspace_sources() -> Vec<(String, String)> {
     sources_under(&[
         "crates/app/src",
+        "crates/changes/src",
         "crates/claude-plugins/src",
         "crates/core/src",
         "crates/editor/src",

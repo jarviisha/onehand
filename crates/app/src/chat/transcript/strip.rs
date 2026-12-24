@@ -7,7 +7,6 @@ use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
     detail_well, fold_box, fold_line, show_more, working_text,
 };
-use super::tool::rows_text;
 use crate::chat::session::ChatSession;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -424,7 +423,7 @@ fn file_row(
         .unwrap_or_default()
         .to_vec();
     let fresh = file.verdict == FileVerdict::Added;
-    let text = rows_text(&hunks, fresh);
+    let text = onehand_core::diff::lines_of(&hunks, fresh);
     let mut budget = SUMMARY_DIFF;
     let lines = onehand_ui::diff_rows(&hunks, &mut budget, fresh, cx);
     let whole = (!text.is_empty()).then(|| text.join("\n"));

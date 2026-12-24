@@ -10,7 +10,7 @@ use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement, IntoElement, ParentElement, Rems,
     Render, StatefulInteractiveElement, Styled, Window, div,
 };
-use onehand_core::git::status::{FileChange, GitStatus};
+use onehand_core::git::status::GitStatus;
 use onehand_core::tree::{FileTree, TreeEntry};
 use onehand_ui::ContextMenu as _;
 use onehand_ui::Icon;
@@ -321,18 +321,6 @@ impl Render for FilesView {
     }
 }
 
-/// The ink a change's letter takes. Severity, not category: red is something
-/// that lost content, amber is something that changed, green is something
-/// that arrived.
-fn change_color(change: FileChange, cx: &App) -> gpui::Hsla {
-    let status = status_ink(cx);
-    match change {
-        FileChange::Modified => status.warning,
-        FileChange::Added | FileChange::Untracked | FileChange::Renamed => status.success,
-        FileChange::Deleted | FileChange::Conflicted => status.danger,
-    }
-}
-
 /// A row's *Send to <host>*, on an offloaded root.
 struct Send {
     host: String,
@@ -417,7 +405,7 @@ fn rows(
                         .h_flex()
                         .justify_center()
                         .when_some(change, |slot, change| {
-                            let color = change_color(change, cx);
+                            let color = onehand_ui::change_ink(change, cx);
                             // A folder carries a dot for "something under here
                             // changed"; only a file names how. The dot is drawn,
                             // not typed, so it sits on the row's centre.

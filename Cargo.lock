@@ -3821,6 +3821,7 @@ dependencies = [
  "gpui-pre-platform",
  "gpui-terminal",
  "notify-rust",
+ "onehand-changes",
  "onehand-claude-plugins",
  "onehand-core",
  "onehand-editor",
@@ -3837,6 +3838,16 @@ dependencies = [
  "serde_json",
  "tokio",
  "toml 0.8.23",
+]
+
+[[package]]
+name = "onehand-changes"
+version = "0.1.0"
+dependencies = [
+ "gpui-pre",
+ "onehand-core",
+ "onehand-ui",
+ "onehand-workbench",
 ]
 
 [[package]]
