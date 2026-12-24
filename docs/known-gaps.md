@@ -89,6 +89,7 @@ What this build does not do, by choice or not yet, and why: an unwritten gap rea
   rate-limited notice would not.
 - **The keyboard barely reaches into the transcript.** Fold lines and activity rows take no
   focus; buttons take Tab only while drawn, since the list draws only visible rows.
+- **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**, deliberately: the removed one matched whole items and
   counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets through the
   Markdown renderer, as cross-block selection does.

@@ -35,6 +35,7 @@ impl ChatSession {
     pub fn toggle_item(&mut self, target: TranscriptItemId, default: bool) {
         let now = self.item_is_open(target, default);
         self.item_open.insert(target, !now);
+        self.stay_by(target);
         self.fold_changed();
     }
 
@@ -50,6 +51,53 @@ impl ChatSession {
     pub fn toggle_out(&mut self, target: TranscriptItemId, section: usize) {
         if !self.out_open.remove(&(target, section)) {
             self.out_open.insert((target, section));
+        }
+        self.stay_by(target);
+    }
+
+    /// Where the box of the cluster anchored at `anchor` is scrolled to: made
+    /// when it is first drawn open, at the end of work still `going`, else at
+    /// the start.
+    pub fn cluster_scroll(
+        &self,
+        anchor: TranscriptItemId,
+        going: bool,
+    ) -> onehand_ui::CappedScroll {
+        self.cluster_scroll
+            .borrow_mut()
+            .entry(anchor)
+            .or_insert_with(|| onehand_ui::CappedScroll::new(going))
+            .clone()
+    }
+
+    /// Something was opened or closed at `target`: the cluster's box holding
+    /// it does not run on to its new end, past what the reader pressed.
+    ///
+    /// The one that starts nearest before it: a cluster is every step between
+    /// two paragraphs, so only what is no step (a thought) stands after one
+    /// and outside it.
+    fn stay_by(&self, target: TranscriptItemId) {
+        if !matches!(
+            self.chat.item_at(target),
+            Some(onehand_core::chat::ChatItem::Tool(_))
+        ) {
+            return;
+        }
+        use TranscriptItemId::{History, InCard, Live};
+        let held = self.cluster_scroll.borrow();
+        let nearest = held
+            .iter()
+            .filter(|(anchor, _)| {
+                anchor.index() <= target.index()
+                    && match (anchor, target) {
+                        (History(_), History(_)) | (Live(_), Live(_)) => true,
+                        (InCard { card, .. }, InCard { card: at, .. }) => *card == at,
+                        _ => false,
+                    }
+            })
+            .max_by_key(|(anchor, _)| anchor.index());
+        if let Some((_, scroll)) = nearest {
+            scroll.stay();
         }
     }
 
@@ -76,6 +124,9 @@ impl ChatSession {
     /// it goes on to do.
     pub fn set_activity_open(&mut self, anchor: TranscriptItemId, open: bool) {
         self.activity_open.insert(anchor, open);
+        // Opened again, its box starts afresh; one that closes by itself
+        // between two steps keeps the reader's place.
+        self.cluster_scroll.borrow_mut().remove(&anchor);
         self.fold_changed();
     }
 
@@ -89,6 +140,7 @@ impl ChatSession {
         if !self.section_open.remove(&anchor) {
             self.section_open.insert(anchor);
         }
+        self.stay_by(anchor);
         self.fold_changed();
     }
 
@@ -171,6 +223,7 @@ impl ChatSession {
         self.file_open.clear();
         self.item_open.clear();
         self.out_open.clear();
+        self.cluster_scroll.borrow_mut().clear();
         self.fold_changed();
     }
 }

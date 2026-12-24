@@ -501,7 +501,7 @@ const DOCUMENT_BUDGETS: [(&str, usize); 23] = [
     ("AGENTS.md", 11),
     ("CLAUDE.md", 2),
     ("GLOSSARY.md", 25),
-    ("DESIGN.md", 41),
+    ("DESIGN.md", 43),
     ("README.md", 9),
     (".claude/rules/terminal.md", 3),
     (".claude/skills/drive/SKILL.md", 4),

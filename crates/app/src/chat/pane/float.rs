@@ -125,6 +125,7 @@ impl ChatPane {
         if session.read(cx).chat().card(key).is_some() && std::mem::take(&mut self.focus_float) {
             self.float_focus.clone().focus(window, cx);
         }
+        let room = room.within(transcript::Within::Float);
         let read = session.read(cx);
         let chat = read.chat();
         let card = chat.card(key)?;

@@ -1,5 +1,7 @@
-use super::fold_key;
-use super::metrics::{CARD_PAD, DETAIL_OPEN_H, FOLD_INDENT, TEXT_SM, TIGHT_GAP, TUCK};
+use super::metrics::{
+    CARD_PAD, COMMAND_FADE, DETAIL_OPEN_H, FOLD_INDENT, TEXT_SM, TIGHT_GAP, TUCK,
+};
+use super::{Within, fold_key};
 use crate::chat::session::{ChatEvent, ChatSession};
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
@@ -649,7 +651,7 @@ pub(super) fn card_foot() -> gpui::Div {
 mod activity;
 pub(super) use activity::{ActivityRow, Object, RowMark, activity_row};
 mod detail_box;
-pub(super) use detail_box::{BOX_MAX_LINES, DetailBox, command_cut, command_head, detail_box};
+pub(super) use detail_box::{DetailBox, command_cut, command_head, detail_box, most_lines};
 mod working;
 pub(in crate::chat) use working::{WorkingLine, working_text};
 

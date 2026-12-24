@@ -76,6 +76,8 @@ impl Render for Root {
             .font_family(palette.font_family)
             .bg(palette.background)
             .text_color(palette.foreground)
+            // Before the view, to hear a scroll before anything in it.
+            .child(crate::surface::gesture::watch())
             .child(self.view.clone())
             .child(
                 div()

@@ -13,6 +13,7 @@ fn mask(handle: &ScrollHandle) -> Mask {
     Mask {
         id: "mask".into(),
         handle: handle.clone(),
+        axis: gpui::Axis::Vertical,
     }
 }
 
