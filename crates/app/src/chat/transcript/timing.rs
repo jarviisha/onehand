@@ -188,7 +188,8 @@ fn a_long_conversation() {
     let mut times = Vec::new();
     for n in 0..3000 {
         let at = Instant::now();
-        words(format!("word {n} of the answer "), &mut events);
+        let end = if n % 12 == 11 { "\n\n" } else { " " };
+        words(format!("word {n} of the answer{end}"), &mut events);
         cx.run_until_parked();
         times.push(at.elapsed());
     }
