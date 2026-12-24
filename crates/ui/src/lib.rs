@@ -18,6 +18,7 @@ mod choice;
 mod choice_mark;
 mod confirm;
 mod control_size;
+mod diff;
 mod dock;
 mod field;
 mod fold_row;
@@ -66,6 +67,7 @@ pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, wa
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
 pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
+pub use diff::{diff_rows, line_counts};
 #[doc(hidden)]
 pub use dock::__private;
 pub use dock::{Dock, DockPanel, Side};

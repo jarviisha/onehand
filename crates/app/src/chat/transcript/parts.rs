@@ -655,41 +655,6 @@ pub(super) use detail_box::{DetailBox, command_cut, command_head, detail_box, mo
 mod working;
 pub(in crate::chat) use working::{WorkingLine, working_text};
 
-/// The lines a change added and removed, mono and each side in the ink it
-/// means.
-///
-/// **The one pair in the transcript a reader takes in without reading**, which
-/// is why it is one function and not three: a row inside a cluster, the line
-/// standing for the cluster and the block closing the turn all draw it, and
-/// three copies of "mono, tight gap, success then danger" is three places for
-/// one of them to drift.
-///
-/// `None` where nothing changed, and **`−0` is never drawn**, which colour is
-/// what forces: a zero set in the ink that means "this went" is the colour of a
-/// loss that did not happen. The text size is the caller's, since the three
-/// rows it lands on are not all at one size.
-pub(crate) fn line_counts(added: usize, removed: usize, cx: &App) -> Option<gpui::Div> {
-    if added == 0 && removed == 0 {
-        return None;
-    }
-    let status = crate::theme::status_ink(cx);
-    Some(
-        div()
-            .h_flex()
-            .items_center()
-            .gap(TIGHT_GAP)
-            .flex_none()
-            .whitespace_nowrap()
-            .font_family(cx.palette().mono_font_family.clone())
-            .children(
-                (added > 0).then(|| div().text_color(status.success).child(format!("+{added}"))),
-            )
-            .children(
-                (removed > 0).then(|| div().text_color(status.danger).child(format!("−{removed}"))),
-            ),
-    )
-}
-
 /// A word at the end of a row, in the quiet ink or in one that means something.
 pub(super) fn row_note(text: impl Into<SharedString>, ink: gpui::Hsla) -> gpui::AnyElement {
     div()

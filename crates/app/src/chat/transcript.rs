@@ -123,14 +123,12 @@ use metrics::LINE_H;
 pub(in crate::chat) use metrics::{
     BLOCK_GAP, CONTENT_COLUMN, FOLD_INDENT, PART_GAP, TEXT, TEXT_SM, TIGHT_GAP, TUCK, TURN_GAP,
 };
-pub(crate) use parts::line_counts;
 pub(in crate::chat) use parts::{WorkingLine, working_text};
 pub(in crate::chat) use permission::permission;
 use plan::plan;
 use prose::{agent, thought};
 pub(in crate::chat) use strip::turn_summary;
 pub use strip::{Held, activity_group, cluster, section_group};
-pub(crate) use tool::diff_rows;
 use tool::tool;
 use user::user;
 pub(in crate::chat) use user::{opens, plate};
