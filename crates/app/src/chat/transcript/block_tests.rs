@@ -142,15 +142,31 @@ fn a_reader_up_in_it_keeps_it_open(cx: &mut TestAppContext) {
     assert!(open);
 }
 
-#[gpui::test]
-fn a_row_opened_in_it_keeps_it_open(cx: &mut TestAppContext) {
-    let (shell, mut events, cx) = at_work("block-row", 4, cx);
-    with_session(&shell, cx, |session, _| {
-        session.set_activity_open(TranscriptItemId::Live(2), true)
-    });
+/// Whatever it is they opened: a stretch of steps, or one step.
+fn an_opened_row_keeps_it_open(
+    name: &str,
+    open: impl FnOnce(&mut ChatSession),
+    cx: &mut TestAppContext,
+) {
+    let (shell, mut events, cx) = at_work(name, 4, cx);
+    with_session(&shell, cx, |session, _| open(session));
     words("Done.", &mut events, cx);
     end(&mut events, cx);
     assert!(is_open(cx));
+}
+
+#[gpui::test]
+fn a_stretch_opened_in_it_keeps_it_open(cx: &mut TestAppContext) {
+    let open = |session: &mut ChatSession| {
+        session.set_activity_open(TranscriptItemId::Live(2), true);
+    };
+    an_opened_row_keeps_it_open("block-stretch", open, cx);
+}
+
+#[gpui::test]
+fn a_step_opened_in_it_keeps_it_open(cx: &mut TestAppContext) {
+    let open = |session: &mut ChatSession| session.toggle_item(TranscriptItemId::Live(2), false);
+    an_opened_row_keeps_it_open("block-step", open, cx);
 }
 
 #[gpui::test]
