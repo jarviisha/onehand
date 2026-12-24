@@ -622,3 +622,5 @@ mod key_tests;
 mod strain_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod timing;
