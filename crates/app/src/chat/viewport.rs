@@ -1000,6 +1000,10 @@ impl Viewport {
             }
             return;
         };
+        // Only this much is sure to have been measured over the view, and a row
+        // that has not counts for nothing: further up in one go would be past
+        // all of those at once.
+        let by = by.max(-OVERDRAW);
         let count = state.item_count();
         let tail = ListOffset {
             item_ix: count,

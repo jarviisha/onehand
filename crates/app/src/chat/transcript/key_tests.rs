@@ -2,7 +2,7 @@
 //! then the conversation; Enter works the line and Escape goes back to the
 //! composer.
 
-use super::strain_tests::{pane, say, step, work};
+use super::strain_tests::{ask_permission, pane, say, step, worded, work};
 use crate::shell::Shell;
 use crate::shell::rig::strain::{bounds, same};
 use gpui::{Entity, FocusHandle, Pixels, TestAppContext, VisualTestContext, px};
@@ -179,17 +179,67 @@ fn a_held_question_is_the_conversations_end(cx: &mut TestAppContext) {
     assert!(same(at(cx), held), "{:?} {held:?}", at(cx));
 }
 
-/// Scrolling by key is no reason for the pane to keep the keyboard that
-/// something else loses later.
+/// Scrolling from a card to read what led to it is no reason for the pane to
+/// keep the keyboard once the card is answered and gone.
 #[gpui::test]
-fn focus_lost_after_scrolling_goes_to_the_composer(cx: &mut TestAppContext) {
-    let (shell, _events, _line, cx) = at_work("keys-lost", cx);
-    on_pane(&shell, cx);
-    press("pageup", cx);
-    // Something that is in no frame.
-    cx.update(|window, cx| cx.focus_handle().focus(window, cx));
+fn a_card_scrolled_from_and_answered_goes_back_to_the_composer(cx: &mut TestAppContext) {
+    let (shell, mut events, _line, cx) = at_work("keys-card", cx);
+    press("escape", cx);
+    ask_permission(worded(), &mut events);
     cx.run_until_parked();
+    assert!(!in_composer(&shell, cx), "the card holds the keys");
+    let before = top(&shell, cx);
+    press("pageup", cx);
+    assert_ne!(top(&shell, cx), before, "it scrolls from the card");
+    press("enter", cx);
+    assert!(cx.debug_bounds("perm-foot").is_none(), "answered");
     assert!(in_composer(&shell, cx));
+}
+
+/// A page up from the end stands a page over it, however much of the middle
+/// has never been drawn.
+#[gpui::test]
+fn a_page_up_passes_nothing_that_was_never_drawn(cx: &mut TestAppContext) {
+    let (shell, mut events, _line, cx) = at_work("keys-page", cx);
+    cx.simulate_resize(gpui::size(px(1400.), px(1600.)));
+    for i in 24..124 {
+        events
+            .try_send(AcpEvent::AgentChunk {
+                text: format!("Part {i}"),
+                message: None,
+            })
+            .unwrap();
+        step(i, ToolStatus::Completed, &mut events);
+        cx.run_until_parked();
+    }
+    on_pane(&shell, cx);
+    press("home", cx);
+    assert_eq!(top(&shell, cx).0, 0);
+    press("end", cx);
+    press("pageup", cx);
+    let (row, _) = top(&shell, cx);
+    assert!(row > 100, "{row}: a page over the end of some 200 rows");
+}
+
+/// What the agent does with no turn open stays open between two steps too,
+/// and closes by itself once it has been quiet.
+#[gpui::test]
+fn work_of_its_own_closes_after_a_quiet_spell(cx: &mut TestAppContext) {
+    let (_shell, mut events, _line, cx) = at_work("keys-own", cx);
+    events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_none(), "the turn is over");
+    step(50, ToolStatus::Completed, &mut events);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_some(), "its own work");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(10));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cluster-box").is_none());
 }
 
 /// Kept down, the key goes on past where the line leaves the screen, rather
@@ -312,6 +362,32 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
     assert!(same(at(cx), end));
     press("down", cx);
     assert_eq!(top(&shell, cx), conversation, "nothing behind it moves");
+
+    // A line of it that a key puts out of the rows drawn leaves the keys to
+    // the float.
+    let (mut steps, mut said) = futures::channel::mpsc::channel(300);
+    for i in 0..235 {
+        if i == 230 {
+            let more = AcpEvent::AgentChunk {
+                text: "And more".into(),
+                message: None,
+            };
+            child(more, &mut events, cx);
+        }
+        step(i, ToolStatus::Completed, &mut steps);
+        child(said.try_recv().unwrap(), &mut events, cx);
+    }
+    press("end", cx);
+    let last = TranscriptItemId::InCard {
+        card: key,
+        index: 232,
+    };
+    let line = session.read_with(cx, |session, cx| session.cluster_focus(last, cx));
+    cx.update(|window, cx| line.focus(window, cx));
+    cx.run_until_parked();
+    assert!(!in_composer(&shell, cx), "it is drawn");
+    press("home", cx);
+    assert!(!in_composer(&shell, cx));
     press("escape", cx);
     assert!(
         cx.debug_bounds("subagent-float").is_none(),

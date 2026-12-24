@@ -197,6 +197,14 @@ pub(super) const FLOAT_W: Rems = rems(27.5);
 /// it runs the pane's width.
 pub(super) const FLOAT_BESIDE: Rems = rems(37.5);
 
+/// What a key scrolled, whose frame is yet to end.
+struct Travelled {
+    /// The subagent's float, rather than the conversation.
+    float: bool,
+    /// The frame it caused is being drawn.
+    drawn: bool,
+}
+
 pub struct ChatPane {
     focus_handle: FocusHandle,
     /// The subagent shown in the float over the conversation, if any.
@@ -205,9 +213,9 @@ pub struct ChatPane {
     float_focus: FocusHandle,
     /// A tab stop for each row the resume picker can list.
     resume_rows: Vec<FocusHandle>,
-    /// What held the keyboard when a key last scrolled, which may have gone
-    /// off the screen with what it scrolled.
-    travelled: Option<FocusHandle>,
+    /// What a key has just scrolled, until the frame it caused is drawn: what
+    /// held the keyboard may go off the screen in that one.
+    travelled: Option<Travelled>,
     /// The float was just opened and takes the keys on its next frame.
     focus_float: bool,
     /// Every session the user has opened, in whatever phase it has reached.
@@ -521,14 +529,13 @@ impl ChatPane {
     /// by a key, the next key goes on scrolling the same thing, the float or
     /// the conversation; anything else is [`Self::reclaim_focus`]'s.
     pub fn catch_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let travelled = self.travelled.take();
-        if travelled.is_none() || travelled != window.focused(cx) {
-            self.reclaim_focus(window, cx);
-            return;
-        }
-        let next = match self.float.is_some() {
-            true => &self.float_focus,
-            false => &self.focus_handle,
+        let next = match self.travelled.take() {
+            None => {
+                self.reclaim_focus(window, cx);
+                return;
+            }
+            Some(Travelled { float: true, .. }) => &self.float_focus,
+            Some(Travelled { float: false, .. }) => &self.focus_handle,
         };
         next.clone().focus(window, cx);
         cx.notify();
@@ -712,6 +719,14 @@ impl Render for ChatPane {
     /// the wrong panel. Clicking a blank part of the pane focuses the pane
     /// itself: an inner focusable takes the click first and stops it.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.travelled = self
+            .travelled
+            .take()
+            .filter(|travelled| !travelled.drawn)
+            .map(|travelled| Travelled {
+                drawn: true,
+                ..travelled
+            });
         let zoom = self.zoom;
         let line_h = runs::key_line(window) * zoom.factor();
         self.track_turn(window, cx);
@@ -722,14 +737,14 @@ impl Render for ChatPane {
             .key_context("Chat")
             // Past what scrolls by itself, and with the keyboard on nothing
             // that does. Over a page, each key is left be.
-            .on_action(cx.listener(
-                move |pane: &mut Self, key: &transcript::Scroll, window, cx| {
-                    match pane.travel(key.to, line_h, window, cx) {
+            .on_action(
+                cx.listener(move |pane: &mut Self, key: &transcript::Scroll, _, cx| {
+                    match pane.travel(key.to, line_h) {
                         true => cx.notify(),
                         false => cx.propagate(),
                     }
-                },
-            ))
+                }),
+            )
             .on_action(
                 cx.listener(|pane: &mut Self, _: &transcript::ToComposer, window, cx| {
                     match pane.composer_drawn {

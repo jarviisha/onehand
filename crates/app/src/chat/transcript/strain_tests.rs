@@ -41,7 +41,7 @@ fn option(id: &str, name: &str, kind: &str) -> PermissionOption {
     }
 }
 
-fn ask_permission(
+pub(super) fn ask_permission(
     options: Vec<PermissionOption>,
     events: &mut futures::channel::mpsc::Sender<AcpEvent>,
 ) {
@@ -59,7 +59,7 @@ fn ask_permission(
 }
 
 /// The answers as the app words them: one of each kind.
-fn worded() -> Vec<PermissionOption> {
+pub(super) fn worded() -> Vec<PermissionOption> {
     vec![
         option("once", "Allow this once", "allow_once"),
         option(

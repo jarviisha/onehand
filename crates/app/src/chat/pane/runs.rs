@@ -222,18 +222,20 @@ impl ChatPane {
         cx.notify();
     }
 
+    /// A key has scrolled the `float`, or the conversation or a box in it.
+    pub(super) fn note_travel(&mut self, float: bool) {
+        self.travelled = Some(super::Travelled {
+            float,
+            drawn: false,
+        });
+    }
+
     /// Scroll the conversation where a key says; whether one is on screen.
-    pub(super) fn travel(
-        &mut self,
-        to: onehand_ui::Travel,
-        line: gpui::Pixels,
-        window: &Window,
-        cx: &App,
-    ) -> bool {
+    pub(super) fn travel(&mut self, to: onehand_ui::Travel, line: gpui::Pixels) -> bool {
         if !self.composer_drawn {
             return false;
         }
-        self.travelled = window.focused(cx);
+        self.note_travel(false);
         self.active_conversation_mut()
             .map(|conv| conv.viewport.travel(to, line))
             .is_some()
@@ -426,10 +428,9 @@ impl ChatPane {
             // At its end the key goes on to the conversation.
             Some(scroll) => div()
                 .on_action(move |key: &transcript::Scroll, window, cx| {
-                    let held = window.focused(cx);
                     match scroll.travel(key.to, line_h, window) {
                         true => {
-                            let _ = pane.update(cx, |pane: &mut Self, _| pane.travelled = held);
+                            let _ = pane.update(cx, |pane: &mut Self, _| pane.note_travel(false));
                         }
                         false => cx.propagate(),
                     }

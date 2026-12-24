@@ -313,8 +313,8 @@ impl ChatPane {
                 // Its end is where the keys stop: what lies behind it is not
                 // what is being read.
                 .on_action(
-                    cx.listener(move |this, key: &transcript::Scroll, window, cx| {
-                        this.travelled = window.focused(cx);
+                    cx.listener(move |this, key: &transcript::Scroll, window, _| {
+                        this.note_travel(true);
                         scroll.travel(key.to, line_h, window);
                     }),
                 )
