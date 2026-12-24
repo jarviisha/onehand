@@ -607,6 +607,13 @@ impl ChatPane {
         Some(session.read(cx).started)
     }
 
+    /// When the session on screen was sent its first prompt, if one is
+    /// showing, as far as it is known.
+    pub(crate) fn active_began(&self, cx: &App) -> Option<onehand_core::git::start::Began> {
+        let session = self.session_of(self.active?)?;
+        Some(session.read(cx).chat().began().clone())
+    }
+
     /// `uid`'s live session, if it has reached one.
     /// The window this pane is in.
     pub(crate) fn window_handle(&self) -> gpui::AnyWindowHandle {

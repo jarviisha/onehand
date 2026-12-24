@@ -24,7 +24,7 @@ fn read_sample() -> (File, Text) {
     drive.set_root(&repo);
     let path = PathBuf::from("a.txt");
     for open in [vec![], vec![path.clone()]] {
-        for effect in drive.drawn(true, StartFrom::Default, open) {
+        for effect in drive.drawn(true, StartFrom::Default, None, open) {
             let Effect::Read { token, ask } = effect else {
                 panic!("a read is asked for");
             };

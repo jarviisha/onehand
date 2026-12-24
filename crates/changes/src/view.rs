@@ -68,10 +68,16 @@ pub(crate) struct ChangesView {
     left: Option<Left>,
     ask: Asker,
     base_of: crate::BaseOf,
+    session_of: crate::SessionOf,
 }
 
 impl ChangesView {
-    pub(crate) fn new(ask: Asker, base_of: crate::BaseOf, cx: &mut App) -> Entity<Self> {
+    pub(crate) fn new(
+        ask: Asker,
+        base_of: crate::BaseOf,
+        session_of: crate::SessionOf,
+        cx: &mut App,
+    ) -> Entity<Self> {
         cx.new(|cx| Self {
             drive: ChangesDrive::default(),
             opened: HashSet::new(),
@@ -89,6 +95,7 @@ impl ChangesView {
             left: None,
             ask,
             base_of,
+            session_of,
         })
     }
 
@@ -462,7 +469,8 @@ impl Render for ChangesView {
         self.look(front);
         // Being drawn is what says somebody looks, so a read is made here.
         let open = self.open_files();
-        let effects = self.drive.drawn(front, base, open.clone());
+        let session = (self.session_of)(window, cx);
+        let effects = self.drive.drawn(front, base, session, open.clone());
         self.perform(effects, cx);
         self.hold_waits(&open, cx);
         let dropped = self.drive.listing().is_none() && !self.plan.sections.is_empty();
@@ -639,7 +647,12 @@ impl ChangesView {
                 div()
                     .debug_selector(|| "changes-scope".into())
                     .child(scope.unwrap_or_else(|| " ".to_string())),
-            );
+            )
+            .children(self.drive.comparison().caveat().map(|caveat| {
+                div()
+                    .debug_selector(|| "changes-caveat".into())
+                    .child(caveat)
+            }));
         Some(match listing {
             Some(_) => block.into_any_element(),
             None => block.invisible().into_any_element(),

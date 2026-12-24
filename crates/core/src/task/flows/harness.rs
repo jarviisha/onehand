@@ -461,6 +461,7 @@ impl Flow {
             | SessionEffect::SaveTitle { .. }
             | SessionEffect::Look(_)
             | SessionEffect::Tell { .. }
+            | SessionEffect::ReadStart
             | SessionEffect::Unsent(_) => {}
             SessionEffect::SendCode { .. }
             | SessionEffect::WriteHandoff { .. }

@@ -2,6 +2,7 @@ use super::items::ChatItem;
 use super::{Chat, Replay};
 use crate::chat::store;
 use crate::chat::store::{ConversationSnapshot, MetaWrite, PendingWrite};
+use crate::git::start::Began;
 
 impl Chat {
     /// Whether an adopted archive is still waiting for the agent to replay it.
@@ -155,6 +156,7 @@ impl Chat {
                 current_id,
                 switched: self.switched.clone(),
                 handoff_owed: self.handoff_owed,
+                began: self.began.clone(),
                 root: self.root.display().to_string(),
                 project: self.project.clone(),
                 agent: self.agent.clone(),
@@ -245,6 +247,11 @@ impl Chat {
             session_id: self.conv_key().cloned()?,
             switched: self.switched.clone(),
             handoff_owed: self.handoff_owed,
+            began: match self.began() {
+                // Carried on here, it did not begin here.
+                Began::OnHost => Began::Unknown,
+                began @ (Began::NotYet | Began::Unknown | Began::At(_)) => began.clone(),
+            },
             title: self.custom_title.clone(),
             updated: self.last_activity.unwrap_or(self.wall()),
             // The file's own, and the file keeps it: a snapshot passing through
@@ -409,6 +416,7 @@ impl Chat {
         );
         self.switched = snapshot.switched;
         self.handoff_owed = snapshot.handoff_owed;
+        self.began = snapshot.began;
         self.load_history(snapshot.items, snapshot.session_id, snapshot.written);
         if let Some(current) = snapshot.current_id {
             self.session_id = Some(current);

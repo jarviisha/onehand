@@ -1,5 +1,6 @@
 //! Changes mode: what the checkout on screen holds now, against the last
-//! commit or the project's base branch, kept up to date while somebody looks.
+//! commit, the project's base branch or where it stood as the session on
+//! screen started, kept up to date while somebody looks.
 //!
 //! It only reads: nothing here stages, discards, commits or pushes. What was
 //! changed by an agent, a terminal or another program shows alike.
@@ -11,6 +12,7 @@
 
 use gpui::{AnyView, App, Entity, Window};
 use onehand_core::base::StartFrom;
+use onehand_core::git::start::Began;
 use onehand_workbench::{Asker, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
 use std::path::Path;
 use std::rc::Rc;
@@ -37,15 +39,19 @@ pub const SPEC: WorkbenchModeSpec =
 /// starts, which is the branch its work is compared with.
 pub type BaseOf = Rc<dyn Fn(&Path, &App) -> StartFrom>;
 
+/// How the mode finds when the session on a window's screen began; none with
+/// none on it.
+pub type SessionOf = Rc<dyn Fn(&Window, &App) -> Option<Began>>;
+
 /// The Changes mode: a view and nothing else.
 pub struct Mode {
     view: Entity<ChangesView>,
 }
 
 impl Mode {
-    pub fn new(ask: Asker, base_of: BaseOf, cx: &mut App) -> Self {
+    pub fn new(ask: Asker, base_of: BaseOf, session_of: SessionOf, cx: &mut App) -> Self {
         Self {
-            view: ChangesView::new(ask, base_of, cx),
+            view: ChangesView::new(ask, base_of, session_of, cx),
         }
     }
 }

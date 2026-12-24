@@ -77,6 +77,7 @@ impl Front {
                 | Effect::CommitSwitch(_)
                 | Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
+                | Effect::ReadStart
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
                 | Effect::SaveTitle { .. }
@@ -261,6 +262,8 @@ fn names(fx: &[Effect]) -> Vec<String> {
             Effect::CommitSwitch(_) => Some("CommitSwitch".into()),
             Effect::SendCode { .. } => Some("SendCode".into()),
             Effect::WriteHandoff { .. } => Some("WriteHandoff".into()),
+            // Of every first prompt; a test of its own holds it.
+            Effect::ReadStart => None,
             Effect::PromptAgain => Some("PromptAgain".into()),
             Effect::Unsent(_) => Some("Unsent".into()),
             Effect::SaveTitle { .. } => Some("SaveTitle".into()),
@@ -312,6 +315,7 @@ fn armed(fx: &[Effect]) -> Option<u64> {
         | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
         | Effect::WriteHandoff { .. }
+        | Effect::ReadStart
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -335,6 +339,7 @@ fn take_save(fx: Vec<Effect>) -> Box<PendingWrite> {
             | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
+            | Effect::ReadStart
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -360,6 +365,7 @@ fn code_token(fx: &[Effect]) -> u64 {
             | Effect::Connect { .. }
             | Effect::CommitSwitch(_)
             | Effect::WriteHandoff { .. }
+            | Effect::ReadStart
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -1234,6 +1240,7 @@ fn title_write(fx: &[Effect]) -> Option<(u64, Option<String>)> {
         | Effect::CommitSwitch(_)
         | Effect::SendCode { .. }
         | Effect::WriteHandoff { .. }
+        | Effect::ReadStart
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -1807,6 +1814,7 @@ fn tells(fx: &[Effect]) -> Vec<(Away, bool, bool)> {
             | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
+            | Effect::ReadStart
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -2219,4 +2227,76 @@ fn what_was_kept_goes_once_the_change_is_over() {
         sent(&mut rx).as_deref(),
         Some("onehand: worker a ended turn 1.")
     );
+}
+
+// Where the session's checkout stood as it began.
+
+fn asks_where_it_stands(fx: &[Effect]) -> usize {
+    fx.iter()
+        .filter(|effect| matches!(effect, Effect::ReadStart))
+        .count()
+}
+
+/// A checkout standing on a commit, as git answers it.
+fn stood() -> crate::git::start::Stood {
+    serde_json::from_str(r#"{"commit":"c","git_dir":"/p/.git"}"#).unwrap()
+}
+
+fn start(drive: &Front) -> crate::git::start::Start {
+    use crate::git::start::Began;
+    match drive.began() {
+        Began::At(start) => start.clone(),
+        Began::NotYet | Began::Unknown | Began::OnHost => panic!("it began here"),
+    }
+}
+
+/// Asked once, ahead of the first prompt, which does not wait for it.
+#[test]
+fn the_first_prompt_alone_asks_where_the_checkout_stands() {
+    let (mut drive, mut rx) = connected();
+    assert_eq!(drive.began(), &crate::git::start::Began::NotYet);
+    let (_, fx) = drive.prompt("go", &[], Origin::Person, Code::Here);
+    let place = |wanted: fn(&Effect) -> bool| fx.iter().position(wanted);
+    let asked = place(|effect| matches!(effect, Effect::ReadStart));
+    assert!(asked.is_some());
+    assert!(asked < place(|effect| matches!(effect, Effect::Request(_))));
+    assert_eq!(sent(&mut rx).as_deref(), Some("go"));
+    assert_eq!(start(&drive).stood, None);
+    drive.drive.handle(Input::Stood(Some(stood())), now());
+    let kept = start(&drive);
+    assert_eq!(kept.stood, Some(stood()));
+
+    feed(&mut drive, turn_ends());
+    let (_, fx) = drive.prompt("more", &[], Origin::Person, Code::Here);
+    assert_eq!(asks_where_it_stands(&fx), 0);
+    assert_eq!(start(&drive), kept);
+}
+
+/// An answer the agent was faster than may be of its own commit.
+#[test]
+fn an_answer_after_the_agents_first_tool_is_dropped() {
+    let (mut drive, _rx) = connected();
+    drive.prompt("go", &[], Origin::Person, Code::Here);
+    let tool = crate::acp::ToolCall {
+        id: "t".into(),
+        title: "git commit".into(),
+        description: None,
+        kind: crate::acp::ToolKind::Execute,
+        status: crate::acp::ToolStatus::InProgress,
+        content: Vec::new(),
+    };
+    feed(&mut drive, AcpEvent::ToolCall(tool));
+    drive.drive.handle(Input::Stood(Some(stood())), now());
+    assert_eq!(start(&drive).stood, None);
+}
+
+/// On a host the agent works in the host's copy: nothing is asked of this
+/// machine's, and what is not known here is not taken for "none yet".
+#[test]
+fn a_session_on_a_host_began_in_no_checkout_here() {
+    let (mut drive, _rx) = connected();
+    drive.drive.set_answers_cards(false);
+    let (_, fx) = drive.prompt("go", &[], Origin::Person, Code::Here);
+    assert_eq!(asks_where_it_stands(&fx), 0);
+    assert_eq!(drive.began(), &crate::git::start::Began::OnHost);
 }

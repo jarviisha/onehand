@@ -29,8 +29,9 @@ _Avoid_: clone, copy
 The branch a new branch starts from: `origin`'s default unless one is chosen.
 
 **Changes**:
-The files of a checkout that differ now from its last commit (*Uncommitted*) or from where its work
-left the base branch, whoever changed them, and the Workbench mode showing them.
+The files of a checkout that differ now from its last commit (*Uncommitted*), from where its work
+left the base branch, or from the commit it was on as the session on screen was sent its first
+prompt (*Since the session started*), whoever changed them, and the Workbench mode showing them.
 _Avoid_: diff view, source control
 
 **Session**:

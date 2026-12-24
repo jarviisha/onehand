@@ -1371,3 +1371,48 @@ fn a_switch_never_committed_reads_as_none() {
     assert_eq!(snapshot.current_id.as_deref(), Some("a"));
     let _ = std::fs::remove_dir_all(&store);
 }
+
+/// Where a conversation began is kept with it; one from before that is kept
+/// began at its first prompt, however much of it is read back.
+#[test]
+fn where_a_conversation_began_is_read_back() {
+    use crate::git::start::{Began, Start};
+    let store = scratch("began");
+    let dir = conv_dir(&store, "s1");
+    let mut chat = chat_in(&store, "s1");
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    chat.tx = Some(tx);
+    assert!(chat.submit("go", &[]));
+    let stood = r#"{"commit":"c","git_dir":"/p/.git"}"#;
+    chat.stood(serde_json::from_str(stood).unwrap());
+    let began = chat.began().clone();
+    assert!(matches!(&began, Began::At(start) if start.stood.is_some()));
+    drop(chat);
+    assert_eq!(load(&dir).unwrap().began, began);
+
+    let path = dir.join("meta.json");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let mut meta: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert!(meta.as_object_mut().unwrap().remove("began").is_some());
+    std::fs::write(&path, meta.to_string()).unwrap();
+    let line = |at: u64| format!(r#"{{"t":"user","text":"go","sent_at":{at}}}"#);
+    let lines: Vec<String> = (0..MAX_RESTORED_ITEMS as u64 + 5)
+        .map(|n| line(100 + n))
+        .collect();
+    std::fs::write(dir.join("items.jsonl"), lines.join("\n")).unwrap();
+    let first = Began::At(Start {
+        at: 100,
+        stood: None,
+    });
+    assert_eq!(load(&dir).unwrap().began, first);
+
+    // A fork nobody prompted yet holds the prompts it was cut from, and
+    // has not begun.
+    let mut fork = chat_in(&store, "fork");
+    fork.adopt_fork(crate::chat::model::ForkSeed::of(load(&dir).unwrap()));
+    drop(fork);
+    let back = load(&conv_dir(&store, "fork")).unwrap();
+    assert!(!back.items.is_empty());
+    assert_eq!(back.began, Began::NotYet);
+    let _ = std::fs::remove_dir_all(&store);
+}

@@ -25,6 +25,7 @@ fn listing(files: usize) -> Arc<Listing> {
         },
         seen: Seen {
             from: "c".into(),
+            head: None,
             status: Vec::new(),
             stamps: HashMap::new(),
             settled: true,
@@ -56,7 +57,7 @@ fn found(listing: Option<Arc<Listing>>, texts: &[(&str, Text)]) -> Result<Readin
 
 fn drawn(drive: &mut ChangesDrive, open: &[&str]) -> Vec<Effect> {
     let open = open.iter().map(PathBuf::from).collect();
-    drive.drawn(true, StartFrom::Default, open)
+    drive.drawn(true, StartFrom::Default, None, open)
 }
 
 /// The one read `effects` asks for.
@@ -120,7 +121,7 @@ fn a_slow_repository_is_read_less_often() {
         (false, 1_500, 15_000),
     ] {
         let mut drive = drive();
-        let (token, _) = reads(drive.drawn(front, StartFrom::Default, Vec::new()));
+        let (token, _) = reads(drive.drawn(front, StartFrom::Default, None, Vec::new()));
         let (_, armed) = landed(drive.handle(Input::Read {
             token,
             found: found(Some(listing(1)), &[]),
@@ -181,12 +182,12 @@ fn another_base_is_read_only_where_it_counts() {
     };
     let mut drive = drive();
     settled(&mut drive, &[]);
-    assert!(drive.drawn(true, base("dev"), Vec::new()).is_empty());
+    assert!(drive.drawn(true, base("dev"), None, Vec::new()).is_empty());
     assert_eq!(drive.base().as_deref(), Some("dev"));
     drive.compare(Comparison::Base);
-    let (token, _) = reads(drive.drawn(true, base("dev"), Vec::new()));
+    let (token, _) = reads(drive.drawn(true, base("dev"), None, Vec::new()));
     let _ = answer(&mut drive, token, found(Some(listing(1)), &[]));
-    let (_, ask) = reads(drive.drawn(true, base("next"), Vec::new()));
+    let (_, ask) = reads(drive.drawn(true, base("next"), None, Vec::new()));
     assert_eq!(ask.base, base("next"));
     assert!(ask.before.is_none());
 }
@@ -299,7 +300,7 @@ fn the_bases_name_stands_over_a_change_of_comparison() {
     let _ = answer(&mut drive, token, found(Some(known), &[]));
     // Another base chosen, and let go again, leaves it known.
     let chosen = StartFrom::Branch(Base::origin("dev".into()));
-    let _ = drive.drawn(true, chosen, Vec::new());
+    let _ = drive.drawn(true, chosen, None, Vec::new());
     assert_eq!(drive.base().as_deref(), Some("origin/dev"));
     let _ = drawn(&mut drive, &[]);
     assert_eq!(drive.base().as_deref(), Some("origin/main"));
@@ -343,4 +344,25 @@ fn what_the_counts_leave_out_is_said() {
     );
     assert_eq!(Totals::default().left_out(), None);
     assert_eq!(Lines::NotYet.words(), None);
+}
+
+/// Another session on screen is another question where the comparison is with
+/// its start, and none anywhere else.
+#[test]
+fn another_session_is_read_only_where_it_counts() {
+    let at = |at| Some(Began::At(crate::git::start::Start { at, stood: None }));
+    let draw = |drive: &mut ChangesDrive, session| {
+        drive.drawn(true, StartFrom::Default, session, Vec::new())
+    };
+    let mut drive = drive();
+    settled(&mut drive, &[]);
+    assert!(draw(&mut drive, at(1)).is_empty());
+    drive.compare(Comparison::Session);
+    let (token, ask) = reads(draw(&mut drive, at(1)));
+    assert_eq!(ask.session, at(1));
+    let _ = answer(&mut drive, token, found(Some(listing(1)), &[]));
+    assert!(draw(&mut drive, at(1)).is_empty());
+    let (_, ask) = reads(draw(&mut drive, at(2)));
+    assert_eq!(ask.session, at(2));
+    assert!(ask.before.is_none(), "what was found was of the one before");
 }

@@ -59,6 +59,7 @@ fn requests(fx: Vec<Effect>) -> Vec<AcpRequest> {
             | Effect::CommitSwitch(_)
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
+            | Effect::ReadStart
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::SaveTitle { .. }

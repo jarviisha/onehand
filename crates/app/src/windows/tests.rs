@@ -62,3 +62,41 @@ fn work_asked_inside_a_shells_update_reaches_it_once_that_is_over(cx: &mut TestA
     cx.run_until_parked();
     assert!(reached.get());
 }
+
+/// The session on screen says where its checkout stood once it is sent its
+/// first prompt, and Changes reads it from the window it is drawn in.
+#[gpui::test]
+fn changes_hears_where_the_session_on_screen_began(cx: &mut TestAppContext) {
+    use crate::shell::rig::{folder, nowhere, repo_on_a_branch, shell, shown_session};
+    use onehand_core::chat::drive::{Code, Origin};
+    use onehand_core::git::start::Began;
+    let dir = folder("window-began");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![nowhere()]);
+    let repo = repo_on_a_branch(&dir, false);
+    let at = repo.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    let began = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| crate::features::session_of()(window, cx))
+    };
+    assert_eq!(began(cx), None);
+    let (uid, _events, _requests) = shown_session(&shell, repo, nowhere(), cx);
+    assert_eq!(began(cx), Some(Began::NotYet));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.show_workbench(onehand_changes::SPEC.id, window, cx)
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("changes-scope").is_some());
+    cx.update(|_, cx| {
+        let session = session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            let _ = session.prompt("go", &[], Origin::Person, Code::Here, cx);
+        });
+    });
+    cx.run_until_parked();
+    let Some(Began::At(start)) = began(cx) else {
+        panic!("it began");
+    };
+    assert!(start.stood.is_some());
+}
