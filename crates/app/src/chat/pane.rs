@@ -197,6 +197,14 @@ pub(super) const FLOAT_W: Rems = rems(27.5);
 /// it runs the pane's width.
 pub(super) const FLOAT_BESIDE: Rems = rems(37.5);
 
+/// What a key scrolled, whose frame is yet to end.
+struct Travelled {
+    /// The subagent's float, rather than the conversation.
+    float: bool,
+    /// The frame it caused is being drawn.
+    drawn: bool,
+}
+
 pub struct ChatPane {
     focus_handle: FocusHandle,
     /// The subagent shown in the float over the conversation, if any.
@@ -205,8 +213,9 @@ pub struct ChatPane {
     float_focus: FocusHandle,
     /// A tab stop for each row the resume picker can list.
     resume_rows: Vec<FocusHandle>,
-    /// The float's own scroll, kept as its subagent grows.
-    float_scroll: gpui::ScrollHandle,
+    /// What a key has just scrolled, until the frame it caused is drawn: what
+    /// held the keyboard may go off the screen in that one.
+    travelled: Option<Travelled>,
     /// The float was just opened and takes the keys on its next frame.
     focus_float: bool,
     /// Every session the user has opened, in whatever phase it has reached.
@@ -403,7 +412,7 @@ impl ChatPane {
                 float: None,
                 float_focus: cx.focus_handle(),
                 resume_rows: resume_picker::focus_rows(cx),
-                float_scroll: gpui::ScrollHandle::default(),
+                travelled: None,
                 focus_float: false,
                 conversations: HashMap::new(),
                 host_asks: 0,
@@ -477,6 +486,24 @@ impl ChatPane {
         cx.notify();
     }
 
+    /// The row at the top of the conversation and how far past it the view
+    /// stands, for a test: past the last row while it rests at its end.
+    #[cfg(test)]
+    pub(crate) fn conversation_top(&self) -> gpui::ListOffset {
+        let conv = self.active_conversation().expect("a conversation");
+        conv.viewport.top()
+    }
+
+    /// Whether the caret is in the composer, for a test.
+    #[cfg(test)]
+    pub(crate) fn composer_focused(&self, window: &Window, cx: &gpui::App) -> bool {
+        self.composer
+            .read(cx)
+            .state
+            .focus_handle(cx)
+            .is_focused(window)
+    }
+
     /// Take focus back from a panel that is being unmounted.
     ///
     /// **A window with nothing focused answers no shortcut at all.** GPUI
@@ -499,6 +526,22 @@ impl ChatPane {
             return;
         }
         self.focus_handle.clone().focus(window, cx);
+        cx.notify();
+    }
+
+    /// The keyboard was on something that is no longer drawn. Scrolled away
+    /// by a key, the next key goes on scrolling the same thing, the float or
+    /// the conversation; anything else is [`Self::reclaim_focus`]'s.
+    pub fn catch_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let next = match self.travelled.take() {
+            None => {
+                self.reclaim_focus(window, cx);
+                return;
+            }
+            Some(Travelled { float: true, .. }) => &self.float_focus,
+            Some(Travelled { float: false, .. }) => &self.focus_handle,
+        };
+        next.clone().focus(window, cx);
         cx.notify();
     }
 
@@ -680,13 +723,40 @@ impl Render for ChatPane {
     /// the wrong panel. Clicking a blank part of the pane focuses the pane
     /// itself: an inner focusable takes the click first and stops it.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.travelled = self
+            .travelled
+            .take()
+            .filter(|travelled| !travelled.drawn)
+            .map(|travelled| Travelled {
+                drawn: true,
+                ..travelled
+            });
         let zoom = self.zoom;
+        let line_h = runs::key_line(window) * zoom.factor();
         self.track_turn(window, cx);
         let body = self.body(window, cx);
         let pane = div()
             .size_full()
             .track_focus(&self.focus_handle)
             .key_context("Chat")
+            // Past what scrolls by itself, and with the keyboard on nothing
+            // that does. Over a page, each key is left be.
+            .on_action(
+                cx.listener(move |pane: &mut Self, key: &transcript::Scroll, _, cx| {
+                    match pane.travel(key.to, line_h) {
+                        true => cx.notify(),
+                        false => cx.propagate(),
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|pane: &mut Self, _: &transcript::ToComposer, window, cx| {
+                    match pane.composer_drawn {
+                        true => pane.focus_composer(window, cx),
+                        false => cx.propagate(),
+                    }
+                }),
+            )
             // The pinned card's answers with the modifier, wherever the
             // keyboard is in the conversation.
             .on_action(

@@ -560,6 +560,9 @@ impl Thought {
 /// that is only read if a button is clicked.
 /// [`Chat::reply`](super::Chat::reply) is that walk, asked for at the click.
 pub struct TurnAnswer {
+    /// Whether the agent went on from these words, so they were said on the
+    /// way. Not the answer, nor the last thing it said while nothing follows.
+    pub progress: bool,
     pub is_last: bool,
     pub is_active: bool,
     /// Wall-clock duration from prompt submission to `TurnEnded`. Legacy and
@@ -898,6 +901,22 @@ impl UserMsg {
             completed_at: None,
             note: false,
         }
+    }
+
+    /// When it was sent, read at `now`: *09:24* on the same day, with its date
+    /// on any other. `None` for a prompt nobody timed: a replayed one, or one
+    /// from before times were kept.
+    pub fn sent_said(&self, now: u64, tz: &impl chrono::TimeZone) -> Option<String> {
+        let read = |secs: u64| {
+            let at = tz.timestamp_opt(i64::try_from(secs).ok()?, 0).single()?;
+            Some(at.naive_local())
+        };
+        let (at, now) = (read(self.sent_at?)?, read(now)?);
+        let form = match at.date() == now.date() {
+            true => "%H:%M",
+            false => "%Y-%m-%d %H:%M",
+        };
+        Some(at.format(form).to_string())
     }
 }
 

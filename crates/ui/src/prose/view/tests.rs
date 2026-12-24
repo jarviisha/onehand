@@ -37,8 +37,8 @@ fn sideways() -> gpui::StyleRefinement {
     table
 }
 
-/// Marks take the palette's inks and the faces gpui-component gave them: links in the link ink with an
-/// underline at 0.4 of it, a reference's target looked up, strong words at
+/// Marks take the palette's inks and the faces gpui-component gave them: links in the ink round them with
+/// an underline at 0.4 of it, a reference's target looked up, strong words at
 /// the bold weight, code in the mono family on the accent fill unless the
 /// style gives its own.
 #[gpui::test]
@@ -54,7 +54,6 @@ fn marks_take_the_palettes_inks(cx: &mut TestAppContext) {
                 panic!("{doc:?}");
             };
             let inks = Inks {
-                link: palette.link,
                 inline_code: gpui::HighlightStyle {
                     background_color: Some(palette.accent),
                     ..Default::default()
@@ -74,11 +73,23 @@ fn marks_take_the_palettes_inks(cx: &mut TestAppContext) {
                     .clone()
             };
             assert_eq!(style("b").style.font_weight, Some(gpui::FontWeight::BOLD));
-            let link = style("r").style;
-            assert_eq!(link.color, Some(palette.link));
-            let underline = link.underline.unwrap();
-            assert_eq!(underline.color, Some(palette.link.opacity(0.4)));
-            assert_eq!(underline.thickness, px(1.));
+            for ink in [palette.said, palette.muted_foreground] {
+                let round = gpui::TextStyle {
+                    color: ink,
+                    ..Default::default()
+                };
+                let runs = crate::prose::inline::runs(words.text.len(), &round, &highlights);
+                let linked: Vec<_> = runs
+                    .iter()
+                    .filter_map(|run| Some((run.color, run.underline?)))
+                    .collect();
+                assert_eq!(linked.len(), 2);
+                for (color, underline) in linked {
+                    assert_eq!(color, ink);
+                    assert_eq!(underline.color, Some(ink.opacity(0.4)));
+                    assert_eq!(underline.thickness, px(1.));
+                }
+            }
             let code = style("c");
             assert_eq!(code.family, Some(palette.mono_font_family.clone()));
             assert_eq!(code.style.background_color, Some(palette.accent));
@@ -896,4 +907,49 @@ fn a_scrolling_document_scrolls_as_the_table_says(cx: &mut TestAppContext) {
         ));
     }
     as_frozen("scrolling", &drawn);
+}
+
+struct Inked;
+
+impl Render for Inked {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use crate::Paint as _;
+        let content = cx.palette().foreground;
+        let style = MarkdownStyle::default()
+            .code_block(gpui::StyleRefinement::default().text_color(content))
+            .table_ink(content);
+        let text = "1 [22](u)\n\n> 333 [4444](u)\n\n| h |\n|-|\n| 666666 [7777777](u) |\n\n```\n99999999\n```\n";
+        View::new(Arc::new(Doc::parse(text).unwrap()), None)
+            .style(style)
+            .text_color(cx.palette().said)
+    }
+}
+
+/// Words take the ink the view is given, over the palette's content ink; code
+/// and tables take their own, a quote the muted one, and a link the ink of
+/// whichever of them it stands in. Each run is known by its length.
+#[gpui::test]
+fn each_part_reaches_the_screen_in_its_ink(cx: &mut TestAppContext) {
+    use crate::Paint as _;
+    cx.update(crate::init);
+    let inked = &crate::prose::inline::INKED;
+    let (_, vcx) = cx.add_window_view(|_, _| Inked);
+    vcx.run_until_parked();
+    inked.take();
+    let palette = vcx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        cx.palette().clone()
+    });
+    let inked = inked.take();
+    let (said, content, muted) = (palette.said, palette.foreground, palette.muted_foreground);
+    for (len, what, ink) in [
+        (2, "a link in the prose", said),
+        (4, "a link in a quote", muted),
+        (7, "a link in a table", content),
+        (8, "code", content),
+    ] {
+        let mut drawn = inked.iter().filter(|(run, _)| *run == len).peekable();
+        assert!(drawn.peek().is_some(), "{what} was not drawn: {inked:?}");
+        assert!(drawn.all(|(_, took)| *took == ink), "{what}: {inked:?}");
+    }
 }

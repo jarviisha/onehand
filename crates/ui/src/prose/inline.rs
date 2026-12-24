@@ -168,7 +168,6 @@ pub(crate) type Targets = Vec<(Range<usize>, SharedString)>;
 /// The inks and faces marks are drawn in.
 #[derive(Clone)]
 pub(crate) struct Inks {
-    pub(crate) link: Hsla,
     pub(crate) inline_code: HighlightStyle,
     pub(crate) mono: SharedString,
 }
@@ -196,10 +195,12 @@ pub(crate) fn marks(
     for (range, mark) in &words.marks {
         let mut highlight = highlight(mark, inks);
         if let Some(link) = &mark.link {
-            highlight.style.color = Some(inks.link);
+            // The ink of the words round it, wherever it stands: a table, a
+            // quote, a finished task. The underline's is taken from that.
+            highlight.style.color = None;
             highlight.style.underline = Some(UnderlineStyle {
                 thickness: MARK_LINE,
-                color: Some(inks.link.opacity(LINK_UNDERLINE_INK)),
+                color: None,
                 wavy: false,
             });
             let url = link
@@ -259,13 +260,28 @@ pub(crate) fn runs(
         if let Some(family) = &highlight.family {
             run.font.family = family.clone();
         }
+        if let Some(line) = &mut run.underline {
+            line.color
+                .get_or_insert(run.color.opacity(LINK_UNDERLINE_INK));
+        }
         runs.push(run);
         at = range.end;
     }
     if at < len {
         runs.push(base.to_run(len - at));
     }
+    #[cfg(test)]
+    INKED.with_borrow_mut(|inked| inked.extend(runs.iter().map(|run| (run.len, run.color))));
     runs
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The bytes and the ink of each run made on this thread, in order: the
+    /// colours a test reads words by.
+    pub(crate) static INKED: std::cell::RefCell<Vec<(usize, Hsla)>> = const {
+        std::cell::RefCell::new(Vec::new())
+    };
 }
 
 /// Words drawn as one shaped text, wrapped to their box.

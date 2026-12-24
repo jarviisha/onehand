@@ -108,10 +108,20 @@ fn key_label(action: &dyn gpui::Action, cx: &App) -> Option<gpui::AnyElement> {
 pub struct QuestionPick {
     pub index: usize,
 }
+/// Scroll what holds the keyboard in the conversation: an opened cluster's
+/// box or a subagent's float, and past its end the conversation.
+#[derive(Clone, PartialEq, Debug, gpui::Action)]
+#[action(namespace = transcript, no_json)]
+pub struct Scroll {
+    pub to: onehand_ui::Travel,
+}
+
+gpui::actions!(transcript, [ToComposer]);
+
 pub(in crate::chat) use image_view::open as show_image;
 use metrics::LINE_H;
 pub(in crate::chat) use metrics::{
-    BLOCK_GAP, CONTENT_COLUMN, PART_GAP, TEXT, TEXT_SM, TIGHT_GAP, TUCK, TURN_GAP,
+    BLOCK_GAP, CONTENT_COLUMN, FOLD_INDENT, PART_GAP, TEXT, TEXT_SM, TIGHT_GAP, TUCK, TURN_GAP,
 };
 pub(crate) use parts::line_counts;
 pub(in crate::chat) use parts::{WorkingLine, working_text};
@@ -119,7 +129,7 @@ pub(in crate::chat) use permission::permission;
 use plan::plan;
 use prose::{agent, thought};
 pub(in crate::chat) use strip::turn_summary;
-pub use strip::{activity_group, cluster, section_group};
+pub use strip::{Held, activity_group, cluster, section_group};
 pub(crate) use tool::diff_rows;
 use tool::tool;
 use user::user;
@@ -146,11 +156,43 @@ pub struct Room {
     /// A column too short to hold a block off its edges and still leave a line
     /// worth reading.
     pub narrow: bool,
+    /// What scrolls round it.
+    pub within: Within,
+}
+
+/// What a block is scrolled by, which decides whether it may scroll inside
+/// itself: a wheel over the conversation passes two boxes at most.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Within {
+    /// The conversation alone: a cluster is held to a ceiling, and a step's
+    /// box scrolls.
+    Pane,
+    /// A cluster's own box in it: a step's box shows a few lines and does not
+    /// scroll down.
+    Cluster,
+    /// A subagent's float, a scrolling box over the pane: a cluster stands at
+    /// its full height, and a step's box scrolls.
+    Float,
 }
 
 impl Room {
     pub fn new(well: Option<gpui::Pixels>, narrow: bool) -> Self {
-        Self { well, narrow }
+        Self {
+            well,
+            narrow,
+            within: Within::Pane,
+        }
+    }
+
+    pub fn within(self, within: Within) -> Self {
+        Self { within, ..self }
+    }
+
+    /// How tall a cluster's box may stand: half the panel at most, so what it
+    /// belongs to stays in sight.
+    pub fn ceiling(&self, rem: gpui::Pixels) -> gpui::Pixels {
+        let most = metrics::CLUSTER_MAX_H.to_pixels(rem);
+        self.well.map_or(most, |well| most.min(well / 2.))
     }
 }
 
@@ -184,7 +226,7 @@ pub fn item(
         }
         ChatItem::Agent(md) => agent(session, md, target, turn, window, cx).into_any_element(),
         ChatItem::Thought(th) => thought(session, th, target, window, cx).into_any_element(),
-        ChatItem::Tool(t) => tool(session, t, target, cx).into_any_element(),
+        ChatItem::Tool(t) => tool(session, t, target, room.within, cx).into_any_element(),
         ChatItem::Plan(p) => plan(session, p, target, cx).into_any_element(),
         ChatItem::Permission(p) => {
             permission(session, p, target, room.well, 0, cx).into_any_element()
@@ -574,6 +616,8 @@ fn live_index(target: TranscriptItemId) -> Option<usize> {
     }
 }
 
+#[cfg(test)]
+mod key_tests;
 #[cfg(test)]
 mod strain_tests;
 #[cfg(test)]

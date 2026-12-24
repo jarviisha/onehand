@@ -36,6 +36,10 @@ pub const MODE_BAR_H: Rems = rems(1.875);
 /// every list in the window stands at one pitch.
 pub const ROW_H: Rems = rems(1.75);
 
+/// The keyboard's ring on words with no fill or border of their own: a link,
+/// a line that folds.
+pub const BARE_RING_W: gpui::Pixels = gpui::px(1.);
+
 /// The column a row's leading word stands in (an age, a five-digit
 /// reference, *Draft*), so every name after it starts on one edge. Wide
 /// enough for the longest age, *999d ago*, on one line.

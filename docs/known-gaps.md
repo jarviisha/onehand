@@ -88,8 +88,9 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
   said nowhere: a desktop notice would repeat at every reconnection attempt; a header mark or a
   rate-limited notice would not.
-- **The keyboard barely reaches into the transcript.** Fold lines and activity rows take no
-  focus; buttons take Tab only while drawn, since the list draws only visible rows.
+- **The keyboard reaches into the transcript in part**: a cluster's line takes Tab, the other fold
+  lines and the activity rows do not, and nothing does off screen.
+- **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**, deliberately: the removed one matched whole items and
   counted hits in blocks it did not draw. A rebuild needs per-occurrence offsets through the
   Markdown renderer, as cross-block selection does.
@@ -100,7 +101,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   cap opens whole in a dialog.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
-- **A subagent's words read as the agent's do in its float**, at the transcript's size and ink.
+- **A subagent's answer has no ink of its own** in its float.
 - **A turn's closing summary has no renames, test results, undo or suggested commit**: the protocol
   carries none. Its *Deleted* is a guess: an emptied and a removed file arrive alike.
 - **An exit status shows only for a command run through ACP's terminal extension**, or in a

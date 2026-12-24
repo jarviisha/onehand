@@ -499,6 +499,20 @@ minor bump may break any of them.
   or an error as a divider across the column. A waiting permission or question is a neutral
   card, its tone in its mark and title, as wide as the composer and tucked under it, the ones
   behind peeking over it; a failed turn and a task's approval take the same neutral shape.
+- A prompt stands on a stronger grey with the time it was sent over it. The agent's answer and its
+  latest words are the brightest text in the transcript, and what it says on the way turns quieter as
+  soon as it goes on working. A thought opened to be read takes the quiet ink it was meant to.
+- An opened stretch of work stands no taller than half the pane: its steps scroll inside it, fading
+  at the edge where more lies past, with a scrollbar only while the pointer is over it. It follows
+  the work while you are at its end and stays put once you scroll up, counting what is new at its
+  foot. However long the work, every step of it can be scrolled to, in a subagent's float too, which
+  opens at the end of work still going. It stays open between two steps, closing once the agent
+  writes on or stops. A touchpad's scroll stays in
+  the box or the conversation it began in. A step opened inside shows ten lines, *Open* the rest.
+- The conversation scrolls from the keyboard: the arrows, `Page Up` and `Page Down`, `Home` and `End`
+  while the caret is outside the composer, and `Escape` goes back to it. `Tab` reaches the line of a
+  stretch of work, where `Enter` opens or closes it and the same keys scroll its box first, as they
+  scroll a subagent's float while it holds the keyboard. All seven can be rebound.
 - A prompt longer than ten lines is cut under a fade, with *Show all N lines* beneath it to read it whole.
 - Pages open under breadcrumbs, a row's actions sit behind a `⋯` that a right-click opens too,
   Settings groups stand in boxes, the Issues list has a table head, and a task's runs and a

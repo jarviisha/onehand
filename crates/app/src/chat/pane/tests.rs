@@ -74,6 +74,7 @@ fn opening_a_group_leaves_the_space_above_it_alone() {
         strip: Some(viewport::ActivityPlan {
             summary: onehand_core::chat::ClusterSummary::default(),
             sections: Vec::new(),
+            going: false,
         }),
         changes: None,
         open,

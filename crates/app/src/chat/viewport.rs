@@ -47,6 +47,9 @@ pub struct ActivityPlan {
     pub summary: onehand_core::chat::ClusterSummary,
     /// The rows inside the frame, grouped by the kind of work they were.
     pub sections: Vec<Section>,
+    /// Whether it is still being added to: a step of it runs, or it is the
+    /// last thing in a turn or a subagent that is still at work.
+    pub going: bool,
 }
 
 /// A stretch of one cluster's members that were the same kind of work.
@@ -252,6 +255,10 @@ pub struct Viewport {
     scroll_hooked: bool,
     /// The prompt held at the top of the panel, while one is.
     hold: Option<Hold>,
+    /// The list's padding, over and under its rows together.
+    pad: Pixels,
+    /// How much of the list's foot the composer and its cards lie over.
+    covered: Pixels,
     /// The newest prompt the layout has drawn, which is how the next one is
     /// spotted.
     ///
@@ -293,6 +300,9 @@ struct PlanKey {
     /// integrations can settle their final tool status immediately before
     /// clearing `busy`, without adding another transcript item.
     busy: bool,
+    /// Whether the agent is writing with no turn open, for the same reason:
+    /// silence alone ends that.
+    by_itself: bool,
 }
 
 /// Group `addressed` into the runs the transcript draws: a cluster of steps as
@@ -324,13 +334,20 @@ fn plan_clusters(
                     .collect();
 
                 let summary = cluster_summary(&bodies, &chat.root);
-                // **Open while anything in it runs, closed once it is
-                // done**, until the reader opens or closes it themselves.
-                let open = is_open(anchor, summary.running.is_some());
+                // **Open while it is worked on, closed once the agent writes
+                // on or stops**, until the reader opens or closes it
+                // themselves. Not only while a step runs: between two of them
+                // the next one lands here, and a block that closed for that
+                // moment took what was being read with it.
+                let last = addressed.last().map(|(last, _)| last);
+                let going = summary.running.is_some()
+                    || (members.last() == last && chat.worked_on_now(anchor));
+                let open = is_open(anchor, going);
                 RunPlan {
                     strip: Some(ActivityPlan {
                         summary,
                         sections: sections(chat, &members),
+                        going,
                     }),
                     changes: None,
                     open,
@@ -368,6 +385,108 @@ pub fn card_runs(
     plan_clusters(chat, &addressed, &is_open, &item_open)
 }
 
+/// What one row of a box of steps is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum RowPart {
+    /// A run: a cluster's line, or the item that is one by itself.
+    Run,
+    /// A section of the run's cluster, by its count: the one step it is, or
+    /// the line standing for several.
+    Section(usize),
+    /// A step of an open section of several: the section's count, then its
+    /// own in it.
+    Step(usize, usize),
+}
+
+/// The rows a box of steps scrolls through. Each step an open section holds
+/// is one, so a box that bounds its rows bounds all it draws.
+#[derive(Default)]
+pub struct StepRows {
+    /// Each row's run, by its count, and which part of it the row is.
+    pub rows: Vec<(usize, RowPart)>,
+    /// Each row's place, rising: where its item stands in the transcript. It
+    /// stays the row's own as clusters and sections open, close and merge
+    /// around it.
+    pub places: Vec<usize>,
+    /// The place of what arrives next.
+    pub end: usize,
+}
+
+impl StepRows {
+    /// A cluster's line, a section's row and a step may start on one item,
+    /// and stand in that order.
+    const DEPTHS: usize = 3;
+
+    fn place(target: TranscriptItemId, depth: usize) -> usize {
+        // What is read back comes before all that is live.
+        let from = match target {
+            TranscriptItemId::Live(_) => usize::MAX / 2,
+            TranscriptItemId::History(_) | TranscriptItemId::InCard { .. } => 0,
+        };
+        from + target.index() * Self::DEPTHS + depth
+    }
+
+    fn push(&mut self, run: usize, part: RowPart, at: TranscriptItemId) {
+        let depth = match part {
+            RowPart::Run => 0,
+            RowPart::Section(_) => 1,
+            RowPart::Step(..) => 2,
+        };
+        self.rows.push((run, part));
+        self.places.push(Self::place(at, depth));
+    }
+
+    fn sections(
+        &mut self,
+        run: usize,
+        strip: &ActivityPlan,
+        section_open: &impl Fn(TranscriptItemId) -> bool,
+    ) {
+        for (ix, section) in strip.sections.iter().enumerate() {
+            let anchor = section.members[0];
+            self.push(run, RowPart::Section(ix), anchor);
+            if section.members.len() > 1 && section_open(anchor) {
+                for (step, at) in section.members.iter().enumerate() {
+                    self.push(run, RowPart::Step(ix, step), *at);
+                }
+            }
+        }
+    }
+
+    /// The rows under a cluster's line, in a box of its own.
+    pub fn of_cluster(
+        strip: &ActivityPlan,
+        section_open: impl Fn(TranscriptItemId) -> bool,
+    ) -> Self {
+        let mut rows = Self::default();
+        rows.sections(0, strip, &section_open);
+        let last = strip.sections.last().and_then(|last| last.members.last());
+        rows.end = last.map_or(0, |last| Self::place(*last, Self::DEPTHS));
+        rows
+    }
+
+    /// The rows of subagent card `card`, of `items` items: its `runs`, an open
+    /// cluster's rows under its line.
+    pub fn of_card(
+        card: u64,
+        items: usize,
+        runs: &[RunPlan],
+        section_open: impl Fn(TranscriptItemId) -> bool,
+    ) -> Self {
+        let mut rows = Self {
+            end: Self::place(TranscriptItemId::InCard { card, index: items }, 0),
+            ..Self::default()
+        };
+        for (ix, run) in runs.iter().enumerate() {
+            rows.push(ix, RowPart::Run, run.members[0]);
+            if let Some(strip) = run.strip.as_ref().filter(|_| run.open) {
+                rows.sections(ix, strip, &section_open);
+            }
+        }
+        rows
+    }
+}
+
 impl Viewport {
     /// Rebuild the run layout for `chat`, unless nothing it depends on has
     /// moved.
@@ -385,8 +504,8 @@ impl Viewport {
         &mut self,
         chat: &Chat,
         folds: u64,
-        // Asked with the default in hand, open while anything in the run is
-        // running, and answered with the reader's own choice once they made one.
+        // Asked with the default in hand, open while the run is still being
+        // added to, and answered with the reader's own choice once they made one.
         is_open: impl Fn(TranscriptItemId, bool) -> bool,
         // One item's fold, asked with what the item does by itself.
         item_open: impl Fn(TranscriptItemId, bool) -> bool,
@@ -400,6 +519,7 @@ impl Viewport {
             items: chat.items.len(),
             folds,
             busy: chat.busy,
+            by_itself: chat.writing_by_itself(),
         };
         if self.planned == Some(key) {
             return;
@@ -844,6 +964,71 @@ impl Viewport {
             return;
         }
         self.release(&state, None);
+    }
+
+    #[cfg(test)]
+    pub fn top(&self) -> ListOffset {
+        let (state, _) = self.list.as_ref().expect("drawn");
+        state.logical_scroll_top()
+    }
+
+    /// What the list is being drawn with: the padding over and under its
+    /// rows, and how much of its foot is covered.
+    pub fn drawn_with(&mut self, pad: Pixels, covered: Pixels) {
+        self.pad = pad;
+        self.covered = covered;
+    }
+
+    /// Scroll where a key says, by lines `line` apart.
+    ///
+    /// The end is worked out here, as the list's wheel does it: what it tells
+    /// its bar of its length leaves out the padding, which under a held
+    /// question is most of a panel.
+    pub fn travel(&mut self, to: onehand_ui::Travel, line: Pixels) {
+        let Some((state, _)) = &self.list else {
+            return;
+        };
+        let state = state.clone();
+        let view = state.viewport_bounds().size.height;
+        if view <= px(0.) {
+            return;
+        }
+        let Some(by) = to.distance(view - self.covered, line) else {
+            match to {
+                onehand_ui::Travel::Start => state.scroll_to(ListOffset::default()),
+                _ => self.jump_to_latest(),
+            }
+            return;
+        };
+        // Only this much is sure to have been measured over the view, and a row
+        // that has not counts for nothing: further up in one go would be past
+        // all of those at once.
+        let by = by.max(-OVERDRAW);
+        let count = state.item_count();
+        let tail = ListOffset {
+            item_ix: count,
+            offset_in_item: px(0.),
+        };
+        let at = |place: ListOffset| {
+            state.scroll_to(place);
+            -state.scroll_px_offset_for_scrollbar().y
+        };
+        let top = state.logical_scroll_top();
+        let resting = top.item_ix >= count;
+        // A row further down than the list has measured counts for nothing in
+        // its height, so the end is known only with the last of them.
+        let known = resting || count == 0 || state.bounds_for_item(count - 1).is_some();
+        let height = at(tail);
+        let end = (height + self.pad - view).max(px(0.));
+        let now = if resting { end } else { at(top) };
+        let wanted = (now + by).max(px(0.));
+        at(tail);
+        if !(known && wanted >= end - AT_REST_SLACK) {
+            state.scroll_by(wanted - height);
+        } else if self.hold.is_none() {
+            // Follows on from there, as a wheel that reaches it does.
+            self.release(&state, None);
+        }
     }
 
     /// Which run draws `target`.

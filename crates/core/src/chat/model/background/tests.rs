@@ -721,6 +721,35 @@ fn an_agent_writing_by_itself_runs_until_a_quiet_spell() {
     chat.store = None;
 }
 
+/// Between two steps of a cycle of its own the agent is still at that work,
+/// and no longer at the turn's before it.
+#[test]
+fn what_the_agent_does_by_itself_is_worked_on_until_a_quiet_spell() {
+    use crate::chat::TranscriptItemId;
+    let step = |id: &str| {
+        AcpEvent::ToolCall(ToolCall {
+            id: id.into(),
+            title: "Bash".into(),
+            kind: ToolKind::Execute,
+            status: ToolStatus::Completed,
+            content: Vec::new(),
+            description: None,
+        })
+    };
+    let mut chat = settled_chat();
+    let answer = TranscriptItemId::Live(chat.items.len() - 1);
+    chat.apply(spawned("t1"));
+    chat.apply(ended("t1"));
+    chat.apply(step("c1"));
+    let own = TranscriptItemId::Live(chat.items.len() - 1);
+    assert!(!chat.in_running_turn(own), "no turn is open");
+    assert!(chat.worked_on_now(own));
+    assert!(!chat.worked_on_now(answer), "the turn before is over");
+    assert!(chat.quiet_spell());
+    assert!(!chat.worked_on_now(own));
+    chat.store = None;
+}
+
 #[test]
 fn a_cycle_the_adapter_marks_runs_until_its_end() {
     let mut chat = settled_chat();
