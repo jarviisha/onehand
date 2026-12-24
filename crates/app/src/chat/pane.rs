@@ -390,6 +390,7 @@ impl ChatPane {
                     // rail's own entries are.
                     ComposerEvent::Branch(act) => cx.emit(ChatPaneEvent::Project(match act {
                         BranchAct::Rename => ProjectAction::RenameBranch,
+                        BranchAct::Here => ProjectAction::NewBranch,
                         BranchAct::Worktree => ProjectAction::Worktree,
                         BranchAct::Refresh => ProjectAction::RefreshGit,
                     })),

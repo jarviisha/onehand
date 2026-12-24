@@ -114,6 +114,11 @@ minor bump may break any of them.
   `origin` asks for a pick, or for its *Base branch*.
 - The name of a branch the repository has already is refused in both, with *Open it as it stands*, rather than
   checked out without a word.
+- *New branch here…*, in the branch chip's menu and in Settings ▸ Projects ▸ Worktrees, starts the next
+  piece of work in a worktree at hand: a new branch from the project's base branch, checked out in the
+  same folder, so installed packages and build output are kept. The old branch stays. It is refused,
+  with the reason, while an agent or a task works there, while a session there holds an issue, and
+  over files not committed or not saved; a file git ignores there is never written over.
 - A board's workflow column hands its run what the task's run before it last answered, as the
   prompt variable `{handover}`, empty on a first run. A board task's detail labels each run by the
   column it ran in (*Run 2 · Ship*), and a held task between runs reads *on the board at
@@ -633,6 +638,9 @@ minor bump may break any of them.
 
 ### Fixed
 
+- *Rename branch…* renames the branch its chip names: in a session on a worktree it used to rename the
+  project folder's instead. It is not offered on a task's or a worker's branch, whose work is found
+  by that name. Quitting while a branch is being renamed keeps the worktree's record right.
 - *Rename branch…* is refused while an agent or a task works in that checkout, naming it, where it
   used to change the branch under them. While a branch is being renamed, a prompt to a session there
   stays in the composer, and a task waits for its place.

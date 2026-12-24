@@ -245,10 +245,11 @@ pub(crate) fn dirty_blocking(dir: &Path) -> Result<bool, String> {
 }
 
 /// Every path not committed in the checkout at `dir`, untracked ones
-/// included, as git's status prints it.
+/// included whatever the person has git show, as git's status prints it.
 pub(crate) fn uncommitted_blocking(dir: &Path) -> Result<Vec<String>, String> {
-    let out = output_within(look(dir).args(["status", "--porcelain"]), LOCAL_LIMIT)
-        .map_err(|err| format!("git {err}"))?;
+    let status = ["status", "--porcelain", "--untracked-files=normal"];
+    let out =
+        output_within(look(dir).args(status), LOCAL_LIMIT).map_err(|err| format!("git {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }

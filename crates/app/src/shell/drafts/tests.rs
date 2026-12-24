@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Run the loop until `done`, letting what runs off the UI thread land.
-fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+pub(super) fn until(
+    cx: &mut VisualTestContext,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
     for _ in 0..500 {
         cx.run_until_parked();
         if done(cx) {
@@ -23,7 +26,7 @@ fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext
     panic!("never came to pass");
 }
 
-fn log(dir: &Path) -> String {
+pub(super) fn log(dir: &Path) -> String {
     let out = std::process::Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -34,17 +37,17 @@ fn log(dir: &Path) -> String {
 }
 
 /// A project on screen that stands on `feat/x`, a commit ahead of `main`.
-struct Up<'a> {
-    dir: PathBuf,
-    main: PathBuf,
+pub(super) struct Up<'a> {
+    pub(super) dir: PathBuf,
+    pub(super) main: PathBuf,
     id: ProjectId,
-    shell: Entity<Shell>,
+    pub(super) shell: Entity<Shell>,
     pane: Entity<ChatPane>,
-    cx: &'a mut VisualTestContext,
+    pub(super) cx: &'a mut VisualTestContext,
 }
 
 impl<'a> Up<'a> {
-    fn new(case: &str, seed: u64, origin: bool, cx: &'a mut TestAppContext) -> Self {
+    pub(super) fn new(case: &str, seed: u64, origin: bool, cx: &'a mut TestAppContext) -> Self {
         let dir = rig::folder(case);
         let (handle, shell, cx) = rig::shell(cx, dir.join("tasks"), vec![rig::nowhere()]);
         let main = rig::repo_on_a_branch(&dir, origin);
@@ -65,7 +68,10 @@ impl<'a> Up<'a> {
         }
     }
 
-    fn act<R>(&mut self, act: impl FnOnce(&mut Shell, &mut Window, &mut Context<Shell>) -> R) -> R {
+    pub(super) fn act<R>(
+        &mut self,
+        act: impl FnOnce(&mut Shell, &mut Window, &mut Context<Shell>) -> R,
+    ) -> R {
         let shell = self.shell.clone();
         self.cx
             .update(|window, cx| shell.update(cx, |shell, cx| act(shell, window, cx)))
@@ -92,7 +98,7 @@ impl<'a> Up<'a> {
     }
 
     /// Why the dialog last made nothing, once it has said so.
-    fn refused(&mut self) -> String {
+    pub(super) fn refused(&mut self) -> String {
         let shell = self.shell.clone();
         let mut said = None;
         until(self.cx, |cx| {
@@ -125,7 +131,7 @@ impl<'a> Up<'a> {
         said.unwrap()
     }
 
-    fn worktrees(&mut self) -> Vec<Worktree> {
+    pub(super) fn worktrees(&mut self) -> Vec<Worktree> {
         let id = self.id.clone();
         self.cx.update(|_, cx| {
             let projects = &Shared::global(cx).projects;
@@ -146,14 +152,14 @@ impl<'a> Up<'a> {
     }
 
     /// Let what was called off land.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         for _ in 0..30 {
             self.cx.run_until_parked();
             std::thread::sleep(Duration::from_millis(10));
         }
     }
 
-    fn away(&self) {
+    pub(super) fn away(&self) {
         std::fs::remove_dir_all(self.dir.join("origin.git")).unwrap();
     }
 
@@ -180,7 +186,7 @@ impl<'a> Up<'a> {
         });
     }
 
-    fn press(&mut self, part: &'static str) {
+    pub(super) fn press(&mut self, part: &'static str) {
         let at = strain::bounds(self.cx, part).center();
         self.cx.simulate_click(at, gpui::Modifiers::default());
         self.cx.run_until_parked();

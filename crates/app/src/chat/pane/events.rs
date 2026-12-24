@@ -30,7 +30,11 @@ pub enum ProjectAction {
     Rename,
     /// Split it into a second checkout. Offered on repositories only.
     Worktree,
-    /// Rename the branch checked out in it. Offered on repositories only, for
+    /// Check a new branch out in the worktree on screen. Offered in one that
+    /// takes it only.
+    NewBranch,
+    /// Rename the branch checked out in the folder on screen, where a person
+    /// may. Offered on repositories only, for
     /// the reason above and by the same fact: a project with no status from the
     /// last sweep has no branch to rename.
     RenameBranch,

@@ -20,6 +20,8 @@ use std::path::{Path, PathBuf};
 pub(crate) enum WorktreeAct {
     /// Start a session in this worktree.
     NewSession(PathBuf),
+    /// Check a new branch out in this worktree.
+    NewBranch(PathBuf),
     /// Ask whether to remove this worktree, and remove it.
     Remove(PathBuf),
     /// Take in this checkout git lists as the project's.
@@ -162,6 +164,7 @@ impl Shell {
                     self.page_to_start(idx, Some(folder), None, window, cx);
                 }
             }
+            WorktreeAct::NewBranch(folder) => self.begin_branch_here(&folder, window, cx),
             WorktreeAct::Remove(folder) => self.ask_remove_worktree(root, folder, window, cx),
             WorktreeAct::Add(listed) => {
                 crate::projects::adopt_worktree(root, listed, cx);

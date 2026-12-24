@@ -164,6 +164,12 @@ impl Shell {
                             P::TogglePin => shell.toggle_pin(root_idx, window, cx),
                             P::Rename => shell.begin_project_rename(root_idx, window, cx),
                             P::Worktree => shell.begin_worktree(root_idx, window, cx),
+                            P::NewBranch => {
+                                if let Some(root) = shell.window.workspace.active_root() {
+                                    let folder = root.folder_on_screen().to_path_buf();
+                                    shell.begin_branch_here(&folder, window, cx);
+                                }
+                            }
                             P::RenameBranch => shell.begin_branch_rename(window, cx),
                             P::CopyPath => shell.copy_root_path(root_idx, window, cx),
                             P::Settings => shell.project_settings_of(root_idx, window, cx),
@@ -631,6 +637,7 @@ pub fn boot(cx: &mut App) {
     crate::remote::boot(&remote, cx);
     crate::workflow::boot(cx);
     crate::task::boot(cx);
+    crate::checkouts::boot(cx);
     // Who each forge acts as, which a start with forge steps is judged on.
     crate::accounts::check(cx);
     crate::schedules::boot(cx);

@@ -12,6 +12,7 @@ use crate::state::Shared;
 use gpui::{App, BorrowAppContext as _};
 use onehand_core::base::{Base, StartFrom};
 use onehand_core::project::drive::{Effect, Input, ProjectWrite, Signal};
+use onehand_core::project::in_place::Made;
 use onehand_core::project::{MadeBy, Project, ProjectId, Worktree};
 use onehand_core::task::IssueRef;
 use onehand_core::workspace::HostName;
@@ -315,6 +316,22 @@ pub(crate) fn record(of: &Path, worktree: Worktree, cx: &mut App) -> Option<Proj
 /// now.
 pub(crate) fn branch_renamed(of: &Path, from: &str, to: &str, cx: &mut App) {
     change_of(of, cx, |drive, id| drive.branch_renamed(id, from, to));
+}
+
+/// A checkout stands on `made` now, a new branch cut there.
+pub(crate) fn branch_made(made: &Made, cx: &mut App) {
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.projects.branch_made(made));
+    carry(fx, cx);
+}
+
+/// Whether a person may rename the branch checked out in `folder`, one here,
+/// and whether a new branch may be checked out there in its place.
+pub(crate) fn branch_acts(folder: &Path, cx: &App) -> (bool, bool) {
+    // A folder no project records keeps no work its branch names.
+    (Shared::global(cx).projects.find(None, folder)).map_or((true, false), |(project, _)| {
+        let new = project.takes_new_branch(folder).is_some();
+        (project.renames_branch(folder), new)
+    })
 }
 
 /// Take in `listed`, a checkout git lists, as a worktree of the project
