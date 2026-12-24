@@ -182,8 +182,8 @@ pub enum Input<'a> {
     /// `prompts_sent` prompts, `turn_over` says its turn is over with the
     /// link up (`state::turn_over`), `busy` that a turn runs, `waiting` that
     /// a card waits on a person and `lost` that its link is lost: said when
-    /// any of them changes. `tail` is the end of what it said last
-    /// (`Chat::answer_tail(NOTE_TAIL)`), only once its turn is over, so a
+    /// any of them changes. `tail` is the end of its answer, or of
+    /// what it said last (`Chat::last_said(NOTE_TAIL)`, labelled), only once its turn is over, so a
     /// reply streaming in says nothing new. `dir` is the folder the
     /// conversation is kept in, when its chat keeps one on disk.
     Conversation {

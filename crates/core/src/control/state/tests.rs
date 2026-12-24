@@ -313,6 +313,18 @@ fn read_worker_says_when_it_cut() {
 }
 
 #[test]
+fn read_worker_says_when_the_words_are_no_answer() {
+    let (mut chat, _rx, held) = prompted();
+    says(&mut chat, "let me check");
+    chat.apply(AcpEvent::ThoughtChunk("hm".into()));
+    ended(&mut chat);
+    assert_eq!(
+        reply(&chat, &held, READ_CAP),
+        "turn: 1 ended\nno final answer; last said:\n\nlet me check"
+    );
+}
+
+#[test]
 fn read_worker_says_running_and_no_reply_yet() {
     let (chat, _rx, held) = prompted();
     assert_eq!(

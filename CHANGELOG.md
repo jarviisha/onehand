@@ -642,6 +642,9 @@ minor bump may break any of them.
   stopped, cut short or failed while the agent was writing offers the unfinished words, and says so. One
   that ended on work, with no words after it, offers nothing and says *no final answer*. Where the
   agent marks its answer, as Codex does, that mark decides.
+- A notification, the chat on Telegram and a lead reading its worker are given that answer too, and
+  not a line that came after it. Where there is none, the last words come under *no final answer; last
+  said:*.
 - A turn that was stopped or failed still says so after a resume that replays the conversation, and
   keeps its length.
 - What an agent says by itself after its turn has ended, answering a background command, no longer

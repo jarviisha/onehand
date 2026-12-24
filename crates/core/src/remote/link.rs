@@ -11,7 +11,7 @@ use super::press::{self, Press};
 use super::types::Button;
 use super::Announcement;
 use crate::chat::drive::{Code, Effect, Intake, Origin, Refusal};
-use crate::chat::{Away, ChatItem, SessionDrive, UserAsk};
+use crate::chat::{Away, ChatItem, LastSaid, SessionDrive, UserAsk};
 use crate::Now;
 
 /// How much of a finished answer rides along with the turn-ended announcement.
@@ -205,8 +205,8 @@ pub fn press(session: &mut SessionDrive, press: Press) -> (String, Vec<Effect>) 
 
 /// What a chat is told of `what` on session `uid`, beyond its headline.
 ///
-/// A finished turn carries the end of what the agent said, which is where an
-/// answer says what it did. A waiting card carries the question itself and
+/// A finished turn carries the end of its answer, which is where an answer says
+/// what it did, or of the last it said, called no answer. A waiting card carries the question itself and
 /// the buttons to answer it, of the newest card of the kind that parked: an
 /// older one is already in somebody's chat with its own buttons, and `ask`
 /// decides which list is read, since a permission and a question can both
@@ -215,7 +215,10 @@ pub fn press(session: &mut SessionDrive, press: Press) -> (String, Vec<Effect>) 
 /// able to unblock it from here.
 pub fn announcement(session: &SessionDrive, uid: u64, what: Away) -> Announcement {
     let (detail, buttons) = match what {
-        Away::TurnEnded => (session.answer_tail(ANSWER_TAIL_MAX), Vec::new()),
+        Away::TurnEnded => (
+            session.last_said(ANSWER_TAIL_MAX).map(LastSaid::labelled),
+            Vec::new(),
+        ),
         Away::Asked(UserAsk::Permission) => session
             .pending_permissions()
             .last()

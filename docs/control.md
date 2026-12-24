@@ -105,7 +105,7 @@ What the table adds is who may call it and what a description cannot say:
 | `create_issue` | anyone; an open issue with the same title is not written again. Labels are the calling session's schedule's |
 | `build_on_host` | anyone; blocks the connection until done ([hosts.md](hosts.md#builds-on-a-host)) |
 | `session_state` | a session's agent only: the worker's state |
-| `read_worker` | a session's agent only: what the worker said last in its turn, 8000 characters at most |
+| `read_worker` | a session's agent only: the worker's answer to its turn, 8000 characters at most |
 | `wait_worker` | a session's agent only: waits up to 45 seconds for the worker's turn to end |
 | `send_prompt` | a session's agent only: the worker's next turn |
 | `cancel_turn` | a session's agent only: as the person's Stop |
@@ -227,14 +227,15 @@ none of this holds for it. An outside program is never offered `open_worker`.
 - **The lead is told, not left to ask.** While its tools are on and it holds the worker (not the
   person), a note goes to the lead's agent when the lead's last turn ends, when a card starts
   waiting on a person, and when the worker's agent is lost, each once, as it happens:
-  `onehand: worker <name> (<handle>) ended turn <n>:`, then the end of its last message, 600
+  `onehand: worker <name> (<handle>) ended turn <n>:`, then the end of its answer, 600
   characters at most, each line quoted with `> `, then `Read all of it with read_worker.`; a turn
   that said nothing ends `ended turn <n> with no reply.` A note goes
   only when the lead can take a prompt: while its own turn runs it waits, and every note waiting
   goes as one once the turn ends, after a person's queued prompt. The lead's transcript draws it
   as a remark, not a prompt. A lead gone by then is told nothing.
-- **`read_worker`** answers `turn: <n> <how it stands>`, then the worker's last message in that
-  turn, its last 8000 characters at most (`cut:` says so), or `no reply yet`. Refused as
+- **`read_worker`** answers `turn: <n> <how it stands>`, then the worker's answer to that
+  turn, its last 8000 characters at most (`cut:` says so), or `no reply yet`. Here and in the note, a
+  turn that ended without an answer gives its last words under `no final answer; last said:`. Refused as
   `session_state` is.
 - **`session_state`** answers one fact per line from core's own facts (`crates/core/src/control/state.rs`
   names them). `activity: none reported` is enough to send the next turn, never proof it stopped;

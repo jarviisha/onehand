@@ -1243,7 +1243,7 @@ fn agent(source: &str) -> ChatItem {
 fn a_short_answer_is_carried_whole() {
     let chat = chat_with(vec![agent("  Done — the test passes now.  ")]);
     assert_eq!(
-        chat.answer_tail(200).as_deref(),
+        chat.last_said(200).map(|said| said.text).as_deref(),
         Some("Done — the test passes now.")
     );
 }
@@ -1256,7 +1256,7 @@ fn a_long_answer_is_carried_from_its_end() {
     // break is inside the search window and the excerpt starts on it.
     let last = "So the fix is one line in the parser, and a test now covers it.";
     let source = format!("{}\n\n{last}", "x".repeat(400));
-    let tail = chat_with(vec![agent(&source)]).answer_tail(80).unwrap();
+    let tail = chat_with(vec![agent(&source)]).last_said(80).unwrap().text;
     assert_eq!(tail, format!("…{last}"));
 }
 
@@ -1267,7 +1267,7 @@ fn a_long_answer_is_carried_from_its_end() {
 #[test]
 fn a_distant_boundary_is_not_worth_the_text_it_would_cost() {
     let source = format!("{}\n\nend", "y".repeat(300));
-    let tail = chat_with(vec![agent(&source)]).answer_tail(100).unwrap();
+    let tail = chat_with(vec![agent(&source)]).last_said(100).unwrap().text;
     assert!(tail.starts_with("…y"), "got {tail:?}");
     assert!(tail.ends_with("end"));
     // Still about the length that was asked for, rather than three letters.
@@ -1286,7 +1286,7 @@ fn an_excerpt_does_not_open_in_the_middle_of_a_word() {
     let source = "the quick brown fox jumps over the lazy dog and keeps on going";
     // 20 characters back from the end lands on the "d" of "dog"; the space
     // one character later is what the excerpt actually starts after.
-    let tail = chat_with(vec![agent(source)]).answer_tail(20).unwrap();
+    let tail = chat_with(vec![agent(source)]).last_said(20).unwrap().text;
     assert_eq!(tail, "…and keeps on going");
     assert!(source.ends_with(tail.trim_start_matches('…')));
 }
@@ -1295,10 +1295,10 @@ fn an_excerpt_does_not_open_in_the_middle_of_a_word() {
 /// anything. Inventing a sentence for that is worse than the headline alone.
 #[test]
 fn a_turn_with_no_prose_has_no_tail() {
-    assert_eq!(chat_with(vec![]).answer_tail(100), None);
-    assert_eq!(chat_with(vec![agent("   \n  ")]).answer_tail(100), None);
+    assert_eq!(chat_with(vec![]).last_said(100), None);
+    assert_eq!(chat_with(vec![agent("   \n  ")]).last_said(100), None);
     assert_eq!(
-        chat_with(vec![ChatItem::User(UserMsg::text("hi"))]).answer_tail(100),
+        chat_with(vec![ChatItem::User(UserMsg::text("hi"))]).last_said(100),
         None
     );
 }
@@ -1315,7 +1315,7 @@ fn a_silent_turn_does_not_borrow_the_last_one_s_summary() {
         ChatItem::User(UserMsg::text("second ask")),
         ChatItem::notice("a tool ran"),
     ]);
-    assert_eq!(chat.answer_tail(200), None);
+    assert_eq!(chat.last_said(200), None);
 }
 
 /// The *last* answer of the turn, not the first: a turn that spoke, ran a
@@ -1325,10 +1325,13 @@ fn the_last_answer_of_the_turn_is_the_one_that_is_carried() {
     let chat = chat_with(vec![
         ChatItem::User(UserMsg::text("go")),
         agent("Let me look at the parser."),
-        ChatItem::notice("a tool ran"),
+        ChatItem::Plan(PlanItem::new(Vec::new())),
         agent("Fixed it."),
     ]);
-    assert_eq!(chat.answer_tail(200).as_deref(), Some("Fixed it."));
+    assert_eq!(
+        chat.last_said(200).map(|said| said.text).as_deref(),
+        Some("Fixed it.")
+    );
 }
 
 /// Cutting by bytes would split a multi-byte character and produce an
@@ -1336,7 +1339,7 @@ fn the_last_answer_of_the_turn_is_the_one_that_is_carried() {
 #[test]
 fn a_tail_is_cut_by_characters_and_not_by_bytes() {
     let source = "Đã sửa xong phần phân tích cú pháp của trình biên dịch nhé";
-    let tail = chat_with(vec![agent(source)]).answer_tail(10).unwrap();
+    let tail = chat_with(vec![agent(source)]).last_said(10).unwrap().text;
     assert!(tail.ends_with("nhé"), "got {tail:?}");
     assert!(source.ends_with(tail.trim_start_matches('…')));
 }

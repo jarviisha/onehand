@@ -12,7 +12,7 @@
 use super::{carry, drive};
 use crate::chat::session::ChatSession;
 use gpui::{App, Entity, Global, Subscription};
-use onehand_core::chat::model::Link;
+use onehand_core::chat::model::{LastSaid, Link};
 use onehand_core::control::answer::question_note;
 use onehand_core::control::drive::{Input, NOTE_TAIL};
 use onehand_core::control::kept::{self, Kept};
@@ -81,7 +81,9 @@ fn said(uid: u64, session: &Entity<ChatSession>, cx: &mut App) {
             chat.awaiting_permission(),
             chat.link == Link::Lost,
             question_note(chat),
-            over.then(|| chat.answer_tail(NOTE_TAIL)).flatten(),
+            over.then(|| chat.last_said(NOTE_TAIL))
+                .flatten()
+                .map(LastSaid::labelled),
             chat.conversation_dir(),
         )
     };

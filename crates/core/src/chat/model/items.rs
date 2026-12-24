@@ -590,6 +590,28 @@ pub enum Reply {
     Unfinished,
 }
 
+/// What an agent last left to read, for a reader the transcript is not before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastSaid {
+    pub text: String,
+    /// It is no answer: the cycle is over and these are only its last words,
+    /// said on the way or broken off.
+    pub unanswered: bool,
+}
+
+impl LastSaid {
+    /// What stands over words that are no answer.
+    pub const NO_ANSWER: &str = "no final answer; last said:";
+
+    /// The words, under a line that says so where they are no answer.
+    pub fn labelled(self) -> String {
+        match self.unanswered {
+            true => format!("{}\n{}", Self::NO_ANSWER, self.text),
+            false => self.text,
+        }
+    }
+}
+
 impl TurnAnswer {
     /// The words beside the turn's Copy: how long it took, said as a failure
     /// where it ended on one, so a failed turn never reads as done.

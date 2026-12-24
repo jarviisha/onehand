@@ -2,7 +2,7 @@ use super::cycle::End;
 use super::items::{
     AskItem, ChatItem, NoticeLevel, PermItem, TranscriptItemId, TurnAnswer, UserMsg,
 };
-use super::{Chat, Link, Replay, SubagentState};
+use super::{Chat, LastSaid, Link, Replay, Reply, SubagentState};
 use crate::acp::{AcpRequest, Attachment, ElicitOutcome, ToolStatus};
 use crate::attachment::{AttachmentDelivery, AttachmentSnapshot, StagedAttachment};
 
@@ -687,24 +687,7 @@ impl Chat {
         let cycle = Self::cycle_around(items, target.index());
         let end = self.cycle_end(target, &cycle);
         let items = &items[cycle];
-        let mut whole = String::new();
-        let mut before: Option<&str> = None;
-        for at in super::cycle::reply(items, end).1 {
-            let ChatItem::Agent(md) = &items[at] else {
-                continue;
-            };
-            // One message onehand's own line came in the middle of is whole.
-            let message = md.message.as_deref();
-            if !whole.is_empty() && (message.is_none() || message != before) {
-                whole.truncate(whole.trim_end().len());
-                whole.push_str("\n\n");
-                whole.push_str(md.source.trim_start());
-            } else {
-                whole.push_str(&md.source);
-            }
-            before = message;
-        }
-        whole.trim().to_string()
+        joined(items, super::cycle::reply(items, end).1)
     }
 
     /// The answer to a prompt sent when the transcript held `from` items:
@@ -936,99 +919,72 @@ impl Chat {
         out
     }
 
-    /// The end of what the agent said **in the turn that just ended**, for
-    /// anything that has to say what a turn came to somewhere the transcript is
-    /// not.
+    /// What the agent last left to read since the last prompt, at most `max`
+    /// characters of it (see [`excerpt`]), for anything that has to say what a
+    /// turn came to somewhere the transcript is not: its answer, or the last it
+    /// said, told apart by [`LastSaid::unanswered`].
     ///
-    /// **The end and not the beginning**, which is the whole point. An answer
-    /// opens by restating the problem and closes by saying what was done about
-    /// it, so a notification carrying the first paragraph is a notification
-    /// telling the user something they already knew, and one carrying the last
-    /// is the answer.
+    /// The latest answer, where one was given: what the agent says on the way of
+    /// work it does by itself later takes nothing from it. While the turn runs,
+    /// what it said last.
     ///
-    /// The cut is moved forward to the next paragraph, failing that the next
-    /// line, failing that the next space — so the excerpt starts on something
-    /// rather than halfway through a word. All three are looked for in the same
-    /// short window, because a boundary hunted far enough would throw away most
-    /// of what was asked for: one unbroken run of characters is a URL or a blob
-    /// rather than prose, and beginning in the middle of one costs nothing worth
-    /// the rest of the answer. What is left is marked with a leading ellipsis,
-    /// because an excerpt that does not say it is one reads as the whole reply.
+    /// `None` when it said nothing: a turn can end on a tool call or be
+    /// cancelled before the agent says anything, and inventing a sentence for
+    /// that would be worse than the headline alone.
     ///
-    /// `None` when *this* turn produced no prose at all: a turn can end on a
-    /// tool call or be cancelled before the agent says anything, and inventing a
-    /// sentence for that would be worse than the headline alone.
-    ///
-    /// **Bounded to the turn, which is the whole of the promise above.** Reading
-    /// back through the entire transcript would find the previous turn's closing
-    /// paragraph and announce it as this one's result — a wrong answer wearing
-    /// the shape of a right one, and worse than saying nothing, because the
-    /// reader has no way to tell. A turn begins at the last thing the user said,
-    /// which is the same boundary [`Self::turn_answer`] works from.
-    pub fn answer_tail(&self, max: usize) -> Option<String> {
+    /// **Bounded to the turn.** Reading back through the entire transcript would
+    /// find the previous turn's answer and announce it as this one's result: a
+    /// wrong answer wearing the shape of a right one, and worse than saying
+    /// nothing, because the reader has no way to tell.
+    pub fn last_said(&self, max: usize) -> Option<LastSaid> {
         // The live transcript only. `history` is a resumed conversation's
         // archive, so reaching into it would let a session that has just come
         // back announce, as the result of its first turn, the end of a turn from
         // last week.
-        let turn = self
+        let from = self
             .items
             .iter()
             .rposition(|item| matches!(item, ChatItem::User(_)))
             .map_or(0, |index| index + 1);
-        let said = |item: &ChatItem| matches!(item, ChatItem::Agent(_));
-        let mut parts: Vec<&str> = Vec::new();
-        for item in self.items[turn..].iter().rev().skip_while(|it| !said(it)) {
-            let ChatItem::Agent(md) = item else {
-                break;
-            };
-            parts.push(&md.source);
-            // Two kinds of message in a row are read as the one block they were.
-            if !md.goes_on {
-                break;
+        let mut words = None;
+        let mut to = self.items.len();
+        while to > from {
+            let start = self.items[from..to]
+                .iter()
+                .rposition(super::cycle::starts)
+                .map_or(from, |at| from + at + 1);
+            let items = &self.items[start..to];
+            let end = self.cycle_end(TranscriptItemId::Live(start), &(start..to));
+            let runs = end == End::Running;
+            if !(runs && start > from) {
+                let (reply, held) = super::cycle::reply(items, end);
+                let text = match reply {
+                    Reply::Answer | Reply::Unfinished => joined(items, held),
+                    Reply::None => items
+                        .iter()
+                        .rev()
+                        .find_map(|item| match item {
+                            ChatItem::Agent(md) => Some(md.source.trim()),
+                            _ => None,
+                        })
+                        .unwrap_or_default()
+                        .to_string(),
+                };
+                let unanswered = !runs && reply != Reply::Answer;
+                if !text.is_empty() && (!unanswered || words.is_none()) {
+                    words = Some(LastSaid {
+                        text: excerpt(&text, max),
+                        unanswered,
+                    });
+                }
+                if !unanswered {
+                    break;
+                }
             }
+            // Before the mark this cycle starts at.
+            to = start.saturating_sub(1);
         }
-        parts.reverse();
-        let text = parts.concat();
-        let text = text.trim();
-        if text.is_empty() {
-            return None;
-        }
-
-        let total = text.chars().count();
-        if total <= max {
-            return Some(text.to_string());
-        }
-        let cut = text
-            .char_indices()
-            .nth(total - max)
-            .map_or(0, |(index, _)| index);
-        let tail = &text[cut..];
-
-        // How far a boundary may be hunted for. A quarter of the excerpt is
-        // enough to clear a broken word or a stray list marker and not enough to
-        // turn a paragraph's worth of answer into two lines.
-        let give_up = tail
-            .char_indices()
-            .nth(max / 4)
-            .map_or(tail.len(), |(index, _)| index);
-        let head = &tail[..give_up];
-        // A paragraph break beats a line break: inside a list or a fenced block
-        // every line ends in one, and stopping at the first would start the
-        // excerpt on the second half of an enumeration. A space is the last
-        // resort and the common one -- in ordinary prose it is a character or
-        // two away, and it is what keeps the excerpt from opening on the tail of
-        // a broken word.
-        let start = head
-            .find("\n\n")
-            .map(|index| index + 2)
-            .or_else(|| head.find('\n').map(|index| index + 1))
-            .or_else(|| {
-                head.char_indices()
-                    .find(|(_, c)| c.is_whitespace())
-                    .map(|(index, c)| index + c.len_utf8())
-            })
-            .unwrap_or(0);
-        Some(format!("…{}", tail[start..].trim_start()))
+        words
     }
 
     /// What this conversation is doing right now, for the header's status line —
@@ -1148,6 +1104,81 @@ pub(super) fn ending(items: &[ChatItem]) -> super::TurnEnding {
         }
     }
     ending
+}
+
+/// The words of the blocks at `held` in `items`, a blank line between two
+/// messages. One message onehand's own line came in the middle of is whole.
+fn joined(items: &[ChatItem], held: Vec<usize>) -> String {
+    let mut whole = String::new();
+    let mut before: Option<&str> = None;
+    for at in held {
+        let ChatItem::Agent(md) = &items[at] else {
+            continue;
+        };
+        let message = md.message.as_deref();
+        if !whole.is_empty() && (message.is_none() || message != before) {
+            whole.truncate(whole.trim_end().len());
+            whole.push_str("\n\n");
+            whole.push_str(md.source.trim_start());
+        } else {
+            whole.push_str(&md.source);
+        }
+        before = message;
+    }
+    whole.trim().to_string()
+}
+
+/// The end of `text`, at most `max` characters of it.
+///
+/// **The end and not the beginning**, which is the whole point. An answer opens
+/// by restating the problem and closes by saying what was done about it, so a
+/// notification carrying the first paragraph is a notification telling the user
+/// something they already knew, and one carrying the last is the answer.
+///
+/// The cut is moved forward to the next paragraph, failing that the next line,
+/// failing that the next space, so the excerpt starts on something rather than
+/// halfway through a word. All three are looked for in the same short window,
+/// because a boundary hunted far enough would throw away most of what was asked
+/// for: one unbroken run of characters is a URL or a blob rather than prose, and
+/// beginning in the middle of one costs nothing worth the rest of the answer.
+/// What is left is marked with a leading ellipsis, because an excerpt that does
+/// not say it is one reads as the whole reply.
+fn excerpt(text: &str, max: usize) -> String {
+    let total = text.chars().count();
+    if total <= max {
+        return text.to_string();
+    }
+    let cut = text
+        .char_indices()
+        .nth(total - max)
+        .map_or(0, |(index, _)| index);
+    let tail = &text[cut..];
+
+    // How far a boundary may be hunted for. A quarter of the excerpt is
+    // enough to clear a broken word or a stray list marker and not enough to
+    // turn a paragraph's worth of answer into two lines.
+    let give_up = tail
+        .char_indices()
+        .nth(max / 4)
+        .map_or(tail.len(), |(index, _)| index);
+    let head = &tail[..give_up];
+    // A paragraph break beats a line break: inside a list or a fenced block
+    // every line ends in one, and stopping at the first would start the
+    // excerpt on the second half of an enumeration. A space is the last
+    // resort and the common one -- in ordinary prose it is a character or
+    // two away, and it is what keeps the excerpt from opening on the tail of
+    // a broken word.
+    let start = head
+        .find("\n\n")
+        .map(|index| index + 2)
+        .or_else(|| head.find('\n').map(|index| index + 1))
+        .or_else(|| {
+            head.char_indices()
+                .find(|(_, c)| c.is_whitespace())
+                .map(|(index, c)| index + c.len_utf8())
+        })
+        .unwrap_or(0);
+    format!("…{}", tail[start..].trim_start())
 }
 
 /// The most characters of a card's words a row is given.
