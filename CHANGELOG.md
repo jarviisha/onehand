@@ -519,6 +519,10 @@ minor bump may break any of them.
   while the caret is outside the composer, and `Escape` goes back to it. `Tab` reaches the line of a
   stretch of work, where `Enter` opens or closes it and the same keys scroll its box first, as they
   scroll a subagent's float while it holds the keyboard. All seven can be rebound.
+- A long conversation stays quick with its work open: a frame builds only the steps about to be
+  seen, and new words lay out only the turn they are in.
+- `Ctrl+C` in the composer, or in any field with nothing of its own selected, copies what is selected
+  in the window.
 - A prompt longer than ten lines is cut under a fade, with *Show all N lines* beneath it to read it whole.
 - Pages open under breadcrumbs, a row's actions sit behind a `⋯` that a right-click opens too,
   Settings groups stand in boxes, the Issues list has a table head, and a task's runs and a

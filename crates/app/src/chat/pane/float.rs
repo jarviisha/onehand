@@ -32,6 +32,8 @@ pub(super) struct Float {
     pub(super) stack: Vec<u64>,
     /// Whether the task is shown whole rather than cut at two lines.
     pub(super) task_open: bool,
+    /// Whether the keyboard was somewhere in it as it was last drawn.
+    pub(super) held_keys: bool,
 }
 
 /// How much of the pane's height the float takes at most, so the
@@ -59,6 +61,7 @@ impl ChatPane {
                     uid,
                     stack: vec![key],
                     task_open: false,
+                    held_keys: false,
                 })
             }
         }
@@ -133,6 +136,11 @@ impl ChatPane {
             self.float_focus.clone().focus(window, cx);
         }
         let room = room.within(transcript::Within::Float);
+        session.read(cx).chat().card(key)?;
+        let held_keys = self.float_focus.contains_focused(window, cx);
+        if let Some(float) = self.float.as_mut() {
+            float.held_keys = held_keys;
+        }
         let read = session.read(cx);
         let chat = read.chat();
         let card = chat.card(key)?;
