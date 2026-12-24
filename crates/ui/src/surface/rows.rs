@@ -563,7 +563,7 @@ impl RowScroll {
             })
         });
         let first = in_sight.next();
-        let last = in_sight.last().or(first);
+        let last = in_sight.next_back().or(first);
         laid.sight = first.zip(last).map(|(first, last)| {
             wrong |= (first..=last).any(|at| {
                 laid.built.binary_search(&at).is_err() || state.returning(laid.places[at]).is_some()

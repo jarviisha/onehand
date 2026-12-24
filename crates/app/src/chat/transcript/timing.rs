@@ -116,7 +116,7 @@ fn items(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> usize {
 fn scrolled(name: &str, over: (f32, f32), by: f32, leg: usize, cx: &mut VisualTestContext) {
     let mut times = Vec::with_capacity(FRAMES);
     for n in 0..WARM + FRAMES {
-        let delta = if n / leg % 2 == 0 { by } else { -by };
+        let delta = if (n / leg).is_multiple_of(2) { by } else { -by };
         let at = Instant::now();
         cx.simulate_event(gpui::ScrollWheelEvent {
             position: point(px(over.0), px(over.1)),
