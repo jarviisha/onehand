@@ -237,3 +237,25 @@ fn a_new_file_is_handed_over_as_its_content() {
     assert_eq!(super::tool::rows_text(&rows, true), ["fn main() {}", ""]);
     assert_eq!(super::tool::rows_text(&rows, false), ["+fn main() {}", "+"]);
 }
+
+/// The answer and the latest words stand over the content, what was said on
+/// the way steps under it, and a subagent's float tells none of them apart.
+#[gpui::test]
+fn words_take_the_ink_of_what_they_are(cx: &mut gpui::TestAppContext) {
+    use onehand_ui::Paint as _;
+    cx.update(onehand_ui::init);
+    cx.update(|cx| {
+        let live = TranscriptItemId::Live(1);
+        let palette = cx.palette().clone();
+        assert_eq!(super::prose::words_ink(live, false, cx), palette.said);
+        assert_eq!(
+            super::prose::words_ink(live, true, cx),
+            palette.muted_foreground
+        );
+        for progress in [false, true] {
+            let errand = TranscriptItemId::InCard { card: 0, index: 1 };
+            let ink = super::prose::words_ink(errand, progress, cx);
+            assert_eq!(ink, palette.foreground);
+        }
+    });
+}

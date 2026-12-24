@@ -139,7 +139,7 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         popover: "#252526", "#ffffff";
         // The well, the step past it, and what rests under the pointer.
         muted: "#2b2b2b", "#f3f3f3";
-        bubble_fill: "#2b2b2b", "#f3f3f3";
+        bubble_fill: "#37373d", "#e4e4e4";
         // A switch's track while off.
         switch_track: "#4d4d4d", "#c4c4c4";
         secondary: "#313131", "#e5e5e5";
@@ -151,6 +151,7 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         input: "#3c3c3c", "#cecece";
         // Inks.
         foreground: "#cccccc", "#3b3b3b";
+        said: "#f2f2f2", "#111111";
         popover_foreground: "#cccccc", "#3b3b3b";
         accent_foreground: "#cccccc", "#3b3b3b";
         secondary_foreground: "#cccccc", "#3b3b3b";
@@ -486,6 +487,29 @@ mod tests {
                 luminance(fills.pick) > luminance(fills.track),
                 "{name}: the pick is lighter than its track"
             );
+        }
+    }
+
+    /// What was said reads on the page and in a prompt's bubble, a visible step
+    /// over the content ink, and the bubble stands off the page.
+    #[test]
+    fn what_was_said_stands_over_the_content() {
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            for (surface, fill) in [("page", p.background), ("bubble", p.bubble_fill)] {
+                let said = contrast(p.said, fill);
+                assert!(
+                    said >= AA,
+                    "{name}: what was said on the {surface} {said:.2}"
+                );
+                let over = said / contrast(p.foreground, fill);
+                assert!(
+                    over >= 1.3,
+                    "{name}: {over:.2} over content on the {surface}"
+                );
+            }
+            let off = contrast(p.bubble_fill, p.background);
+            assert!(off >= 1.25, "{name}: the bubble off the page {off:.2}");
         }
     }
 

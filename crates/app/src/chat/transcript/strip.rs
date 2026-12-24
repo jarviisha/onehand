@@ -1,5 +1,8 @@
 use super::fold_key;
-use super::metrics::{COUNTS_W, FOLD_INDENT, TEXT_SM};
+use super::metrics::{
+    CLUSTER_INSET, CLUSTER_INSET_END, CLUSTER_INSET_END_NARROW, CLUSTER_INSET_NARROW, COUNTS_W,
+    FOLD_INDENT, TEXT_SM, TIGHT_GAP,
+};
 use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
     detail_well, fold_box, fold_line, line_counts, show_more, working_text,
@@ -55,29 +58,44 @@ pub fn section_group(item: &ChatItem) -> Option<activity::ActivityGroup> {
 /// runs the cluster starts open, so the work in flight is in sight.
 ///
 /// Opened, the rows sit on the reading surface inset under the line's words,
-/// with no frame around them: the inset already says whose rows they are.
+/// with no frame around them: the inset already says whose rows they are. In
+/// the conversation they are `held` to a ceiling and scroll under it; in a
+/// subagent's float, which scrolls itself, they are rows of the float.
 pub fn cluster(
     plan: &crate::chat::viewport::ActivityPlan,
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
-    body: Vec<gpui::AnyElement>,
+    focus: &gpui::FocusHandle,
+    held: Option<Held>,
     cx: &App,
 ) -> gpui::AnyElement {
+    let body = held.map(|held| {
+        let (start, end) = match held.narrow {
+            true => (CLUSTER_INSET_NARROW, CLUSTER_INSET_END_NARROW),
+            false => (CLUSTER_INSET, CLUSTER_INSET_END),
+        };
+        let key = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "held".into());
+        div()
+            .debug_selector(|| "cluster-box".into())
+            .w_full()
+            .min_w_0()
+            .pl(start)
+            .pr(end)
+            .child(onehand_ui::capped(key, held.rows, held.ceiling))
+    });
     fold_box()
-        .child(cluster_line(plan, open, on_click, id, cx))
-        .when(open, |cluster| {
-            cluster.child(
-                div()
-                    .v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .pl(FOLD_INDENT)
-                    .gap_2()
-                    .children(body),
-            )
-        })
+        .child(cluster_line(plan, open, on_click, id, focus, cx))
+        .children(body)
         .into_any_element()
+}
+
+/// An opened cluster's rows, and how they are held in the conversation.
+pub struct Held {
+    pub rows: onehand_ui::Rows,
+    pub ceiling: gpui::Pixels,
+    /// In a panel too narrow to spend much on the inset.
+    pub narrow: bool,
 }
 
 /// The collapsed line, which is also the control that opens the rows: the
@@ -88,6 +106,7 @@ fn cluster_line(
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
+    focus: &gpui::FocusHandle,
     cx: &App,
 ) -> gpui::AnyElement {
     let summary = &plan.summary;
@@ -97,7 +116,22 @@ fn cluster_line(
     // Beside the step in hand, what settled keeps its place and the running
     // words give way.
     let beside = words.in_hand.is_some() && !words.settled.is_empty();
+    let ring = cx.palette().ring;
     fold_line(id, open, cx)
+        .debug_selector(|| "cluster-line".into())
+        // Enter and Space press it, as they press any control.
+        .track_focus(focus)
+        // The ring stands clear of the words, which stay where they are.
+        .mx(rems(-TIGHT_GAP.0))
+        .px(TIGHT_GAP)
+        .rounded(cx.palette().radius)
+        .focus_visible(move |line| {
+            line.shadow(vec![
+                gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring)
+                    .spread_radius(crate::tokens::BARE_RING_W)
+                    .inset(),
+            ])
+        })
         .on_click(move |event, window, cx| on_click(event, window, cx))
         .children(
             words.in_hand.map(|step| {
@@ -408,6 +442,8 @@ fn file_row(
                 drawn: SUMMARY_DIFF - budget,
                 lines,
                 from_end: false,
+                short: false,
+                files_left: 0,
                 copy: whole.clone(),
                 whole: whole.map(|text| (text.into(), (!fresh).then(|| "diff".into()))),
             },
@@ -456,13 +492,13 @@ fn ratio_bar(file: &onehand_core::chat::FileChange, cx: &App) -> gpui::Div {
 ///
 /// **A row that stands for a section and a row that is one step are the same
 /// row.** The only difference is what each opens into: one unfolds a command
-/// and its output, the other unfolds the steps it stands for, inset under it.
+/// and its output, the other the steps it stands for, which are the rows
+/// after it.
 pub fn activity_group(
     section: &crate::chat::viewport::Section,
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
-    rows: Vec<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
     let (name, icon) = activity_identity(section.group);
@@ -471,43 +507,27 @@ pub fn activity_group(
     // row's own muted words.
     let running = section.outcome.outcome == onehand_core::chat::Outcome::Running;
 
-    div()
-        .v_flex()
-        .w_full()
-        .min_w_0()
-        .gap_2()
-        .child(activity_row(
-            ActivityRow::new(id, RowMark::of_run(section.outcome), icon, name)
-                .object(Some(Object::words(section.summary.clone())))
-                .meta((section.outcome.errors > 0).then(|| {
-                    div()
-                        .flex_none()
-                        .whitespace_nowrap()
-                        .when(running, |n| {
-                            n.text_color(crate::theme::status_ink(cx).danger)
-                        })
-                        .child(match section.outcome.errors {
-                            1 => "1 failed".to_string(),
-                            n => format!("{n} failed"),
-                        })
-                        .into_any_element()
-                }))
-                .fold(Some(open)),
-            on_click,
-            cx,
-        ))
-        .when(open, |block| {
-            block.child(
+    activity_row(
+        ActivityRow::new(id, RowMark::of_run(section.outcome), icon, name)
+            .object(Some(Object::words(section.summary.clone())))
+            .meta((section.outcome.errors > 0).then(|| {
                 div()
-                    .v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .pl(FOLD_INDENT)
-                    .gap_2()
-                    .children(rows),
-            )
-        })
-        .into_any_element()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .when(running, |n| {
+                        n.text_color(crate::theme::status_ink(cx).danger)
+                    })
+                    .child(match section.outcome.errors {
+                        1 => "1 failed".to_string(),
+                        n => format!("{n} failed"),
+                    })
+                    .into_any_element()
+            }))
+            .fold(Some(open)),
+        on_click,
+        cx,
+    )
+    .into_any_element()
 }
 
 /// Stable identity for a semantic activity section: its name, and the asset

@@ -238,18 +238,10 @@ pub(super) fn reply(items: &[ChatItem], end: End) -> (Reply, Vec<usize>) {
     if !stated.is_empty() {
         return (Reply::Answer, stated);
     }
-    // Where the agent names its messages, words with no name are its adapter's:
-    // a warning, a hook's refusal.
-    let named = items
-        .iter()
-        .any(|item| matches!(item, ChatItem::Agent(md) if md.message.is_some()));
-    let aside = |item: &ChatItem| match item {
-        ChatItem::Agent(md) => named && md.message.is_none(),
-        other => aside(other),
-    };
+    let named = names(items);
     let mut last: Vec<usize> = (0..items.len())
         .rev()
-        .filter(|&at| !aside(&items[at]))
+        .filter(|&at| !aside(&items[at]) && !unnamed(&items[at], named))
         .take_while(|&at| spoken(&items[at]).is_some_and(|phase| phase != Some(Phase::Commentary)))
         .collect();
     last.reverse();
@@ -258,6 +250,41 @@ pub(super) fn reply(items: &[ChatItem], end: End) -> (Reply, Vec<usize>) {
         (false, true) => (Reply::Answer, last),
         (false, false) => (Reply::Unfinished, last),
     }
+}
+
+/// Whether the agent names its messages in `items`.
+fn names(items: &[ChatItem]) -> bool {
+    items
+        .iter()
+        .any(|item| matches!(item, ChatItem::Agent(md) if md.message.is_some()))
+}
+
+/// Whether `item` is words with no name where the agent's own are `named`:
+/// its adapter's, a warning or a hook's refusal.
+fn unnamed(item: &ChatItem, named: bool) -> bool {
+    named && matches!(item, ChatItem::Agent(md) if md.message.is_none())
+}
+
+/// Whether the agent went on from the words at `at`: work followed them, or
+/// words of another kind did. Until then they are its latest.
+///
+/// The cycle's end is not asked, so words change their look when something
+/// follows them and never for a cycle being over. Words the agent called its
+/// answer are never left behind.
+pub(super) fn left_behind(items: &[ChatItem], at: usize) -> bool {
+    let named = names(items);
+    let phase = |item: &ChatItem| match item {
+        ChatItem::Agent(md) => Some(md.phase),
+        _ => None,
+    };
+    let this = phase(&items[at]);
+    if this == Some(Some(Phase::FinalAnswer)) {
+        return false;
+    }
+    unnamed(&items[at], named)
+        || items[at + 1..]
+            .iter()
+            .any(|item| !aside(item) && !unnamed(item, named) && phase(item) != this)
 }
 
 /// What a replay names an item by.

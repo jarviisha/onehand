@@ -409,7 +409,7 @@ impl Shell {
             Some(focus) => focus.focus(window, cx),
             None => self
                 .chat
-                .update(cx, |pane, cx| pane.reclaim_focus(window, cx)),
+                .update(cx, |pane, cx| pane.catch_focus(window, cx)),
         }
     }
 }

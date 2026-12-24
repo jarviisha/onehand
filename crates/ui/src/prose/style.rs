@@ -88,6 +88,12 @@ impl MarkdownStyle {
         self
     }
 
+    /// Its tables' words in `ink`, whatever the prose round them takes.
+    pub fn table_ink(mut self, ink: gpui::Hsla) -> Self {
+        self.table = self.table.text_color(ink);
+        self
+    }
+
     /// Its tables' cells in `style`.
     pub fn table_cell(mut self, style: StyleRefinement) -> Self {
         self.table_cell = style;

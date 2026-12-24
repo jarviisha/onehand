@@ -132,10 +132,15 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 
 Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `crates/app/src/chat/viewport.rs`, `crates/core/src/chat/model.rs`, `crates/core/src/chat/steps.rs`
 
-- **Two sides.** The user's prompt is a `PromptBubble` at the right edge, cut at ten
-  lines under a fade with *Show all N lines*. Everything the agent produces starts on one shared
-  left axis. Nothing else is right-aligned. *Fork from here* opens a new session holding the
-  transcript up to that prompt; the original stays and files are not rolled back.
+- **Two sides.** The user's prompt is a `PromptBubble` at the right edge, the time it was sent
+  over it where that is known (its date too on another day), cut at ten lines under a fade with
+  *Show all N lines*. Everything the agent produces starts on one shared left axis. Nothing else is
+  right-aligned. *Fork from here* opens a new session holding the transcript up to that prompt; the
+  original stays and files are not rolled back.
+- **What was said stands out** ([`T-04`](#t-04-neutral-text-takes-one-of-four-inks-by-role)): prompts, answers and the agent's latest words
+  in `said`. Its words turn muted in place, at once, when work follows them, and not for a turn
+  being over; an adapter's own warning is muted throughout. Code and tables keep the content ink,
+  as does what a subagent says in its float.
 - **A centred reading column**, narrowed on small panels; what is wider scrolls inside its well.
   The scrollbar runs on the panel's edge down to the composer.
 - **One turn, many blocks**: prose, thoughts, plans, activity clusters (tools only), commands,
@@ -147,21 +152,42 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   onehand's note to a lead about its worker are notices, never prompts; what a note quotes folds
   under it behind *Show details*.
 - **Folding blocks open from one line**, the chevron first, with no box, edge, fill or rule: what
-  they hold sits indented under the line's words. What runs is open until done, the plan stays
-  open, and a reader's fold wins. An opened cluster is capped and says what it holds back.
+  they hold sits indented under the line's words. What is worked on is open until the agent
+  writes on or stops, not closing between two steps, the plan stays open, and a reader's fold wins.
+- **An opened cluster is held to a ceiling**, 25rem or half the pane, set in from its line at both
+  edges. Its rows fade where more lies past an edge, and its bar shows only while the pointer is
+  over it. At its end it follows what arrives; once the reader scrolls up or opens a row in it,
+  nothing arriving moves it until they are back at its end: a mark at its foot counts it, *3 new
+  rows*, and a press goes there. Its line takes Tab: Enter opens or closes it; the arrows, Page Up
+  and Down, Home and End scroll its box, and at the box's end the conversation; Escape goes back to
+  the composer. In a subagent's float, which scrolls itself the same way and keeps the
+  same keys to its own ends, its rows are the float's.
+- **No more than 200 rows of a cluster or a float stand at once, and all can be reached**, each step
+  of an opened *Read 300 files* being a row of its own. At a cut
+  end stands *Show 100 earlier rows*, or *later*, and beside it how many are left out where one
+  press does not bring them all. A press on it, or scrolling to within a box's height of that end,
+  puts 100 in there and takes 100 out at the other; the row at the reader's top edge does not move,
+  nor when a stretch of rows closes and opens again by itself. A held scrollbar thumb moves no
+  window until it is let go.
+- **A scroll passes two regions at most, the pane and one box.** A wheel moves what is under the
+  pointer, and at a cluster's end the next notch moves the pane. A touchpad's or finger's gesture
+  stays with the one of the two it began in, its momentum included: a cluster's end stops it. Over
+  a cluster it goes along its larger axis alone, and sideways moves only the step's box under it.
+  A step's box outside a cluster keeps every scroll over it, at its ends too.
 - **What a row opens into is one box, never taller than sixteen lines** (`DETAIL_OPEN_H`): a
   command's output, a read's or search's lines, a file's content, a diff. A command stands on top,
   cut at four lines with *Show all N lines*. The lines scroll inside in both directions, the bars
   on the box's right edge and foot; a command's opens at its end, a read's or search's at its
-  start. A box holding more than it shows says how many lines and offers *Open*, a dialog showing
-  them whole. A new file is its content, numbered, with no sign. Copy floats in the top corner.
+  start. In an opened cluster the box scrolls sideways alone: it shows ten lines, a command's last
+  and any other's first, fading at every cut, and counts the files it does not name. A box holding more than it shows says how many
+  lines and offers *Open*, a dialog showing them whole. A new file is its content, numbered, with no sign. Copy floats in the top corner.
   Nothing inside a box grows it.
 - **A subagent is one line, read apart in a float.** The line: its mark, name, what it is doing,
   *waiting on you* while its own card waits, or how it ended (*done*, *failed*, *cancelled*,
   *interrupted*), then its steps and time. Pressed, its transcript opens in a float drawn by the
   transcript's own renderer: a head (name, state, steps, time; *n of N* through the turn's
-  subagents; a way back from a nested one; Close), its task cut at two lines, and its runs,
-  capped. The float reads the pane, never the window: at most three fifths of its height, at its
+  subagents; a way back from a nested one; Close), its task cut at two lines, and its runs, opened
+  at their end while it works. The float reads the pane, never the window: at most three fifths of its height, at its
   top right while it is wide enough, else across it. It is not modal; Escape closes it while it
   holds the keys. While any of the turn's subagents works, a chip in the composer's row counts
   them per standing, most urgent first (waiting on the person, failed, running, done, stopped),
@@ -264,14 +290,15 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - Then: its fill alone says so ([`T-23`](#t-23-the-chosen-item-stands-on-the-selected-grey)); its weight stays its kind's.
 - Checked by: look.
 
-#### T-04 Neutral text takes one of three inks, by role
+#### T-04 Neutral text takes one of four inks, by role
 
 - When: text stands on a neutral surface (reading surface, dock, rail, floating surface, well).
 - Then: `foreground` for content and the current location; `theme::meta_ink` for a detail beside
   a name on its line (folder, number, kind); `muted_foreground`, still readable, for labels,
-  counts, hints, placeholders and a row's second line. No fourth neutral ink ([`K-03`](docs/ui-patterns.md#k-03-each-part-of-a-row-a-box-or-a-strip-takes-its-ink) says which
-  part takes which).
-- Checked by: tests `the_inks_read_on_every_neutral_surface`,
+  counts, hints, placeholders and a row's second line ([`K-03`](docs/ui-patterns.md#k-03-each-part-of-a-row-a-box-or-a-strip-takes-its-ink) says which part takes
+  which). A conversation has one more, `said`, a step over content: a prompt, an answer or the
+  words standing where one would, and the agent's latest words. No fifth.
+- Checked by: tests `the_inks_read_on_every_neutral_surface`, `what_was_said_stands_over_the_content`,
   `the_middle_ink_reads_and_stays_between_the_two_it_divides`; review.
 
 #### T-05 Text on a fill takes the ink paired with that fill
@@ -283,8 +310,9 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 
 #### T-06 Text that carries meaning takes its semantic ink
 
-- When: text says a state, is a link, names what runs, or is code in prose.
-- Then: `status_ink()`, `link`, `info`, `hue_ink` respectively.
+- When: text says a state, names what runs, is code in prose, or is a link.
+- Then: `status_ink()`, `info`, `hue_ink` respectively; a link the ink of the words round it,
+  underlined.
 - Checked by: test `status_ink_is_readable_on_every_surface_it_lands_on`; review.
 
 #### T-07 A quieter ink is a mixed step, never an alpha
@@ -414,11 +442,12 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | `background` / `foreground` | every region's box and its text |
 | `sidebar` | the window's fill: title bar, rail, gaps between boxes |
 | `muted` / `muted_foreground` | quiet fills (every well), meta text |
+| `bubble_fill` / `said` | a prompt's bubble; what was said in a conversation |
 | `border` | every hairline: a region's box, a settings group |
 | `input` | a field's edge, a box's on a page |
 | `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
 | `accent` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
-| `link` | a link, in the prose ink, underlined |
+| `link` | a link button's words; a link in prose takes the ink round it |
 | `info` | what runs |
 | `list_hover` | hover on a pickable row (on the rail `sidebar_accent`); a whole drop target (an empty board column, the Backlog, Done) |
 | `primary` | the single primary action in a view |

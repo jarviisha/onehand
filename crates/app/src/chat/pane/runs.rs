@@ -4,8 +4,8 @@ use crate::chat::transcript;
 use crate::chat::viewport::{self, RunKind};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Context, Entity, IntoElement, ListState, ParentElement, Rems, Styled, Window, div,
-    relative, rems,
+    App, Context, Entity, InteractiveElement as _, IntoElement, ListState, ParentElement, Rems,
+    Styled, Window, div, relative, rems,
 };
 use onehand_core::chat::{ChatItem, Link, TranscriptItemId, TurnActivity};
 use onehand_ui::Layout;
@@ -222,6 +222,25 @@ impl ChatPane {
         cx.notify();
     }
 
+    /// A key has scrolled the `float`, or the conversation or a box in it.
+    pub(super) fn note_travel(&mut self, float: bool) {
+        self.travelled = Some(super::Travelled {
+            float,
+            drawn: false,
+        });
+    }
+
+    /// Scroll the conversation where a key says; whether one is on screen.
+    pub(super) fn travel(&mut self, to: onehand_ui::Travel, line: gpui::Pixels) -> bool {
+        if !self.composer_drawn {
+            return false;
+        }
+        self.note_travel(false);
+        self.active_conversation_mut()
+            .map(|conv| conv.viewport.travel(to, line))
+            .is_some()
+    }
+
     /// Draw run `ix`. Called by the list, after `render` has returned.
     /// `window` is here for one thing the renderer cannot get any other way:
     /// the rem size in force for this subtree, which is what per-panel zoom
@@ -343,9 +362,9 @@ impl ChatPane {
         .into_any_element()
     }
 
-    /// A cluster's line, and its sections under it while open: what a run
-    /// standing for several steps draws, in the conversation or in a
-    /// subagent's float.
+    /// A cluster's line, and in the conversation its sections in a box under
+    /// it while it is open. In a subagent's float they are the float's own
+    /// rows, so the line stands alone.
     pub(super) fn cluster_element(
         &self,
         run: &viewport::RunPlan,
@@ -359,29 +378,35 @@ impl ChatPane {
         let anchor = run.members[0];
         let this = self.handle.clone();
         let folded = session.clone();
+        let pane = self.handle.clone();
+        let focus = session.read(cx).cluster_focus(anchor, cx);
+        let line_h = key_line(window);
 
         // **Nothing under the line is built while it is closed.** A cluster is
         // every step between two paragraphs, which in a long turn is dozens —
         // and a collapsed line that built them all to draw none of them is that
         // cost paid per frame for something nobody asked to see.
-        //
-        // **Opened, it is bounded too**: the latest sections, since the end
-        // is where work is in flight, and the count of the rest above them.
-        let inside =
-            match open {
-                false => Vec::new(),
-                true => {
-                    let over = strip.sections.len().saturating_sub(CLUSTER_SECTIONS);
-                    onehand_ui::cut_line(&onehand_ui::Cut::earlier(over).of(ROWS).above(), cx)
-                        .into_iter()
-                        .chain(strip.sections[over..].iter().map(|section| {
-                            self.section_element(section, session, room, window, cx)
-                        }))
-                        .collect()
-                }
+        let held = (open && room.within == transcript::Within::Pane).then(|| {
+            let read = session.read(cx);
+            // It scrolls inside itself, so what a step in it opens into does
+            // not.
+            let inner = room.clone().within(transcript::Within::Cluster);
+            let steps =
+                viewport::StepRows::of_cluster(strip, |anchor| read.section_is_open(anchor));
+            let scroll = read.cluster_scroll(anchor, strip.going);
+            let held = transcript::Held {
+                rows: scroll.show_at(&steps.places, steps.end, |ix| {
+                    let (_, part) = steps.rows[ix];
+                    self.step_element(strip, part, session, &inner, window, cx)
+                }),
+                ceiling: room.ceiling(window.rem_size()),
+                narrow: room.narrow,
             };
+            (held, scroll)
+        });
+        let (held, scroll) = held.unzip();
 
-        transcript::cluster(
+        let cluster = transcript::cluster(
             strip,
             open,
             move |_, _, cx: &mut App| {
@@ -395,74 +420,97 @@ impl ChatPane {
                 let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
             },
             ("activity", transcript::fold_key(anchor)).into(),
-            inside,
+            &focus,
+            held,
             cx,
-        )
-        .into_any_element()
+        );
+        match scroll {
+            // At its end the key goes on to the conversation.
+            Some(scroll) => div()
+                .on_action(move |key: &transcript::Scroll, window, cx| {
+                    match scroll.travel(key.to, line_h, window) {
+                        true => {
+                            let _ = pane.update(cx, |pane: &mut Self, _| pane.note_travel(false));
+                        }
+                        false => cx.propagate(),
+                    }
+                })
+                .child(cluster)
+                .into_any_element(),
+            None => cluster,
+        }
     }
 
-    /// One stretch of one kind of work inside an opened cluster.
+    /// One row under an opened cluster's line, where its cluster is `strip`:
+    /// anything but the line itself.
     ///
-    /// A section of one member is that member's own row; a section of several
-    /// is one row standing for them that opens into the rest.
-    fn section_element(
+    /// **A section of one is that step's own row, and so is a section of
+    /// several — the merge is in the row's own words.** A row standing for one
+    /// step would be the same row twice, one inside the other; and a row
+    /// standing for three reads says `Read 3 files` and opens into the three
+    /// paths, set in under it, which is one level rather than two.
+    pub(super) fn step_element(
         &self,
-        section: &viewport::Section,
+        strip: &viewport::ActivityPlan,
+        part: viewport::RowPart,
         session: &Entity<ChatSession>,
         room: &transcript::Room,
         window: &Window,
         cx: &App,
     ) -> gpui::AnyElement {
-        let chat = &session.read(cx).chat();
-        let body =
-            |targets: &[TranscriptItemId], room: &transcript::Room| -> Vec<gpui::AnyElement> {
-                targets
-                    .iter()
-                    .filter_map(|&target| {
-                        viewport::item(chat, target).map(|item| {
-                            transcript::item(session, item, target, room.clone(), window, cx)
-                                .into_any_element()
-                        })
-                    })
-                    .collect()
-            };
-
+        let section = match part {
+            viewport::RowPart::Run => return gpui::Empty.into_any_element(),
+            viewport::RowPart::Section(ix) => &strip.sections[ix],
+            viewport::RowPart::Step(ix, step) => {
+                let at = strip.sections[ix].members[step];
+                return div()
+                    .w_full()
+                    .min_w_0()
+                    .pl(transcript::FOLD_INDENT)
+                    .child(item_element(at, session, room, window, cx))
+                    .into_any_element();
+            }
+        };
         let anchor = section.members[0];
-        let open = session.read(cx).section_is_open(anchor);
+        if section.members.len() < 2 {
+            return item_element(anchor, session, room, window, cx);
+        }
         let this = self.handle.clone();
         let folded = session.clone();
+        transcript::activity_group(
+            section,
+            session.read(cx).section_is_open(anchor),
+            move |_, _, cx: &mut App| {
+                folded.update(cx, |session, cx| {
+                    session.toggle_section(anchor);
+                    cx.notify();
+                });
+                let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
+            },
+            ("section", transcript::fold_key(anchor)).into(),
+            cx,
+        )
+    }
+}
 
-        // **A section of one is that step's own row, and so is a section of
-        // several — the merge is in the row's own words.** A row standing for
-        // one step would be the same row twice, one inside the other; and a row
-        // standing for three reads says `Read 3 files` and opens into the three
-        // paths, which is one level rather than two.
-        let single = section.members.len() < 2;
-        div()
-            .v_flex()
-            .w_full()
-            .min_w_0()
-            .map(|block| match single {
-                true => block.children(body(&section.members, room)),
-                false => block.child(transcript::activity_group(
-                    section,
-                    open,
-                    move |_, _, cx: &mut App| {
-                        folded.update(cx, |session, cx| {
-                            session.toggle_section(anchor);
-                            cx.notify();
-                        });
-                        let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
-                    },
-                    ("section", transcript::fold_key(anchor)).into(),
-                    match open {
-                        true => body(&section.members, room),
-                        false => Vec::new(),
-                    },
-                    cx,
-                )),
-            })
-            .into_any_element()
+/// How far a line's key scrolls: a row, at the rem size `window` has now.
+pub(super) fn key_line(window: &Window) -> gpui::Pixels {
+    crate::tokens::ROW_H.to_pixels(window.rem_size())
+}
+
+/// The transcript's item at `at`, as its row in a box of steps.
+pub(super) fn item_element(
+    at: TranscriptItemId,
+    session: &Entity<ChatSession>,
+    room: &transcript::Room,
+    window: &Window,
+    cx: &App,
+) -> gpui::AnyElement {
+    match viewport::item(session.read(cx).chat(), at) {
+        Some(item) => {
+            transcript::item(session, item, at, room.clone(), window, cx).into_any_element()
+        }
+        None => gpui::Empty.into_any_element(),
     }
 }
 
@@ -487,10 +535,6 @@ fn activity_mark(activity: TurnActivity, cx: &App) -> gpui::AnyElement {
     };
     icon.beside_meta().text_color(ink).into_any_element()
 }
-
-/// How many sections an opened cluster draws before the earlier ones are
-/// counted instead.
-const CLUSTER_SECTIONS: usize = 40;
 
 /// The space between the run above and the run below it.
 ///
@@ -578,6 +622,3 @@ fn column(lead: Rems, margin: Rems, content: Vec<gpui::AnyElement>) -> gpui::Div
                 .children(content),
         )
 }
-
-/// What the run strip lists, as its cap names them.
-const ROWS: onehand_ui::Noun = onehand_ui::Noun::new("row", "rows");

@@ -45,6 +45,8 @@ const MAX_ATTACHMENT_ROWS: usize = 8;
 /// message. Both keep the right edge, because the edge is what says whose they
 /// are, and the files come first — they were handed over before the question
 /// was asked about them.
+///
+/// Over it all, when it was sent, where that is known.
 /// `fork` says whether the prompt can be forked from.
 pub(super) fn user(
     u: &UserMsg,
@@ -69,6 +71,10 @@ pub(super) fn user(
         // and whatever is offered underneath.
         .gap(STACK_GAP)
         .w_full()
+        .children(
+            u.sent_said(onehand_core::Now::read().secs, &chrono::Local)
+                .map(|said| sent(said, cx)),
+        )
         .children((!u.attachments.is_empty()).then(|| {
             div()
                 // **A strip, not a column.** Handed over together, they were
@@ -117,6 +123,17 @@ pub(super) fn user(
             target,
             fork,
         }))
+}
+
+/// When a prompt was sent, on one line whatever the room.
+pub(super) fn sent(said: String, cx: &App) -> gpui::Div {
+    div()
+        .flex_none()
+        .whitespace_nowrap()
+        .text_xs()
+        .text_color(cx.palette().muted_foreground)
+        .debug_selector(|| "prompt-sent".into())
+        .child(said)
 }
 
 /// The bubble and the controls under it, copy and, where the prompt can be
@@ -205,6 +222,7 @@ impl RenderOnce for Prompt {
 
         div()
             .id(("prompt", key))
+            .debug_selector(|| "prompt".into())
             .v_flex()
             .items_end()
             // The control belongs to the bubble rather than following it.
@@ -220,7 +238,7 @@ impl RenderOnce for Prompt {
                     cx.notify();
                 });
             })
-            // The prompt's muted bubble: a grey surface, so the reader's
+            // The prompt's bubble: a grey surface, so the reader's
             // own words stand out of a column that is otherwise the agent's
             // without taking the primary's blue, which is for the one thing to
             // press.
@@ -306,8 +324,8 @@ fn prompt_text(text: &str, cx: &App) -> gpui::AnyElement {
         // are still enough to read as one.
         // The bubble's own ink, thinned, so the chip shows on its grey in
         // either theme.
-        background_color: Some(cx.palette().foreground.opacity(CODE_CHIP_ALPHA)),
-        color: Some(cx.palette().foreground),
+        background_color: Some(cx.palette().said.opacity(CODE_CHIP_ALPHA)),
+        color: Some(cx.palette().said),
         ..Default::default()
     };
     let mono = cx.palette().mono_font_family.clone();

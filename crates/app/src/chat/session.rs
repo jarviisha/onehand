@@ -380,6 +380,15 @@ pub struct ChatSession {
     /// A step's output wells the reader opened past their cut, by the
     /// section's place in the step's content.
     out_open: HashSet<(TranscriptItemId, usize)>,
+    /// Where each box of rows is scrolled to: an opened cluster's by its
+    /// anchor, dropped when the reader opens or closes it, and a subagent's
+    /// float by its card's first place, dropped when the float is opened on
+    /// it.
+    ///
+    /// Behind a cell because drawing the box is what makes one.
+    row_scroll: std::cell::RefCell<HashMap<TranscriptItemId, onehand_ui::RowScroll>>,
+    /// What each cluster's line takes the keyboard with, by its anchor.
+    line_focus: std::cell::RefCell<HashMap<TranscriptItemId, gpui::FocusHandle>>,
     /// How many times a fold was toggled. Apart from the transcript's
     /// revision because folding changes no item, yet the run layout reads the
     /// folds to choose how far a run stands from its neighbours.
@@ -583,6 +592,8 @@ impl ChatSession {
             file_open: HashMap::new(),
             item_open: HashMap::new(),
             out_open: HashSet::new(),
+            row_scroll: Default::default(),
+            line_focus: Default::default(),
             folds: 0,
             numbering: 0,
             _armed: None,

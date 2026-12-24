@@ -142,6 +142,9 @@ fn scroll_tick(window: &mut Window, cx: &mut App) -> bool {
             delta: ScrollDelta::Pixels(gpui::point(px(0.), -delta)),
             ..Default::default()
         };
+        // Each tick on its own, or a box at the edge that came to its end
+        // would keep the drag from scrolling what holds it.
+        crate::surface::gesture::end(cx);
         window.dispatch_event(gpui::InputEvent::to_platform_input(event), cx);
     }
     true

@@ -68,6 +68,7 @@ impl Render for Harness {
             handle: Rc::new(self.probe.clone()),
             axes: self.axes,
             always: self.always,
+            over_box: false,
             rest: crate::tokens::SCROLLBAR_THUMB,
             active: crate::tokens::SCROLLBAR_THUMB_ACTIVE,
             over_layout: false,
@@ -285,6 +286,48 @@ fn hidden_it_takes_no_press_and_the_pointer_on_its_strip_shows_it(cx: &mut TestA
     });
     assert!(ours.0.y < px(0.), "{ours:?}");
     assert_eq!(ours, (point(px(0.), px(-400.)), 0, 0));
+}
+
+#[gpui::test]
+fn over_its_box_the_pointer_shows_it_and_a_scroll_does_not(cx: &mut TestAppContext) {
+    struct Over(Probe);
+    impl Render for Over {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .relative()
+                .size(px(100.))
+                .child(crate::surface::bar::Element {
+                    id: "bar".into(),
+                    handle: Rc::new(self.0.clone()),
+                    axes: Axes::Vertical,
+                    always: false,
+                    over_box: true,
+                    rest: crate::tokens::SCROLLBAR_THUMB,
+                    active: crate::tokens::SCROLLBAR_THUMB_ACTIVE,
+                    over_layout: false,
+                })
+        }
+    }
+    cx.update(crate::init);
+    let probe = Probe::new(TALL);
+    let (_, cx) = cx.add_window_view({
+        let probe = probe.clone();
+        move |_, _| Over(probe)
+    });
+    draw(cx);
+    let strip = point(px(95.), px(80.));
+    probe.offset.set(point(px(0.), px(-40.)));
+    draw(cx);
+    click(cx, strip);
+    assert_eq!(probe.offset.get().y, px(-40.), "scrolled, and not shown");
+
+    hover(cx, point(px(20.), px(20.)));
+    click(cx, strip);
+    assert_eq!(
+        probe.offset.get().y,
+        px(-400.),
+        "shown from anywhere over it"
+    );
 }
 
 #[gpui::test]

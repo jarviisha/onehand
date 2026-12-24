@@ -1,9 +1,9 @@
-use super::fold_key;
 use super::metrics::{COMMAND_FADE, COMMAND_H, COMMAND_SHARE, LARGE_DIFF, MONO_ADVANCE};
 use super::parts::{
-    ActivityRow, BOX_MAX_LINES, DetailBox, Object, RowMark, activity_row, command_cut,
-    command_head, detail_box, detail_well, line_counts, plain_box, row_note, show_all, show_more,
+    ActivityRow, DetailBox, Object, RowMark, activity_row, command_cut, command_head, detail_box,
+    detail_well, line_counts, most_lines, plain_box, row_note, show_all, show_more,
 };
+use super::{Within, fold_key};
 use crate::chat::session::ChatSession;
 use crate::controls::Quiet as _;
 use crate::tokens::SCROLLBAR_W;
@@ -30,7 +30,7 @@ pub(crate) use diff::{diff_rows, rows_text};
 
 /// Less than a pixel left to scroll is the scroller's rounding, not more text
 /// under the fade.
-const SCROLL_SLACK: gpui::Pixels = gpui::px(1.);
+pub(super) const SCROLL_SLACK: gpui::Pixels = gpui::px(1.);
 
 /// Diff lines drawn per tool card, **shared across all its hunks** — a
 /// MultiEdit touching twenty files must not cost twenty times the budget.
@@ -63,6 +63,7 @@ pub(super) fn tool(
     session: &Entity<ChatSession>,
     t: &ToolItem,
     target: TranscriptItemId,
+    within: Within,
     cx: &App,
 ) -> impl IntoElement + use<> {
     let root = session.read(cx).chat().root.clone();
@@ -79,7 +80,7 @@ pub(super) fn tool(
             ToolContent::Terminal(id) => session.read(cx).chat().terminals.get(id),
             _ => None,
         });
-    let detail = tool_detail(t, &presented, &root, live, open);
+    let detail = tool_detail(t, &presented, &root, live, open, most_lines(within));
     let toggle = {
         let session = session.clone();
         move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
@@ -110,7 +111,7 @@ pub(super) fn tool(
         .children(
             open.then_some(())
                 .and(detail)
-                .map(|detail| detail_well(detail_frame(session, t, target, detail, cx))),
+                .map(|detail| detail_well(detail_frame(session, t, target, detail, within, cx))),
         )
 }
 
@@ -273,6 +274,7 @@ fn tool_detail(
     root: &Path,
     live: Option<&onehand_core::chat::TermView>,
     open: bool,
+    most: usize,
 ) -> Option<Detail> {
     if t.call.kind == ToolKind::Execute {
         let command = onehand_core::chat::redact(t.call.title.trim());
@@ -348,10 +350,10 @@ fn tool_detail(
     // Bounded, and the bound is counted rather than swallowed: a list cut
     // with nothing said is a list claiming the step looked at only that much.
     // Only the lines drawn are redacted for drawing.
-    let hidden = raw.len().saturating_sub(BOX_MAX_LINES);
+    let hidden = raw.len().saturating_sub(most);
     let lines: Vec<SharedString> = raw
         .iter()
-        .take(BOX_MAX_LINES)
+        .take(most)
         .map(|line| SharedString::from(onehand_core::chat::redact(line)))
         .collect();
     let all = onehand_core::chat::redact(&raw.join("\n"));
@@ -364,16 +366,18 @@ fn detail_frame(
     t: &ToolItem,
     target: TranscriptItemId,
     detail: Detail,
+    within: Within,
     cx: &App,
 ) -> gpui::Div {
+    let short = within == Within::Cluster;
     let rows = diff_text(t);
     let copy = detail.text(&rows);
     let key = fold_key(target);
     match detail {
         Detail::Command { command, output } => {
-            command_detail(session, target, &command, &output, copy, cx)
+            command_detail(session, target, &command, &output, copy, within, cx)
         }
-        Detail::Diffs => diff_detail(session, t, target, rows, copy, cx),
+        Detail::Diffs => diff_detail(session, t, target, rows, copy, within, cx),
         Detail::Image(bytes) => plain_box(cx).p_3().map(|well| {
             // A recognised signature is no promise the bytes decode, and gpui
             // draws nothing for an image that fails to; both say so the same way.
@@ -412,6 +416,8 @@ fn detail_frame(
                     drawn: total - hidden,
                     total,
                     from_end: false,
+                    short,
+                    files_left: 0,
                     whole: (total > 0).then(|| (all.clone().into(), None)),
                     copy,
                 },
@@ -425,18 +431,19 @@ fn detail_frame(
 ///
 /// **The end, because that is where an output keeps its point**: the error,
 /// the summary line, the prompt coming back. What is above it is a scroll
-/// away, and the whole of it a press on *Open*.
+/// away where the box scrolls, and the whole of it a press on *Open*.
 fn command_detail(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
     command: &str,
     output: &str,
     copy: Option<String>,
+    within: Within,
     cx: &App,
 ) -> gpui::Div {
     let whole = session.read(cx).out_is_open(target, 0);
     let lines: Vec<&str> = output.lines().collect();
-    let skipped = lines.len().saturating_sub(BOX_MAX_LINES);
+    let skipped = lines.len().saturating_sub(most_lines(within));
     let danger = crate::theme::status_ink(cx).danger;
     let key = fold_key(target);
     let head = div()
@@ -477,6 +484,8 @@ fn command_detail(
             total: lines.len(),
             drawn: lines.len() - skipped,
             from_end: true,
+            short: within == Within::Cluster,
+            files_left: 0,
             whole: (!output.is_empty()).then(|| (output.to_string().into(), None)),
             copy,
         },

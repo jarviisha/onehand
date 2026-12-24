@@ -120,8 +120,8 @@ Code: `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.r
 Code: `crates/app/src/chat/transcript/subagent.rs`, `crates/app/src/chat/pane/float.rs`, `crates/core/src/chat/model/subagent.rs`
 
 - Its line never opens in place. *n of N* steps through the same turn's subagents (the same card's,
-  for a nested one); a nested one shows in the float in place of its parent, with a way back.
-- The float's runs stop at 200, saying how many it left out.
+  for a nested one); a nested one shows in the float in place of its parent, with a way back to
+  where the parent was left.
 - The chip shows while any subagent handed work since the last prompt runs or waits, and leaves
   when the last ends.
 - A subagent's card is saved whole once ended; one working when the session closes is kept as

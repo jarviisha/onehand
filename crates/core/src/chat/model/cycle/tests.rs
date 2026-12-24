@@ -930,6 +930,113 @@ fn a_finished_turn_that_ends_on_work_has_no_answer() {
     );
 }
 
+/// Which of a cycle's words were said on the way, in order.
+fn progress(chat: &Chat) -> Vec<bool> {
+    (0..chat.items.len())
+        .filter_map(|at| chat.turn_answer(TranscriptItemId::Live(at)))
+        .map(|words| words.progress)
+        .collect()
+}
+
+#[test]
+fn words_are_the_latest_until_work_follows_them() {
+    let mut chat = asked(None);
+    chat.apply(says("Looking.", None));
+    assert_eq!(progress(&chat), [false]);
+    chat.items
+        .push(ChatItem::failure("a remark", NoticeLevel::Info, None));
+    assert_eq!(progress(&chat), [false], "onehand's own line is no work");
+    chat.apply(AcpEvent::ThoughtChunk("hm".into()));
+    assert_eq!(progress(&chat), [true], "a thought is");
+    chat.apply(says("Built.", None));
+    assert_eq!(progress(&chat), [true, false]);
+    chat.apply(turn_over());
+    assert_eq!(progress(&chat), [true, false], "nothing changes at the end");
+
+    // A turn that ends on work has no answer, so nothing in it stands out.
+    let mut chat = asked(None);
+    chat.apply(says("Let me check.", None));
+    chat.apply(step("t1"));
+    chat.apply(turn_over());
+    assert_eq!(progress(&chat), [true]);
+}
+
+#[test]
+fn words_called_the_answer_leave_the_remark_before_them_behind() {
+    let mut chat = asked(None);
+    chat.apply(told("m1", Phase::Commentary, "Looking."));
+    assert_eq!(
+        progress(&chat),
+        [false],
+        "the latest, whatever it is called"
+    );
+    chat.apply(told("m2", Phase::FinalAnswer, "Built."));
+    assert_eq!(progress(&chat), [true, false]);
+    chat.apply(step("t1"));
+    assert_eq!(progress(&chat), [true, false], "an answer stays one");
+    chat.apply(turn_over());
+    assert_eq!(progress(&chat), [true, false]);
+}
+
+/// The end of a cycle quiets nothing: a remark it ended on, or fell silent
+/// on, stays the last thing said, though it is no answer.
+#[test]
+fn words_keep_their_look_when_the_cycle_ends() {
+    let remark = || told("m1", Phase::Commentary, "Checking.");
+    for end in [
+        turn_over(),
+        stops("cancelled"),
+        AcpEvent::Disconnected("adapter exited".into()),
+    ] {
+        let mut chat = asked(None);
+        chat.apply(remark());
+        chat.apply(end);
+        assert_eq!(progress(&chat), [false]);
+        assert_eq!(left_by(&chat), nothing());
+    }
+
+    // A second answer cut off half written stands beside the first.
+    let mut chat = asked(None);
+    chat.apply(told("m1", Phase::FinalAnswer, "It was the cache."));
+    chat.apply(step("t1"));
+    chat.apply(told("m2", Phase::FinalAnswer, "And the"));
+    chat.apply(stops("cancelled"));
+    assert_eq!(progress(&chat), [false, false]);
+}
+
+/// An adapter's warning is quiet from the start, and what it follows is not
+/// left behind for it.
+#[test]
+fn an_adapters_warning_leaves_nothing_behind() {
+    let mut chat = asked(None);
+    chat.apply(told("m1", Phase::Commentary, "Checking."));
+    chat.apply(says("Warning: slow.", None));
+    assert_eq!(progress(&chat), [false, true]);
+    chat.apply(turn_over());
+    assert_eq!(progress(&chat), [false, true]);
+}
+
+#[test]
+fn words_a_turn_broke_off_on_stand_where_its_answer_would() {
+    let mut chat = asked(None);
+    chat.apply(says("Looking.", None));
+    chat.apply(step("t1"));
+    chat.apply(says("The cause is", None));
+    chat.apply(AcpEvent::Disconnected("adapter exited".into()));
+    assert_eq!(progress(&chat), [true, false]);
+}
+
+#[test]
+fn a_prompt_says_its_day_only_when_it_is_another() {
+    let mut prompt = UserMsg::text("hi");
+    let said = |prompt: &UserMsg, now| prompt.sent_said(now, &chrono::Utc);
+    assert_eq!(said(&prompt, 0), None);
+    let (day, sent) = (86_400, 9 * 3_600 + 24 * 60);
+    prompt.sent_at = Some(sent);
+    assert_eq!(said(&prompt, day - 1).as_deref(), Some("09:24"));
+    assert_eq!(said(&prompt, day).as_deref(), Some("1970-01-01 09:24"));
+}
+
 #[test]
 fn a_turn_that_breaks_off_leaves_unfinished_words_and_no_answer() {
     let said = says("The cause is", None);
