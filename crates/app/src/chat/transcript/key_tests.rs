@@ -201,7 +201,6 @@ fn a_card_scrolled_from_and_answered_goes_back_to_the_composer(cx: &mut TestAppC
 #[gpui::test]
 fn a_page_up_passes_nothing_that_was_never_drawn(cx: &mut TestAppContext) {
     let (shell, mut events, _line, cx) = at_work("keys-page", cx);
-    cx.simulate_resize(gpui::size(px(1400.), px(1600.)));
     for i in 24..124 {
         events
             .try_send(AcpEvent::AgentChunk {
@@ -212,6 +211,9 @@ fn a_page_up_passes_nothing_that_was_never_drawn(cx: &mut TestAppContext) {
         step(i, ToolStatus::Completed, &mut events);
         cx.run_until_parked();
     }
+    // Another width, at which no row has been measured yet, and a view taller
+    // than what is measured past its edges.
+    cx.simulate_resize(gpui::size(px(1400.), px(1600.)));
     on_pane(&shell, cx);
     press("home", cx);
     assert_eq!(top(&shell, cx).0, 0);
@@ -377,6 +379,18 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
         step(i, ToolStatus::Completed, &mut steps);
         child(said.try_recv().unwrap(), &mut events, cx);
     }
+    // The long stretch is over, and closed until the reader opens it.
+    session.update(cx, |session, cx| {
+        session.set_activity_open(
+            TranscriptItemId::InCard {
+                card: key,
+                index: 1,
+            },
+            true,
+        );
+        cx.notify();
+    });
+    cx.run_until_parked();
     press("end", cx);
     let last = TranscriptItemId::InCard {
         card: key,
@@ -387,6 +401,10 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!in_composer(&shell, cx), "it is drawn");
     press("home", cx);
+    assert!(
+        !cx.update(|window, _| line.is_focused(window)),
+        "it has gone"
+    );
     assert!(!in_composer(&shell, cx));
     press("escape", cx);
     assert!(
