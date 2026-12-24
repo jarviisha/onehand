@@ -6,7 +6,7 @@
 #![warn(unreachable_pub)]
 
 use gpui::{AnyView, App, Entity, Pixels, Window};
-use onehand_workbench::{Asker, ModeId, Request, WorkbenchMode, WorkbenchModeSpec};
+use onehand_workbench::{Asker, ModeId, Neovim, Request, WorkbenchMode, WorkbenchModeSpec};
 use std::path::Path;
 
 mod view;
@@ -39,6 +39,10 @@ impl WorkbenchMode for Mode {
 
     fn view(&self) -> AnyView {
         self.view.clone().into()
+    }
+
+    fn neovims(&self, cx: &App) -> Vec<Neovim> {
+        self.view.read(cx).neovims()
     }
 
     fn processes(&self, cx: &App) -> Vec<onehand_ui::Process> {

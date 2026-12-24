@@ -163,6 +163,18 @@ impl<'a> Up<'a> {
         std::fs::remove_dir_all(self.dir.join("origin.git")).unwrap();
     }
 
+    /// Wait for `part`, which stands beside what a wait says, letting nothing that runs off the UI thread land.
+    fn drawn_once_due(&mut self, part: &'static str) {
+        for _ in 0..100 {
+            std::thread::sleep(Duration::from_millis(20));
+            self.cx.update(|window, _| window.refresh());
+            if self.cx.debug_bounds(part).is_some() {
+                return;
+            }
+        }
+        panic!("{part} never showed");
+    }
+
     /// Press the button drawn as `part`, letting nothing that runs off the UI
     /// thread land first.
     fn press_at_once(&mut self, part: &'static str) {
@@ -373,6 +385,9 @@ fn cancel_calls_the_pages_fetch_off(cx: &mut TestAppContext) {
         up.page(|pane, _, _| pane.page_says(&root)).as_deref(),
         Some("Fetching origin/main…")
     );
+    let at_once = up.cx.debug_bounds("page-stop-fetch");
+    assert!(at_once.is_none(), "a quick fetch says nothing");
+    up.drawn_once_due("page-stop-fetch");
     up.press_at_once("page-stop-fetch");
     assert!(!up.page(|pane, _, _| pane.page_locked(&root)), "at once");
     up.settle();
@@ -381,6 +396,7 @@ fn cancel_calls_the_pages_fetch_off(cx: &mut TestAppContext) {
     assert_eq!(up.page(|pane, _, cx| pane.composer_text(cx)), "go");
     // Sent again before the first was over, it is made once.
     up.page(|pane, window, cx| pane.press_send(window, cx));
+    up.drawn_once_due("page-stop-fetch");
     up.press_at_once("page-stop-fetch");
     up.page(|pane, window, cx| pane.press_send(window, cx));
     up.cut();

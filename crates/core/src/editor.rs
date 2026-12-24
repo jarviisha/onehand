@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub mod drive;
+pub mod neovim;
 
 /// Refuse to open files larger than this. The editor holds the whole buffer, so
 /// an unbounded read would freeze the UI (bounded rendering).

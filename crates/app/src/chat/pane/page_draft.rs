@@ -686,6 +686,12 @@ impl ChatPane {
         let kept = self.page_drafts.get(root);
         let start = kept.map(|kept| kept.start.clone()).unwrap_or_default();
         let busy = kept.and_then(|kept| kept.busy.clone());
+        // Its line keeps its place from the first, and is read once it is due.
+        let says = onehand_ui::wait::waiting(
+            SharedString::from(format!("{}-{}-busy", cx.entity_id(), root.display())),
+            busy.is_some(),
+            cx,
+        );
         // What becomes of the changes, while an issue is worked there.
         let place = self.page_issue(root, cx).map(|on| {
             let place = on.place(&start, |folder| {
@@ -766,6 +772,7 @@ impl ChatPane {
                     .min_h(crate::tokens::CONTROL_H)
                     .text_xs()
                     .text_color(muted)
+                    .when(!says, |line| line.invisible())
                     .child(div().min_w_0().child(busy.said))
                     .children(busy.stops.then(|| stop_fetch(root, cx)))
             }))

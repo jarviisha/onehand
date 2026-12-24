@@ -33,6 +33,7 @@ impl Rig {
         Place {
             folders: vec![folder.clone(), self.main.clone()],
             folder,
+            neovims: Vec::new(),
             issues: ["other.json", "issues.json"]
                 .map(|file| self.main.with_file_name(file))
                 .into(),
@@ -349,6 +350,38 @@ fn holds(place: &Place, held: &[(u64, &str, Option<&Path>)]) {
     let file = serde_json::json!({"next": 9, "issues": issues});
     // Another project's than the first, a folder of it in the checkout.
     std::fs::write(&place.issues[1], file.to_string()).unwrap();
+}
+
+/// Asked before the fetch and again before the switch. What is edited in
+/// another checkout is in nobody's way, nor is a Neovim opened there asked.
+#[cfg(unix)]
+#[test]
+fn what_neovim_holds_unsaved_refuses_it() {
+    use crate::editor::neovim::tests::played;
+    let rig = Rig::new("neovim");
+    let dir = rig.main.parent().unwrap().to_path_buf();
+    let on = |folder: &Path, body: String| Place {
+        neovims: vec![played(&dir, folder, &body)],
+        ..rig.place()
+    };
+    let refused = |place: &Place| {
+        let off = AtomicBool::new(false);
+        let settled = settle_blocking(place, "feat/y", &StartFrom::Default, &[], &off);
+        let said = switch_blocking(place, "feat/y".into(), rig.start()).unwrap_err();
+        assert_eq!(settled, Err(said.clone().into()));
+        assert_eq!(rig.on().as_deref(), Ok("w"));
+        said
+    };
+    let (here, main) = (rig.here.display(), rig.main.display());
+    let new = format!("printf '%s\\n' '{here}/sub/a.txt' '{here}/no/such/new.txt' '{main}/b.txt'");
+    assert_eq!(
+        refused(&on(&rig.here.join("sub"), new)),
+        "2 files from here are edited in Neovim and not saved: save or close them first"
+    );
+    let gone = refused(&on(&rig.here, "exit 2".into()));
+    assert!(gone.contains("could not be asked"), "{gone}");
+    let far = on(&rig.main, "exit 2".into());
+    assert!(switch_blocking(&far, "feat/y".into(), rig.start()).is_ok());
 }
 
 /// Its session open or not; one of another folder is not in the way.
