@@ -504,6 +504,14 @@ impl ChatPane {
         self.active_conversation()?.viewport.item_at_top()
     }
 
+    /// The room over the first row and the height the list knows that row by,
+    /// for a test.
+    #[cfg(test)]
+    pub(crate) fn conversation_first_row(&self) -> (gpui::Pixels, gpui::Pixels) {
+        let conv = self.active_conversation().expect("a conversation");
+        conv.viewport.first_row()
+    }
+
     /// Whether the caret is in the composer, for a test.
     #[cfg(test)]
     pub(crate) fn composer_focused(&self, window: &Window, cx: &gpui::App) -> bool {

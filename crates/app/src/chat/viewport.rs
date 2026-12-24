@@ -364,6 +364,9 @@ pub struct Viewport {
     folded: Option<(TranscriptItemId, TranscriptItemId)>,
     /// Where the reader was at the first replan since the list was last told.
     reading: Option<Reading>,
+    /// The view was switched since the list was last told, so every row may be
+    /// another.
+    switched: bool,
     /// The runs holding a working subagent card or a running step at the last
     /// replan.
     working_cards: Vec<usize>,
@@ -627,8 +630,6 @@ struct Reading {
     /// An item to be found by where the row itself is gone.
     item: TranscriptItemId,
     offset: Pixels,
-    /// The view was switched, so every row may be another.
-    switched: bool,
 }
 
 /// The block open in `was` and closed in `now`, by its anchor and its first
@@ -646,8 +647,10 @@ fn folded(
             .filter(move |run| run.open == open)
             .filter_map(|run| Some((run.as_ref(), run.block.as_ref()?.anchor)))
     }
-    let (_, open) = blocks(was, true).next()?;
-    let (run, anchor) = blocks(now, false).find(|(_, anchor)| *anchor == open)?;
+    // Not the last one open: a turn split by a prompt of the agent's own can
+    // leave its last part open as an earlier one closes.
+    let open: Vec<_> = blocks(was, true).map(|(_, anchor)| anchor).collect();
+    let (run, anchor) = blocks(now, false).find(|(_, anchor)| open.contains(anchor))?;
     Some((anchor, *run.members.first()?))
 }
 
@@ -686,13 +689,11 @@ impl Viewport {
             self.turns.clear();
             // The first row holds the room, which goes.
             let first = self.list_top_row() == Some(0);
-            if let Some(reading) = &mut self.reading {
-                reading.switched = true;
-                if first {
-                    reading.offset = (reading.offset - self.lift).max(px(0.));
-                }
+            if let Some(reading) = self.reading.as_mut().filter(|_| first) {
+                reading.offset = (reading.offset - self.lift).max(px(0.));
             }
             self.lift = px(0.);
+            self.switched = true;
         }
         // Whether this session has ever been laid out. A transcript adopted
         // from an archive arrives whole, and its last question is not a
@@ -1041,7 +1042,6 @@ impl Viewport {
             row,
             item: run.members.first().copied().unwrap_or(item),
             offset: top.offset_in_item,
-            switched: false,
         })
     }
 
@@ -1138,7 +1138,10 @@ impl Viewport {
     /// The list state, brought back into step with the plan.
     pub fn list_state(&mut self, busy: bool, room: TopRoom) -> ListState {
         let count = self.plan.len();
-        self.settle_hold(room);
+        // The rows the list knows are the other view's: nothing to measure by.
+        if !self.switched {
+            self.settle_hold(room);
+        }
         let state = self.list.as_ref().map(|(state, _)| state.clone());
         let place = state.and_then(|state| self.settle_closing(&state, room));
         let held = self
@@ -1224,13 +1227,12 @@ impl Viewport {
         }
         let state = state.clone();
         // A row told of anew takes the place in it away, whether or not it is
-        // another row.
-        let place = place.or_else(|| {
-            let reading = self.reading.filter(|was| lost_position || was.switched)?;
-            self.place_of(reading)
-        });
-        self.reading = None;
-        if let Some(place) = place {
+        // another row, and another view takes away what stood over the words
+        // that were held.
+        lost_position |= std::mem::take(&mut self.switched);
+        let reading = self.reading.take().filter(|_| lost_position);
+        let read = reading.and_then(|reading| self.place_of(reading));
+        if let Some(place) = place.or(read) {
             // After the rows are told of, which can take the place away.
             state.scroll_to(place);
             return state;
@@ -1348,6 +1350,16 @@ impl Viewport {
     pub fn top(&self) -> ListOffset {
         let (state, _) = self.list.as_ref().expect("drawn");
         state.logical_scroll_top()
+    }
+
+    /// The room over the first row, and the height the list knows it by.
+    #[cfg(test)]
+    pub fn first_row(&self) -> (Pixels, Pixels) {
+        let (state, _) = self.list.as_ref().expect("drawn");
+        let top = state.logical_scroll_top();
+        let height = offset_of(state, start_of(1));
+        state.scroll_to(top);
+        (self.lift, height)
     }
 
     /// The room to draw over the first row.
