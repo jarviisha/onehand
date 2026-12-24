@@ -99,6 +99,14 @@ pub const COMMANDS: &[Command] = &[
         "Outside terminal"
     ),
     command!(
+        "transcript_view",
+        "Switch between the Compact and Detailed views",
+        ["ctrl-t"],
+        SwitchTranscript,
+        "Shell && !Terminal && !Dialog && !Settings",
+        "Outside terminal"
+    ),
+    command!(
         "zoom_in",
         "Zoom the focused panel in",
         ["ctrl-=", "ctrl-+"],

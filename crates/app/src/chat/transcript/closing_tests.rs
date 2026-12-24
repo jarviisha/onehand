@@ -1,14 +1,14 @@
-//! A block that closes by itself leaves the words under it where they are,
+//! A turn's block that closes as its answer is in leaves the words under it where they are,
 //! from the first frame on, in the pane as it is drawn: its own list, holds,
 //! padding and zoom.
 
-use super::strain_tests::{pane, say, step};
+use super::strain_tests::{pane, read_in, say, step};
 use crate::shell::Shell;
 use crate::shell::rig::strain::{bounds, zoom_steps};
 use crate::shell::rig::zoom_pane;
 use gpui::{Entity, Pixels, TestAppContext, VisualTestContext, px};
 use onehand_core::acp::{AcpEvent, ToolStatus};
-use onehand_core::chat::TranscriptItemId;
+use onehand_core::config::TranscriptView;
 
 type Events = futures::channel::mpsc::Sender<AcpEvent>;
 
@@ -31,21 +31,6 @@ fn end_turn(events: &mut Events, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn with_session<R>(
-    shell: &Entity<Shell>,
-    cx: &mut VisualTestContext,
-    f: impl FnOnce(
-        &mut crate::chat::session::ChatSession,
-        &mut gpui::Context<crate::chat::session::ChatSession>,
-    ) -> R,
-) -> R {
-    cx.update(|_, cx| {
-        let uid = shell.read(cx).active_session_uid().expect("a session");
-        let session = crate::windows::session(uid, cx).expect("live");
-        session.update(cx, f)
-    })
-}
-
 /// What stands above the turn that is worked on.
 #[derive(Clone, Copy, Debug)]
 enum Above {
@@ -56,15 +41,15 @@ enum Above {
     Much,
 }
 
-/// A turn whose block of thirty steps is open over `answer`, still busy.
-/// Gives back the block's anchor.
+/// A turn whose block of sixty lines is open over `answer`, still busy.
 fn answered(
     above: Above,
     answer: &str,
     shell: &Entity<Shell>,
     events: &mut Events,
     cx: &mut VisualTestContext,
-) -> TranscriptItemId {
+) {
+    read_in(TranscriptView::Compact, cx);
     let lines = match above {
         Above::Nothing => 0,
         Above::Little => 3,
@@ -77,46 +62,37 @@ fn answered(
         end_turn(events, cx);
     }
     say(shell, "go", cx);
-    let anchor = with_session(shell, cx, |session, _| {
-        TranscriptItemId::Live(session.chat().items.len())
-    });
+    // Said and done in turn, so that the block holds a line for each.
     for i in 0..30 {
+        words(format!("Now step {i}."), events, cx);
         step(i, ToolStatus::Completed, events);
-        if i % 10 == 0 {
-            cx.run_until_parked();
-        }
     }
     words(answer, events, cx);
-    with_session(shell, cx, |session, cx| {
-        session.set_activity_open(anchor, true);
-        cx.notify();
-    });
+    // An answer that outgrew the room under the prompt is followed from the
+    // frame after.
     let pane = crate::shell::rig::pane(shell, cx);
     cx.update(|_, cx| pane.update(cx, |_, cx| cx.notify()));
     cx.run_until_parked();
-    anchor
 }
 
-/// Closes the block and reads where the words under it stand on each of the
-/// next frames; and how much height it lost.
-fn close(
-    anchor: TranscriptItemId,
-    shell: &Entity<Shell>,
-    cx: &mut VisualTestContext,
-) -> (Pixels, Vec<Pixels>) {
-    let before = bounds(cx, "cluster-box").size.height;
-    let pane = crate::shell::rig::pane(shell, cx);
-    cx.update(|window, cx| {
-        pane.update(cx, |pane, cx| pane.close_block(anchor, window, cx));
-    });
-    let frames = (0..5)
-        .map(|_| {
-            cx.update(|window, cx| window.draw(cx).clear(cx));
-            bounds(cx, "agent-words").top()
+/// Ends the turn, which closes its block, and reads where the words under it
+/// stand after each thing the app does about it; and the height the block had.
+fn close(events: &mut Events, cx: &mut VisualTestContext) -> (Pixels, Vec<Pixels>) {
+    let before = bounds(cx, "block-box").size.height;
+    events
+        .try_send(AcpEvent::TurnEnded {
+            stop_reason: "end_turn".into(),
         })
-        .collect();
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("cluster-box").is_none(), "closed");
+        .unwrap();
+    let mut frames = Vec::new();
+    while cx.executor().tick() {
+        frames.push(bounds(cx, "agent-words").top());
+    }
+    for _ in 0..5 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        frames.push(bounds(cx, "agent-words").top());
+    }
+    assert!(cx.debug_bounds("block-box").is_none(), "closed");
     (before, frames)
 }
 
@@ -133,53 +109,39 @@ fn short_answer_stays(above: Above, zoom: f32, cx: &mut TestAppContext) {
     let what = format!("{above:?} above, zoomed {zoom}");
     let name = format!("close-{above:?}-{zoom}").to_lowercase();
     let (shell, mut events, cx) = pane(&name, cx);
-    cx.simulate_resize(gpui::size(px(1400.), px(1400.)));
+    cx.simulate_resize(gpui::size(px(1400.), px(1200. * zoom)));
     zoom_pane(&shell, zoom_steps(zoom), cx);
-    let anchor = answered(above, "Done.", &shell, &mut events, cx);
+    answered(above, "Done.", &shell, &mut events, cx);
     let at = bounds(cx, "agent-words").top();
-    let (lost, frames) = close(anchor, &shell, cx);
+    let (lost, frames) = close(&mut events, cx);
     // For the numbers, with `--nocapture`.
     println!("{what}: at {at:?}, lost {lost:?}, {frames:?}");
     assert!(lost > px(300.), "{what}: {lost:?} to make up for");
     still(at, &frames, &what);
-}
-
-/// The turn ends with it: its running line goes and its foot comes, under the
-/// answer, in the same frames.
-fn ending_turn_stays(above: Above, zoom: f32, cx: &mut TestAppContext) {
-    let what = format!("{above:?} above, zoomed {zoom}, the turn ending");
-    let name = format!("end-{above:?}-{zoom}").to_lowercase();
-    let (shell, mut events, cx) = pane(&name, cx);
-    // Tall enough for the question to stay held: a tail being followed goes
-    // with whatever the turn ends on, as it does with any new line.
-    cx.simulate_resize(gpui::size(px(1400.), px(1200. * zoom)));
-    zoom_pane(&shell, zoom_steps(zoom), cx);
-    let anchor = answered(above, "Done.", &shell, &mut events, cx);
-    let at = bounds(cx, "agent-words").top();
-    let (_, frames) = close(anchor, &shell, cx);
-    still(at, &frames, &what);
-    end_turn(&mut events, cx);
-    let after = bounds(cx, "agent-words").top();
-    println!("{what}: at {at:?}, then {after:?}");
-    still(at, &[after], &what);
     // And what comes after finds the prompt at the top again.
     say(&shell, "again", cx);
     let prompt = bounds(cx, "prompt").top();
     assert!(prompt < px(160. * zoom), "{what}: {prompt:?}");
 }
 
-/// A turn longer than the panel, its tail followed: nothing under the block
-/// moves, and following goes on.
+/// A turn longer than the panel, its tail followed: the answer goes with what
+/// the turn ends on, as with any new line, and never with the block.
 fn followed_tail_stays(zoom: f32, cx: &mut TestAppContext) {
     let what = format!("followed, zoomed {zoom}");
     let (shell, mut events, cx) = pane(&format!("tail-{zoom}"), cx);
     cx.simulate_resize(gpui::size(px(1400.), px(700.)));
     zoom_pane(&shell, zoom_steps(zoom), cx);
-    let anchor = answered(Above::Much, "Done.", &shell, &mut events, cx);
+    answered(Above::Much, "Done.", &shell, &mut events, cx);
     let at = bounds(cx, "agent-words").top();
-    let (_, frames) = close(anchor, &shell, cx);
+    let (_, frames) = close(&mut events, cx);
     println!("{what}: at {at:?}, {frames:?}");
-    still(at, &frames, &what);
+    // The line that said the turn was running, for the answer's foot.
+    let ends_on = px(12. * zoom);
+    assert!(
+        frames.iter().all(|top| (*top - at).abs() <= ends_on),
+        "{what}: from {at:?} to {frames:?}"
+    );
+    still(frames[0], &frames, &what);
 }
 
 /// A reader part way down a long answer keeps the line they are on.
@@ -189,7 +151,7 @@ fn long_answer_read_stays(zoom: f32, cx: &mut TestAppContext) {
     cx.simulate_resize(gpui::size(px(1400.), px(1000.)));
     zoom_pane(&shell, zoom_steps(zoom), cx);
     let answer: String = (0..60).map(|i| format!("Answer {i}\n\n")).collect();
-    let anchor = answered(Above::Much, &answer, &shell, &mut events, cx);
+    answered(Above::Much, &answer, &shell, &mut events, cx);
     // Up from the tail until the answer's top is in the panel.
     for _ in 0..200 {
         if bounds(cx, "agent-words").top() > px(300.) {
@@ -204,7 +166,7 @@ fn long_answer_read_stays(zoom: f32, cx: &mut TestAppContext) {
     }
     let at = bounds(cx, "agent-words").top();
     assert!(at > px(300.), "{what}: {at:?}");
-    let (_, frames) = close(anchor, &shell, cx);
+    let (_, frames) = close(&mut events, cx);
     println!("{what}: at {at:?}, {frames:?}");
     still(at, &frames, &what);
 }
@@ -235,9 +197,6 @@ at_every_zoom! {
     a_short_answer_stays_under_much: short_answer_stays(Above::Much);
     a_short_answer_stays_under_little: short_answer_stays(Above::Little);
     a_short_answer_stays_under_nothing: short_answer_stays(Above::Nothing);
-    it_stays_as_the_turn_ends_under_much: ending_turn_stays(Above::Much);
-    it_stays_as_the_turn_ends_under_little: ending_turn_stays(Above::Little);
-    it_stays_as_the_turn_ends_under_nothing: ending_turn_stays(Above::Nothing);
     a_followed_tail_stays: followed_tail_stays();
     a_long_answer_being_read_stays: long_answer_read_stays();
 }

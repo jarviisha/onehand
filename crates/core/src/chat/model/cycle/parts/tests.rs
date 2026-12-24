@@ -58,12 +58,17 @@ fn places(ids: &[TranscriptItemId]) -> Vec<usize> {
     ids.iter().map(|id| id.index()).collect()
 }
 
+fn cycles(chat: &Chat) -> Vec<CycleParts> {
+    let live = TranscriptItemId::Live;
+    chat.cycles(live(0), live(chat.items.len() - 1))
+}
+
 /// The latest words stand under the work until the agent goes on, and what it
 /// ends on is the answer; what it said on the way is work.
 #[test]
 fn words_stand_to_be_read_until_work_follows_them() {
     let mut chat = working(vec![step("a"), says("Looking.")]);
-    let parts = |chat: &Chat| chat.cycles().pop().expect("a cycle");
+    let parts = |chat: &Chat| cycles(chat).pop().expect("a cycle");
     let now = parts(&chat);
     assert_eq!(now.state, CycleState::Running);
     assert_eq!((places(&now.work), places(&now.rest)), (vec![1], vec![2]));
@@ -90,7 +95,7 @@ fn words_stand_to_be_read_until_work_follows_them() {
 fn a_cycle_with_no_answer_says_so() {
     let mut chat = working(vec![says("Looking."), step("a")]);
     end(&mut chat);
-    let over = chat.cycles().pop().unwrap();
+    let over = cycles(&chat).pop().unwrap();
     assert_eq!(over.reply, Reply::None);
     assert!(over.rest.is_empty());
     assert_eq!(over.summary.line(), "Worked for 3m 12s · no final answer");
@@ -104,9 +109,9 @@ fn every_item_is_in_one_cycle_and_one_part_of_it() {
     chat.items.push(ChatItem::User(UserMsg::text("more")));
     chat.busy = true;
     chat.apply(step("b"));
-    let cycles = chat.cycles();
-    assert_eq!(cycles.len(), 2);
-    let mut seen: Vec<usize> = cycles
+    let all = cycles(&chat);
+    assert_eq!(all.len(), 2);
+    let mut seen: Vec<usize> = all
         .iter()
         .flat_map(|cycle| cycle.began.iter().chain(&cycle.work).chain(&cycle.rest))
         .map(|id| id.index())
@@ -221,7 +226,7 @@ fn files_are_counted_as_the_changes_row_counts_them() {
         says("Done."),
     ]);
     end(&mut chat);
-    let over = chat.cycles().pop().unwrap();
+    let over = cycles(&chat).pop().unwrap();
     assert_eq!(over.summary.files, 1);
     assert_eq!(over.summary.line(), "Worked for 3m 12s · edited 1 file");
 }

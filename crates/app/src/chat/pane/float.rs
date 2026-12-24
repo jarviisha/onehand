@@ -5,7 +5,6 @@
 //! the conversation behind it still scrolls and takes presses, and the float
 //! reads the pane it stands in, not the window, for how much of it to take.
 
-use super::runs::item_element;
 use super::{ChatPane, FLOAT_BESIDE, FLOAT_W, SIDE_MARGIN_NARROW};
 use crate::chat::session::ChatSession;
 use crate::chat::transcript;
@@ -160,12 +159,7 @@ impl ChatPane {
         let task = card.task.clone();
         let name = card.name.clone();
 
-        let runs = viewport::card_runs(
-            chat,
-            key,
-            |anchor, default| read.activity_is_open(anchor, default),
-            |target, default| read.item_is_open(target, default),
-        );
+        let runs = viewport::card_runs(chat, key, read);
         let steps = viewport::StepRows::of_card(key, card.items.len(), &runs, |anchor| {
             read.section_is_open(anchor)
         });
@@ -175,30 +169,7 @@ impl ChatPane {
         );
         let line_h = super::runs::key_line(window) * self.zoom.factor();
         let rows = scroll.show_at(&steps.places, steps.end, |ix| {
-            let (run, part) = steps.rows[ix];
-            let run = &runs[run];
-            match (&run.strip, part) {
-                (Some(strip), viewport::RowPart::Run) => {
-                    self.cluster_element(run, strip, session, &room, window, cx)
-                }
-                (Some(strip), part) => div()
-                    .w_full()
-                    .min_w_0()
-                    .pl(transcript::FOLD_INDENT)
-                    .child(self.step_element(strip, part, session, &room, window, cx))
-                    .into_any_element(),
-                (None, _) => div()
-                    .v_flex()
-                    .gap_1()
-                    .w_full()
-                    .min_w_0()
-                    .children(
-                        run.members
-                            .iter()
-                            .map(|at| item_element(*at, session, &room, window, cx)),
-                    )
-                    .into_any_element(),
-            }
+            self.row_element(&steps, &runs, ix, session, &room, window, cx)
         });
 
         let icon = |id: &'static str, icon: Icon, name: &'static str| {

@@ -122,6 +122,57 @@ impl<'de> Deserialize<'de> for Appearance {
     }
 }
 
+/// How a conversation shows the agent's work.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TranscriptView {
+    /// All the work of a cycle in one block, closed once the answer is in.
+    #[default]
+    Compact,
+    /// Every step in the order it happened.
+    Detailed,
+}
+
+impl TranscriptView {
+    /// The choices, in the order a picker offers them.
+    pub const ALL: [Self; 2] = [Self::Compact, Self::Detailed];
+
+    /// How the choice is written for a human.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Compact => "Compact",
+            Self::Detailed => "Detailed",
+        }
+    }
+
+    /// What the choice shows, for the control that makes it.
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Compact => "The work of a turn in one block, closed once the answer is in",
+            Self::Detailed => "Every step in the order it happened",
+        }
+    }
+
+    /// The one that is not in force.
+    pub fn other(self) -> Self {
+        match self {
+            Self::Compact => Self::Detailed,
+            Self::Detailed => Self::Compact,
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for TranscriptView {
+    /// Anything unrecognized reads as the default, as an [`Appearance`] does.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(d)?;
+        Ok(Self::ALL
+            .into_iter()
+            .find(|view| view.label().eq_ignore_ascii_case(text.trim()))
+            .unwrap_or_default())
+    }
+}
+
 /// `[remote]` — the ways a device outside this machine can reach the app.
 ///
 /// One table per channel rather than one flat set of keys, because the channels
@@ -209,6 +260,9 @@ pub struct AppConfig {
     /// `appearance` is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduce_motion: Option<bool>,
+    /// How a conversation shows the agent's work. A bare key, declared before
+    /// the sections for the reason `appearance` is.
+    pub transcript: TranscriptView,
     pub agents: Vec<AgentSpec>,
     /// The hosts a person declared, to run projects on or to build on. A file
     /// that declares none names none.
@@ -227,6 +281,7 @@ impl Default for AppConfig {
         Self {
             appearance: Appearance::default(),
             reduce_motion: None,
+            transcript: TranscriptView::default(),
             agents: default_agents(),
             hosts: Vec::new(),
             font: FontConfig::default(),

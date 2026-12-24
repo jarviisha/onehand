@@ -162,6 +162,21 @@ impl ChatPane {
                     .child(self.title_control(title, stays, run, archive, cx)),
             )
             .child(div().flex_1())
+            // How the conversation is read, the furthest in: it is about the
+            // words under it. In a narrow panel its row in the menu stands
+            // for it, and the name keeps the room.
+            .when(live && !self.narrow, |header| {
+                header.child(
+                    div()
+                        .flex_none()
+                        .debug_selector(|| "header-views".into())
+                        .child(crate::controls::transcript_views(
+                            "transcript-view",
+                            onehand_ui::ControlSize::Short,
+                            cx,
+                        )),
+                )
+            })
             // The issue its conversation holds, first beside the name: what
             // the session is for.
             .children(self.issue_mark(cx))
@@ -384,6 +399,10 @@ impl ChatPane {
         let project = project.map(|project| project.facts);
         let this = cx.entity();
         let session = self.session();
+        // The header's own switch has no room here.
+        let view = self
+            .narrow
+            .then(|| crate::state::Shared::global(cx).settings.transcript.other());
         // A host's session is ended there, which closing it here is not.
         let on_host = self
             .active_conversation()
@@ -431,6 +450,18 @@ impl ChatPane {
                             export.update(cx, |pane: &mut Self, cx| pane.export(window, cx));
                         },
                     ))
+                    .when_some(view, |menu, view| {
+                        menu.item(
+                            crate::controls::menu_command(
+                                format!("Switch to {}", view.label()),
+                                Box::new(crate::shell::SwitchTranscript),
+                                "Shell",
+                            )
+                            .on_click(move |_, window, cx| {
+                                crate::saves::set_transcript(view, window, cx)
+                            }),
+                        )
+                    })
                     .separator()
                     .item(
                         // Named for what it does *to this session*, because the

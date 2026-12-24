@@ -9,6 +9,7 @@ use crate::shell::Shell;
 use gpui::{Entity, TestAppContext, TestDispatcher, VisualTestContext, point, px, size};
 use onehand_core::acp::{AcpEvent, ToolCallUpdate, ToolContent, ToolStatus};
 use onehand_core::chat::TranscriptItemId;
+use onehand_core::config::TranscriptView::Detailed;
 use std::time::{Duration, Instant};
 
 type Events = futures::channel::mpsc::Sender<AcpEvent>;
@@ -186,7 +187,7 @@ fn a_long_conversation() {
                 let session = crate::windows::session(uid, cx).expect("live");
                 let session = session.read(cx);
                 let at = Instant::now();
-                viewport.replan(session.chat(), 0, |_, d| d, |_, d| d, |_, d| d);
+                viewport.replan(session.chat(), Detailed, 0, session);
                 replans.push(at.elapsed());
             });
         }

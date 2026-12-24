@@ -19,7 +19,7 @@
 //! as far as its session, whose answer carries the modes and config options
 //! ([`fold_probe`]), and dropped, within [`CHECK_WAIT`].
 
-use super::{AgentEdit, AgentSpec, AppConfig, Appearance, HostEdit, HostSpec};
+use super::{AgentEdit, AgentSpec, AppConfig, Appearance, HostEdit, HostSpec, TranscriptView};
 use crate::acp::AcpEvent;
 use crate::host::probe::Probed;
 use crate::saving::{Pending, Saves};
@@ -38,6 +38,8 @@ pub enum Setting {
     Appearance,
     /// Whether what moves on its own is held still.
     ReduceMotion,
+    /// How a conversation shows the agent's work.
+    Transcript,
     Agents,
     /// Whether a program outside onehand may use the tools.
     Outside,
@@ -53,6 +55,7 @@ pub enum Setting {
 pub enum Value {
     Appearance(Appearance),
     ReduceMotion(Option<bool>),
+    Transcript(TranscriptView),
     Outside(bool),
     TelegramOn(bool),
     TelegramChats(Vec<String>),
@@ -68,6 +71,7 @@ pub enum Value {
 pub enum Edit {
     Appearance(Appearance),
     ReduceMotion(Option<bool>),
+    Transcript(TranscriptView),
     Agents(Box<AgentEdit>),
     Outside(bool),
     Hosts(HostEdit),
@@ -81,6 +85,7 @@ impl Edit {
         match self {
             Self::Appearance(choice) => cfg.appearance = *choice,
             Self::ReduceMotion(on) => cfg.reduce_motion = *on,
+            Self::Transcript(view) => cfg.transcript = *view,
             Self::Agents(edit) => edit.apply(&mut cfg.agents),
             Self::Outside(on) => cfg.control.outside = *on,
             Self::Hosts(edit) => edit.apply(&mut cfg.hosts),
@@ -94,6 +99,7 @@ impl Edit {
         match self {
             Self::Appearance(_) => "Saving the appearance",
             Self::ReduceMotion(_) => "Saving the motion setting",
+            Self::Transcript(_) => "Saving the transcript's view",
             Self::Agents(_) => "Saving the agents",
             Self::Outside(_) => "Saving outside control",
             Self::Hosts(_) => "Saving the hosts",
@@ -135,6 +141,8 @@ pub struct Settings {
     /// Whether the person chose to hold still what moves on its own; none,
     /// the desktop's wish holds.
     pub reduce_motion: Option<bool>,
+    /// How a conversation shows the agent's work.
+    pub transcript: TranscriptView,
     /// What each agent offered when it last came up, by the spec it was
     /// started with. For this process only: a restart forgets, so an adapter
     /// upgraded meanwhile is looked at afresh.
@@ -339,6 +347,23 @@ impl SettingsDrive {
         fx
     }
 
+    /// Show every conversation's work in `view`, then write it.
+    pub fn set_transcript(&mut self, view: TranscriptView) -> Vec<Effect> {
+        let before = self.settings.transcript;
+        if before == view {
+            return Vec::new();
+        }
+        self.settings.transcript = view;
+        let mut fx = vec![Effect::Show(Value::Transcript(view))];
+        fx.push(self.write(
+            Setting::Transcript,
+            Value::Transcript(before),
+            Value::Transcript(view),
+            Edit::Transcript(view),
+        ));
+        fx
+    }
+
     /// Hold outside control `on` at once, from `before`, then write it.
     /// Whether it is held is the tools' drive's to keep; this keeps its save.
     pub fn set_outside(&mut self, before: bool, on: bool) -> Vec<Effect> {
@@ -484,6 +509,11 @@ impl SettingsDrive {
         self.settings.reduce_motion = on;
     }
 
+    /// Take the transcript's view as the config file was read at launch.
+    pub fn know_transcript(&mut self, view: TranscriptView) {
+        self.settings.transcript = view;
+    }
+
     /// Take what the file kept of each agent, read at launch.
     pub fn know_facts(&mut self, file: super::FactsFile) {
         self.settings.facts = file;
@@ -559,6 +589,7 @@ impl SettingsDrive {
                     match &value {
                         Value::Appearance(choice) => self.settings.appearance = *choice,
                         Value::ReduceMotion(on) => self.settings.reduce_motion = *on,
+                        Value::Transcript(view) => self.settings.transcript = *view,
                         Value::Outside(_) | Value::TelegramOn(_) | Value::TelegramChats(_) => {}
                         Value::Agents | Value::Hosts => continue,
                     }

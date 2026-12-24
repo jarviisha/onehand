@@ -331,6 +331,9 @@ pub struct ChatPane {
     /// is silent: focus handed to an input that is not on screen leaves the
     /// window with nothing focused at all.
     composer_drawn: bool,
+    /// Whether the conversation was last drawn in a narrow panel, which its
+    /// header gives way in too.
+    narrow: bool,
     /// When the turn on screen started, and the ticker keeping its clock true.
     ///
     /// **Stamped here because the model does not carry it.** A turn's start is
@@ -439,6 +442,7 @@ impl ChatPane {
                 composer_h: Default::default(),
                 cards_h: Default::default(),
                 composer_drawn: false,
+                narrow: false,
                 turn_began: None,
                 ticker: None,
             }
@@ -492,28 +496,6 @@ impl ChatPane {
     pub(crate) fn conversation_top(&self) -> gpui::ListOffset {
         let conv = self.active_conversation().expect("a conversation");
         conv.viewport.top()
-    }
-
-    /// Close the block anchored at `anchor` as one closes by itself, for a
-    /// test.
-    #[cfg(test)]
-    pub(crate) fn close_block(
-        &mut self,
-        anchor: onehand_core::chat::TranscriptItemId,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        let session = self.session().expect("a session");
-        let gap = gpui::rems(0.25).to_pixels(window.rem_size()) * self.zoom.factor();
-        let lost = session.update(cx, |session, cx| {
-            let height = session.cluster_scroll(anchor, false).height();
-            session.set_activity_open(anchor, false);
-            cx.notify();
-            height + gap
-        });
-        let conv = self.active_conversation_mut().expect("a conversation");
-        conv.viewport.closed_by_itself(anchor, lost);
-        cx.notify();
     }
 
     /// Whether the caret is in the composer, for a test.

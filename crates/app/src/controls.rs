@@ -14,7 +14,8 @@
 //! that way, and the pointer is given exactly once rather than at forty call
 //! sites that each have to remember.
 
-use gpui::ElementId;
+use gpui::{App, ElementId, IntoElement, SharedString};
+use onehand_core::config::TranscriptView;
 
 mod setting_row;
 use onehand_ui::Action;
@@ -79,3 +80,28 @@ pub(crate) use onehand_ui::Refuses;
 /// reasoning live with the definitions in [`onehand_ui`], where a feature
 /// crate's tooltips reach them too.
 pub(crate) use onehand_ui::{put_tooltips_away, tooltip_guard};
+
+/// The two views a conversation is read in, the one in force chosen: every
+/// window's, so its header and Settings change one thing.
+pub(crate) fn transcript_views(
+    id: &'static str,
+    size: onehand_ui::ControlSize,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let current = crate::state::Shared::global(cx).settings.transcript;
+    onehand_ui::choice_track(
+        TranscriptView::ALL
+            .into_iter()
+            .enumerate()
+            .map(|(i, view)| {
+                onehand_ui::segment((id, i), view.label(), view == current, size, cx)
+                    .tooltip_with_action(
+                        SharedString::from(view.about()),
+                        &crate::shell::SwitchTranscript,
+                        Some("Shell"),
+                    )
+                    .on_click(move |_, window, cx| crate::saves::set_transcript(view, window, cx))
+            }),
+        cx,
+    )
+}

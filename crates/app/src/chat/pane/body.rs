@@ -425,9 +425,14 @@ impl ChatPane {
         // History and live items are two collections, and a fold or a
         // permission answer has to reach the right one -- hence the typed id
         // rather than a render position.
-        let Some(list_state) = self.reproject(room, cx) else {
+        let gap = transcript::TIGHT_GAP.to_pixels(window.rem_size()) * self.zoom.factor();
+        let Some(list_state) = self.reproject(room, gap, cx) else {
             return self.project_home(window, cx);
         };
+        let head = head
+            + self
+                .active_conversation()
+                .map_or(px(0.), |conv| conv.viewport.lift());
         // Asked after the layout, because holding a question at the top is what
         // decides both: the room under the last run, and whether being parked
         // above the tail is news worth a control to undo. It is not -- the
@@ -500,6 +505,7 @@ impl ChatPane {
         // the list has measured itself, which is not a narrow panel.
         let list_w = list_state.viewport_bounds().size.width;
         let narrow = list_w > px(0.) && list_w < NARROW_PANEL.to_pixels(window.rem_size());
+        self.narrow = narrow;
         let room = transcript::Room::new(well, narrow);
         // The stack's own width, the panel less the overlay's gutters and
         // capped at its column, is what the strip under the card splits by.
@@ -574,7 +580,7 @@ impl ChatPane {
                                     },
                                 )
                                 .size_full()
-                                .pt(LIST_HEAD)
+                                .pt(head)
                                 .pb(tail_pad),
                             )
                             // On the panel's edge, over the clipped list, so

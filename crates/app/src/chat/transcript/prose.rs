@@ -12,7 +12,7 @@ use gpui::{
     App, ClickEvent, Entity, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
     ParentElement, StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
-use onehand_core::chat::{Md, Reply, Thought, TranscriptItemId, TurnAnswer};
+use onehand_core::chat::{Md, Reply, Thought, TranscriptItemId, TurnAnswer, TurnEnding};
 use onehand_ui::Layout;
 use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
@@ -30,6 +30,8 @@ pub(super) fn agent(
     md: &Md,
     target: TranscriptItemId,
     turn: Option<TurnAnswer>,
+    // The line over the turn's work says how long it took.
+    timed: bool,
     window: &Window,
     cx: &App,
 ) -> impl IntoElement + use<> {
@@ -38,7 +40,10 @@ pub(super) fn agent(
     let footer = turn
         .as_ref()
         .filter(|t| t.is_last && !t.is_active)
-        .map(|t| (t.reply, t.closing_line()))
+        .map(|t| {
+            let said = timed && t.ending == TurnEnding::Finished && t.reply != Reply::None;
+            (t.reply, t.closing_line().filter(|_| !said))
+        })
         .filter(|(reply, closing)| *reply != Reply::None || closing.is_some());
     let ink = words_ink(target, turn.as_ref().is_some_and(|t| t.progress), cx);
 

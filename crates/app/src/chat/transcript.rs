@@ -128,7 +128,7 @@ pub(in crate::chat) use permission::permission;
 use plan::plan;
 use prose::{agent, thought};
 pub(in crate::chat) use strip::turn_summary;
-pub use strip::{Held, activity_group, cluster, section_group};
+pub use strip::{Held, activity_group, block, cluster, section_group};
 use tool::tool;
 use user::user;
 pub(in crate::chat) use user::{opens, plate};
@@ -156,6 +156,9 @@ pub struct Room {
     pub narrow: bool,
     /// What scrolls round it.
     pub within: Within,
+    /// Whether the line of the block over it already says how long the work
+    /// took.
+    pub timed: bool,
 }
 
 /// What a block is scrolled by, which decides whether it may scroll inside
@@ -165,7 +168,7 @@ pub enum Within {
     /// The conversation alone: a cluster is held to a ceiling, and a step's
     /// box scrolls.
     Pane,
-    /// A cluster's own box in it: a step's box shows a few lines and does not
+    /// A block's or a cluster's own box in it: a step's box shows a few lines and does not
     /// scroll down.
     Cluster,
     /// A subagent's float, a scrolling box over the pane: a cluster stands at
@@ -179,6 +182,7 @@ impl Room {
             well,
             narrow,
             within: Within::Pane,
+            timed: false,
         }
     }
 
@@ -222,7 +226,9 @@ pub fn item(
             let fork = chat.fork_point(target).is_some();
             user(u, session, target, room, fork, cx).into_any_element()
         }
-        ChatItem::Agent(md) => agent(session, md, target, turn, window, cx).into_any_element(),
+        ChatItem::Agent(md) => {
+            agent(session, md, target, turn, room.timed, window, cx).into_any_element()
+        }
         ChatItem::Thought(th) => thought(session, th, target, window, cx).into_any_element(),
         ChatItem::Tool(t) => tool(session, t, target, room.within, cx).into_any_element(),
         ChatItem::Plan(p) => plan(session, p, target, cx).into_any_element(),

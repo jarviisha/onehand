@@ -114,19 +114,27 @@ impl CycleSummary {
 }
 
 impl Chat {
-    /// Every cycle of the transcript, history first, its items told apart.
+    /// The cycles from the one that starts at `first` to the one holding
+    /// `last`, history first, their items told apart.
     ///
     /// Where a cycle carries over from history into what is live, each list
     /// holds its own part.
-    pub fn cycles(&self) -> Vec<CycleParts> {
+    pub fn cycles(&self, first: TranscriptItemId, last: TranscriptItemId) -> Vec<CycleParts> {
+        use TranscriptItemId::{History, InCard, Live};
+        let (history, live) = match (first, last) {
+            (History(from), History(to)) => (from..to + 1, 0..0),
+            (History(from), Live(to)) => (from..self.history.len(), 0..to + 1),
+            (Live(from), Live(to)) => (0..0, from..to + 1),
+            (Live(_), History(_)) | (InCard { .. }, _) | (_, InCard { .. }) => (0..0, 0..0),
+        };
         let mut out = Vec::new();
         type At = fn(usize) -> TranscriptItemId;
-        for (items, at) in [
-            (&self.history, TranscriptItemId::History as At),
-            (&self.items, TranscriptItemId::Live as At),
+        for (items, range, at) in [
+            (&self.history, history, History as At),
+            (&self.items, live, Live as At),
         ] {
-            let mut from = 0;
-            while from < items.len() {
+            let mut from = range.start;
+            while from < range.end.min(items.len()) {
                 let began = starts(&items[from]).then_some(from);
                 let start = from + usize::from(began.is_some());
                 let end = items[start..]
@@ -172,7 +180,11 @@ impl Chat {
                 End::Finished | End::Broken => CycleState::Over,
                 End::Unknown => CycleState::Unknown,
             },
-            summary: summary(began.map(|ix| &list[ix]), items, end, reply),
+            // Counted once it is over: until then nothing says it.
+            summary: match running {
+                true => CycleSummary::default(),
+                false => summary(began.map(|ix| &list[ix]), items, end, reply),
+            },
             reply,
         }
     }

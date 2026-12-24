@@ -4,7 +4,41 @@ use onehand_core::acp::{PermissionRequest, ToolCall, ToolKind, ToolStatus};
 use onehand_core::chat::{
     ActivityGroup, Chat, ChatItem, Md, PermItem, SessionDrive, ToolItem, TranscriptItemId, UserMsg,
 };
+use onehand_core::config::TranscriptView::Detailed;
 use std::path::PathBuf;
+
+/// Everything as it opens by itself.
+struct ByItself;
+impl super::Opened for ByItself {}
+
+/// Clusters, items and turns opened as the three say.
+struct Says<C, I, T>(C, I, T);
+
+impl<C, I, T> super::Opened for Says<C, I, T>
+where
+    C: Fn(TranscriptItemId, bool) -> bool,
+    I: Fn(TranscriptItemId, bool) -> bool,
+    T: Fn(TranscriptItemId, bool) -> bool,
+{
+    fn cluster(&self, anchor: TranscriptItemId, itself: bool) -> bool {
+        self.0(anchor, itself)
+    }
+    fn item(&self, at: TranscriptItemId, itself: bool) -> bool {
+        self.1(at, itself)
+    }
+    fn turn(&self, anchor: TranscriptItemId, itself: bool) -> bool {
+        self.2(anchor, itself)
+    }
+}
+
+fn says<C, I, T>(cluster: C, item: I, turn: T) -> Says<C, I, T>
+where
+    C: Fn(TranscriptItemId, bool) -> bool,
+    I: Fn(TranscriptItemId, bool) -> bool,
+    T: Fn(TranscriptItemId, bool) -> bool,
+{
+    Says(cluster, item, turn)
+}
 
 fn read(title: &str) -> ChatItem {
     read_with_status(title, ToolStatus::Completed)
@@ -72,18 +106,18 @@ fn a_turn_summary_keeps_the_answer_it_was_given() {
         |anchor: TranscriptItemId, default: bool| *closed.borrow().get(&anchor).unwrap_or(&default);
 
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, decide);
+    viewport.replan(&chat, Detailed, 0, &says(|_, open| open, |_, d| d, decide));
     assert_eq!(viewport.run(4).map(|r| r.open), Some(true), "newest opens");
 
     closed.borrow_mut().insert(TranscriptItemId::Live(3), false);
-    viewport.replan(&chat, 1, |_, open| open, |_, d| d, decide);
+    viewport.replan(&chat, Detailed, 1, &says(|_, open| open, |_, d| d, decide));
     assert_eq!(viewport.run(4).map(|r| r.open), Some(false));
 
     // A second turn arrives. The first is no longer the newest, and the
     // answer it was given still holds.
     chat.items.push(ChatItem::User(UserMsg::text("now this")));
     chat.items.push(wrote("src/main.rs", "x\n", "x\ny\n"));
-    viewport.replan(&chat, 2, |_, open| open, |_, d| d, decide);
+    viewport.replan(&chat, Detailed, 2, &says(|_, open| open, |_, d| d, decide));
     assert_eq!(
         viewport.run(4).map(|r| r.open),
         Some(false),
@@ -104,14 +138,14 @@ fn a_finished_turn_closes_on_what_it_wrote() {
     chat.busy = true;
 
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     // 0: answer · 1: the old cluster · 2: the prompt · 3: the write ·
     // 4: the line saying the turn is running. Nothing closes it yet.
     assert_eq!(viewport.run(4).map(|r| r.changes.is_some()), Some(false));
     assert!(viewport.run(5).is_none());
 
     chat.busy = false;
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let closing = viewport.run(4).and_then(|run| run.changes.as_ref());
     let closing = closing.expect("the turn closes on what it wrote");
     // Hung off the prompt that began the turn, which is what folds it.
@@ -127,7 +161,7 @@ fn a_finished_turn_closes_on_what_it_wrote() {
 #[test]
 fn quiet_steps_collapse_into_one_row() {
     let mut viewport = Viewport::default();
-    viewport.replan(&chat(), 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat(), Detailed, 0, &ByItself);
 
     assert_eq!(viewport.run(0).map(|r| r.members.len()), Some(1));
     assert_eq!(
@@ -149,7 +183,7 @@ fn quiet_steps_collapse_into_one_row() {
 #[test]
 fn an_item_inside_a_strip_still_names_a_row() {
     let mut viewport = Viewport::default();
-    viewport.replan(&chat(), 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat(), Detailed, 0, &ByItself);
 
     assert_eq!(viewport.run_of(TranscriptItemId::Live(0)), Some(0));
     assert_eq!(viewport.run_of(TranscriptItemId::Live(1)), Some(1));
@@ -186,7 +220,7 @@ fn an_unanswered_blocking_card_is_not_in_the_transcript() {
     let mut chat = chat();
     chat.items.push(permission(None));
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
 
     assert_eq!(
         viewport.run_of(TranscriptItemId::Live(3)),
@@ -203,7 +237,7 @@ fn an_answered_one_returns_to_where_it_was() {
     chat.items.push(permission(Some("Allow once")));
     chat.items.push(ChatItem::Agent(Md::parse("done")));
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
 
     let card = viewport.run_of(TranscriptItemId::Live(3));
     let after = viewport.run_of(TranscriptItemId::Live(4));
@@ -219,14 +253,14 @@ fn a_record_arriving_under_another_redraws_the_one_above() {
     let mut chat = chat();
     chat.items.push(permission(Some("Allow once")));
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let _ = viewport.list_state(false, ROOM);
     let above = viewport
         .run_of(TranscriptItemId::Live(3))
         .expect("the record has a row");
 
     chat.items.push(permission(Some("Deny")));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.changed_from, above, "the record above the new one");
 }
 
@@ -237,21 +271,36 @@ fn a_record_arriving_under_another_redraws_the_one_above() {
 fn an_unchanged_transcript_is_not_laid_out_twice() {
     let mut chat = chat();
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.run(1).map(|r| r.open), Some(false));
 
     // Someone opened the strip, but the viewport was not told: same
     // revision, same folds count, so the answer it already has stands.
-    viewport.replan(&chat, 0, |_, _| true, |_, d| d, |_, default| default);
+    viewport.replan(
+        &chat,
+        Detailed,
+        0,
+        &says(|_, _| true, |_, d| d, |_, default| default),
+    );
     assert_eq!(viewport.run(1).map(|r| r.open), Some(false));
 
     // Toggling a fold is a change, and it is counted.
-    viewport.replan(&chat, 1, |_, _| true, |_, d| d, |_, default| default);
+    viewport.replan(
+        &chat,
+        Detailed,
+        1,
+        &says(|_, _| true, |_, d| d, |_, default| default),
+    );
     assert_eq!(viewport.run(1).map(|r| r.open), Some(true));
 
     // So is the transcript growing.
     chat.items.push(read("Read src/c.rs"));
-    viewport.replan(&chat, 1, |_, _| true, |_, d| d, |_, default| default);
+    viewport.replan(
+        &chat,
+        Detailed,
+        1,
+        &says(|_, _| true, |_, d| d, |_, default| default),
+    );
     assert_eq!(viewport.run(1).map(|r| r.members.len()), Some(3));
 }
 
@@ -279,7 +328,7 @@ fn a_step_in_flight_is_in_the_cluster_it_happened_in() {
     chat.busy = true;
 
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
 
     // 0: old answer · 1: old reads · 2: prompt · 3: the completed reads of
     // the live turn · 4: checkpoint · 5: the two reads changing right now,
@@ -294,7 +343,12 @@ fn a_step_in_flight_is_in_the_cluster_it_happened_in() {
     assert_eq!(viewport.run(5).map(|r| r.open), Some(true));
     // Unless the reader closed it: their choice holds while it runs.
     let mut closed = Viewport::default();
-    closed.replan(&chat, 0, |_, _| false, |_, d| d, |_, default| default);
+    closed.replan(
+        &chat,
+        Detailed,
+        0,
+        &says(|_, _| false, |_, d| d, |_, default| default),
+    );
     assert_eq!(closed.run(5).map(|r| r.open), Some(false));
     // 6 is the line saying the turn is still going, which every live
     // plan ends on.
@@ -312,7 +366,7 @@ fn a_step_in_flight_is_in_the_cluster_it_happened_in() {
         tool.call.status = ToolStatus::Completed;
     }
     chat.busy = false;
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.run(5).map(|r| r.members.len()), before);
     assert_eq!(viewport.run(5).map(|r| r.open), Some(false));
     assert!(viewport.run(6).is_none());
@@ -386,18 +440,18 @@ fn the_tail_padding_never_fills_the_list() {
 fn a_new_prompt_asks_to_be_held_at_the_top() {
     let mut chat = chat();
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert!(!viewport.holding(), "nothing was asked");
 
     chat.items.push(ChatItem::User(UserMsg::text("and now?")));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert!(viewport.holding());
 
     // The answer to it is not another question, so the hold stands: it is
     // ended by the answer growing tall enough to need the room, which is a
     // measurement rather than a layout.
     chat.items.push(ChatItem::Agent(Md::parse("this")));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert!(viewport.holding());
 }
 
@@ -411,7 +465,7 @@ fn a_transcript_that_arrives_whole_is_not_held() {
     chat.items.push(ChatItem::Agent(Md::parse("this")));
 
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert!(!viewport.holding());
 }
 
@@ -433,7 +487,7 @@ const ROOM: super::TopRoom = super::TopRoom {
 #[test]
 fn the_streaming_run_is_measured_again_without_moving_the_reader() {
     let mut viewport = Viewport::default();
-    viewport.replan(&chat(), 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat(), Detailed, 0, &ByItself);
     let state = viewport.list_state(true, ROOM);
     let count = state.item_count();
     assert!(count > 0);
@@ -479,7 +533,7 @@ fn a_step_settling_at_the_tail_leaves_the_reader_where_they_were() {
     let mut chat = SessionDrive::new(chat);
 
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let state = viewport.list_state(true, ROOM);
     let count = state.item_count();
 
@@ -501,7 +555,7 @@ fn a_step_settling_at_the_tail_leaves_the_reader_where_they_were() {
         }),
         onehand_core::Now::read(),
     );
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let state = viewport.list_state(true, ROOM);
 
     assert_eq!(
@@ -536,7 +590,7 @@ fn a_row_that_changed_shape_is_told_to_the_list_too() {
     let mut chat = SessionDrive::new(chat);
 
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let _ = viewport.list_state(true, ROOM);
     // 0: answer · 1: the cluster · 2: answer · 3: the running read, which
     // is a cluster of one · 4: the line saying the turn is still going.
@@ -554,7 +608,7 @@ fn a_row_that_changed_shape_is_told_to_the_list_too() {
         }),
         onehand_core::Now::read(),
     );
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.changed_from, 3, "the row that changed shape");
 
     // A later replan must not paint over a divergence still owed to the
@@ -570,7 +624,7 @@ fn a_row_that_changed_shape_is_told_to_the_list_too() {
         }),
         onehand_core::Now::read(),
     );
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(
         viewport.changed_from, 3,
         "an append is not the whole answer"
@@ -593,11 +647,11 @@ fn a_row_that_changed_shape_is_told_to_the_list_too() {
 fn jumping_to_the_latest_lands_on_the_held_question() {
     let mut chat = chat();
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let _ = viewport.list_state(false, ROOM);
 
     chat.items.push(ChatItem::User(UserMsg::text("and now?")));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     let state = viewport.list_state(true, ROOM);
     assert!(viewport.holding(), "a question just asked is held");
     let question = viewport.run_of(TranscriptItemId::Live(3)).unwrap();
@@ -628,7 +682,7 @@ fn jumping_to_the_latest_lands_on_the_held_question() {
 #[test]
 fn jumping_with_nothing_held_follows_the_tail_again() {
     let mut viewport = Viewport::default();
-    viewport.replan(&chat(), 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat(), Detailed, 0, &ByItself);
     let state = viewport.list_state(false, ROOM);
     state.scroll_to(ListOffset {
         item_ix: 0,
@@ -646,8 +700,13 @@ fn jumping_with_nothing_held_follows_the_tail_again() {
 #[test]
 fn unfolding_moves_no_row() {
     let (chat, mut folded, mut open) = (chat(), Viewport::default(), Viewport::default());
-    folded.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
-    open.replan(&chat, 0, |_, _| true, |_, d| d, |_, default| default);
+    folded.replan(&chat, Detailed, 0, &ByItself);
+    open.replan(
+        &chat,
+        Detailed,
+        0,
+        &says(|_, _| true, |_, d| d, |_, default| default),
+    );
 
     for item in 0..3 {
         let target = TranscriptItemId::Live(item);
@@ -676,15 +735,14 @@ fn opening_a_settled_thought_replans_it_as_a_block() {
             .map(|run| run.kind)
     };
     let mut viewport = Viewport::default();
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, d| d);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(kind(&viewport), Some(RunKind::Compact));
     // The reader opens it: the fold moves the count, and the item reads open.
     viewport.replan(
         &chat,
+        Detailed,
         1,
-        |_, open| open,
-        |at, d| d || at == thought,
-        |_, d| d,
+        &says(|_, open| open, |at, d| d || at == thought, |_, d| d),
     );
     assert_eq!(kind(&viewport), Some(RunKind::Block));
 }
@@ -710,7 +768,7 @@ fn a_subagent_card_is_measured_again_where_it_is() {
     );
     let mut viewport = Viewport::default();
     // 0: answer · 1: the card · 2: the cluster of reads.
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.card_remeasure, [1]);
     let _ = viewport.list_state(false, ROOM);
     assert!(viewport.card_remeasure.is_empty(), "told, and cleared");
@@ -720,15 +778,15 @@ fn a_subagent_card_is_measured_again_where_it_is() {
     };
     card.state = SubagentState::Completed;
     chat.items.push(read("Read src/c.rs"));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.card_remeasure, [1], "once more as it ends");
     let _ = viewport.list_state(false, ROOM);
 
     chat.items.push(ChatItem::Agent(Md::parse("done")));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert!(viewport.card_remeasure.is_empty(), "an ended card rests");
 
-    viewport.replan(&chat, 1, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 1, &ByItself);
     assert_eq!(viewport.card_remeasure, [1], "a fold may have been its");
 }
 
@@ -747,7 +805,12 @@ fn every_step_a_float_shows_is_a_row_of_its_own() {
     // · 2: answer.
     let rows = |clusters: bool, sections: bool| {
         let mut viewport = Viewport::default();
-        viewport.replan(&chat, 0, |_, _| clusters, |_, d| d, |_, d| d);
+        viewport.replan(
+            &chat,
+            Detailed,
+            0,
+            &says(|_, _| clusters, |_, d| d, |_, d| d),
+        );
         viewport.turns.clear();
         let runs = viewport.plan.drain(..3);
         let mut plan: Vec<_> = runs.filter_map(std::rc::Rc::into_inner).collect();
@@ -822,7 +885,7 @@ fn a_running_step_is_measured_again_where_it_is() {
         .insert(2, ChatItem::Agent(Md::parse("meanwhile")));
     let mut viewport = Viewport::default();
     // 0: answer · 1: the running step · 2: prose · 3: the cluster of reads.
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.card_remeasure, [1]);
     let _ = viewport.list_state(false, ROOM);
 
@@ -831,12 +894,12 @@ fn a_running_step_is_measured_again_where_it_is() {
     };
     step.call.status = ToolStatus::Completed;
     chat.items.push(read("Read src/c.rs"));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert_eq!(viewport.card_remeasure, [1], "once more as it settles");
     let _ = viewport.list_state(false, ROOM);
 
     chat.items.push(ChatItem::Agent(Md::parse("done")));
-    viewport.replan(&chat, 0, |_, open| open, |_, d| d, |_, default| default);
+    viewport.replan(&chat, Detailed, 0, &ByItself);
     assert!(viewport.card_remeasure.is_empty(), "a settled step rests");
 }
 
@@ -860,7 +923,7 @@ fn only_the_turns_that_moved_are_planned_again() {
         // Counted by the caller here: these items are put in by hand.
         viewport.planned = None;
         let open = move |_, default: bool| default != (folds > 0);
-        viewport.replan(chat, folds, open, |_, d| d, |_, d| d);
+        viewport.replan(chat, Detailed, folds, &says(open, |_, d| d, |_, d| d));
     };
     let same = |kept: &Viewport, chat: &Chat, folds: u64, what: &str| {
         let mut anew = Viewport::default();

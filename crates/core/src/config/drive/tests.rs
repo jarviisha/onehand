@@ -137,6 +137,20 @@ fn a_failed_motion_write_puts_it_back_and_says_once() {
     assert_eq!(drive.reduce_motion, None);
 }
 
+/// A failed write of the transcript's view goes back to the one before.
+#[test]
+fn a_failed_view_write_puts_it_back_and_says_once() {
+    use crate::config::TranscriptView::{Compact, Detailed};
+    let mut drive = drive();
+    assert!(drive.set_transcript(Compact).is_empty());
+    let fx = drive.set_transcript(Detailed);
+    assert_eq!(shown(&fx), [Value::Transcript(Detailed)]);
+    let fx = written(&mut drive, fx, Err("disk full".into()));
+    assert_eq!(shown(&fx), [Value::Transcript(Compact)]);
+    assert_eq!(failed(&fx), ["Saving the transcript's view"]);
+    assert_eq!(drive.transcript, Compact);
+}
+
 /// A failure whose setting a later write carries puts nothing back: that
 /// write's answer decides.
 #[test]
