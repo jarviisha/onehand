@@ -16,7 +16,8 @@ use crate::workflow::{next, Next, Pick, Settings};
 /// What an open does next.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
-    /// The agent is starting, or a pick is still unanswered.
+    /// The agent is starting, a pick is still unanswered, or onehand is
+    /// changing the checkout.
     Wait,
     /// Send this pick.
     Pick(Pick),
@@ -42,7 +43,9 @@ pub fn step(
         Link::Lost => return Step::Refused(format!("the agent did not start: {}", lost(chat))),
         Link::Connected => {}
     }
-    if chat.picks_waiting() {
+    // Its checkout is being changed: the prompt would be refused, and the
+    // session wakes this again once that is over.
+    if chat.picks_waiting() || chat.changing_block().is_some() {
         return Step::Wait;
     }
     let looser = chat.looser().is_some();

@@ -49,6 +49,7 @@ fn run_in(mode: Option<&str>) -> (String, Run, Action) {
         plan: None,
         mode: mode.map(str::to_string),
         forge: None,
+        into: None,
     };
     let task = Task::new("t1".into(), builtin::all().remove(0), brief, setup);
     let mut run = task.runs[0].clone();

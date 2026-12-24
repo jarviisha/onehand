@@ -189,6 +189,46 @@ fn the_permissions_list_holds_the_four_levels(cx: &mut gpui::TestAppContext) {
     }
 }
 
+/// A session in no worktree of a person's is offered no new branch there; one
+/// in a worktree that takes it is, after the rename.
+#[gpui::test]
+fn the_branch_menu_offers_a_new_branch_where_the_folder_takes_one(cx: &mut gpui::TestAppContext) {
+    use gpui::BorrowAppContext as _;
+    use onehand_core::project::{Project, ProjectId, Projects, ProjectsDrive};
+    cx.update(|cx| {
+        onehand_ui::init(cx);
+        cx.set_global(crate::state::Shared::for_test());
+    });
+    let labels = |root: &str, cx: &mut gpui::TestAppContext| -> Vec<String> {
+        let mut chat = onehand_core::chat::Chat::default();
+        chat.root = root.into();
+        let (session, tx, _seen) = crate::chat::session::tests::carrier::driven(cx, chat);
+        std::mem::forget(tx);
+        cx.update(|cx| {
+            let mut project = Project::new(ProjectId::mint(918_001), None, "/r".into());
+            (project.worktrees).push(crate::shell::rig::split("/r-x".into(), "x"));
+            (project.worktrees).push(onehand_core::project::Worktree {
+                made_by: onehand_core::project::MadeBy::Run,
+                ..crate::shell::rig::split("/r-run".into(), "run")
+            });
+            cx.update_global::<crate::state::Shared, _>(|shared, _| {
+                shared.projects = ProjectsDrive::new(Projects::from_iter([project]), "/d".into());
+            });
+            let rows = super::complete::picker_rows(&super::Overlay::Branch, &session, cx);
+            (rows.unwrap().iter())
+                .map(|row| row.label.to_string())
+                .collect()
+        })
+    };
+    let own = ["Rename branch…", "New worktree…", "Refresh Git status"];
+    assert_eq!(labels("/r", cx), own);
+    let there = labels("/r-x", cx);
+    assert_eq!(there[1], "New branch here…");
+    assert_eq!(there.len(), own.len() + 1);
+    // A task's branch is its own to name.
+    assert_eq!(labels("/r-run", cx), own[1..]);
+}
+
 /// The agent's plan option is the *Plan* chip, not a row of the options list.
 #[gpui::test]
 fn the_options_list_leaves_out_the_plan_option(cx: &mut gpui::TestAppContext) {

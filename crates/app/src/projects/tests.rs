@@ -252,7 +252,9 @@ fn project_with_worktree(
     project.worktrees.push(onehand_core::project::Worktree {
         path: worktree.clone(),
         branch: "x".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: onehand_core::project::MadeBy::Split,
         offload: None,
         build_pin: None,
@@ -358,6 +360,48 @@ fn a_stray_conversation_never_resumes_in_its_projects_folder(cx: &mut TestAppCon
         "nothing started in the project's folder"
     );
     let _ = std::fs::remove_dir_all(archive);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A run's worktree is recorded for the issue the run works, by the number of
+/// the project recording it alone.
+#[gpui::test]
+fn a_runs_cut_is_recorded_for_its_own_projects_issue(cx: &mut gpui::TestAppContext) {
+    let dir = folder("projects-cut-issue");
+    let (_, _, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let (project, home, _) = project_with_worktree(&dir, 918_051);
+    let id = project.id.clone();
+    cx.update(|_, cx| {
+        cx.update_global::<Shared, _>(|shared, _| {
+            shared.projects =
+                ProjectsDrive::new(Projects::from_iter([project]), dir.join("projects"));
+        })
+    });
+    let on = |project: &ProjectId| onehand_core::task::IssueRef {
+        project: project.clone(),
+        number: 7,
+    };
+    for (at, issue, kept) in [
+        ("p-own", Some(on(&id)), Some(7)),
+        ("p-other", Some(on(&ProjectId::mint(918_052))), None),
+        ("p-none", None, None),
+    ] {
+        let cut = onehand_core::task::Worktree {
+            dir: dir.join(at),
+            branch: at.into(),
+            forge: None,
+            start: onehand_core::base::Point {
+                name: "origin/main".into(),
+                commit: "abc".into(),
+                into: Some("main".into()),
+            },
+        };
+        let now = cx.update(|_, cx| crate::projects::record_cut(&home, &cut, issue.as_ref(), cx));
+        let now = now.unwrap().worktrees.pop().unwrap();
+        assert_eq!((now.branch.as_str(), now.issue), (at, kept));
+        assert_eq!(now.from.as_deref(), Some("origin/main"));
+        assert_eq!(now.start.as_deref(), Some("abc"));
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -15,7 +15,8 @@
 //! (a check command typed, an offload's moves) is written once things have
 //! been still for [`SAVE_DEBOUNCE`].
 
-use super::{BuildPin, MadeBy, Placement, Project, ProjectId, Projects, Worktree};
+use super::in_place::Made;
+use super::{BuildPin, Folder, MadeBy, Placement, Project, ProjectId, Projects, Worktree};
 use crate::saving::{Pending, Saves};
 use crate::workspace::{BuildHost, HostName, Offloaded, RoutedCommand};
 use std::collections::{BTreeSet, HashMap};
@@ -38,6 +39,7 @@ pub enum Thing {
     BuildsOn,
     Worktrees,
     WorktreeParent,
+    Base,
     /// The offload of one folder of the project, by its path here.
     Offload(PathBuf),
     /// Whether the pick's host left the project's build hosts.
@@ -57,6 +59,7 @@ pub enum Value {
     BuildsOn(Option<HostName>),
     Worktrees(Vec<Worktree>),
     WorktreeParent(Option<PathBuf>),
+    Base(Option<crate::base::Base>),
     Offload {
         folder: PathBuf,
         on: Option<Offloaded>,
@@ -205,7 +208,9 @@ impl ProjectsDrive {
                 let worktree = Worktree {
                     path: folder,
                     branch,
+                    issue: None,
                     from: None,
+                    start: None,
                     made_by: made,
                     offload: None,
                     build_pin: None,
@@ -224,21 +229,31 @@ impl ProjectsDrive {
         }
     }
 
-    /// Record `worktree` as one of project `id`'s, written now: what a split
-    /// and a run's cut do. A folder the project already has is left as it is.
+    /// Record `worktree`, just cut, as one of project `id`'s, written now: what
+    /// a split and a run's cut do. A record left at its folder was of a
+    /// checkout gone since: its branch and issue go together for the new
+    /// ones, and where the folder runs and builds stays.
     #[must_use = "its effects are to be carried"]
     pub fn record_worktree(&mut self, id: &ProjectId, worktree: Worktree) -> Vec<Effect> {
         let Some(project) = self.projects.get_mut(id) else {
             return Vec::new();
         };
-        if project
-            .folder(project.host.as_ref(), &worktree.path)
-            .is_some()
-        {
+        let before = project.worktrees.clone();
+        match project.folder(project.host.as_ref(), &worktree.path) {
+            Some(Folder::Home) => return Vec::new(),
+            Some(Folder::Worktree(at)) => {
+                let had = &mut project.worktrees[at];
+                *had = Worktree {
+                    offload: had.offload.take(),
+                    build_pin: had.build_pin.take(),
+                    ..worktree
+                };
+            }
+            None => project.worktrees.push(worktree),
+        }
+        if project.worktrees == before {
             return Vec::new();
         }
-        let before = project.worktrees.clone();
-        project.worktrees.push(worktree);
         let after = project.worktrees.clone();
         self.change(
             id,
@@ -247,6 +262,70 @@ impl ProjectsDrive {
             Value::Worktrees(after),
             false,
         )
+    }
+
+    /// Branch `from` of project `id`'s repository was renamed `to` through
+    /// onehand: the worktree recorded on it keeps its issue under the new
+    /// name, written now.
+    // ponytail: another project recording the same repository keeps the old
+    // name, so its lookup asks instead of linking; tell each if that is seen.
+    #[must_use = "its effects are to be carried"]
+    pub fn branch_renamed(&mut self, id: &ProjectId, from: &str, to: &str) -> Vec<Effect> {
+        let Some(project) = self.projects.get_mut(id) else {
+            return Vec::new();
+        };
+        let before = project.worktrees.clone();
+        for worktree in project.worktrees.iter_mut().filter(|w| w.branch == from) {
+            worktree.branch = to.to_string();
+        }
+        if project.worktrees == before {
+            return Vec::new();
+        }
+        let after = project.worktrees.clone();
+        self.change(
+            id,
+            Thing::Worktrees,
+            Value::Worktrees(before),
+            Value::Worktrees(after),
+            false,
+        )
+    }
+
+    /// The checkout of `made` stands on that new branch now: written now for
+    /// each worktree in it, of whichever project, and for no issue, whatever
+    /// the branch before it was cut for.
+    #[must_use = "its effects are to be carried"]
+    pub fn branch_made(&mut self, made: &Made) -> Vec<Effect> {
+        let ids: Vec<ProjectId> = (self.projects.iter())
+            .filter(|project| project.host.is_none())
+            .map(|project| project.id.clone())
+            .collect();
+        let mut fx = Vec::new();
+        for id in ids {
+            let Some(project) = self.projects.get_mut(&id) else {
+                continue;
+            };
+            let before = project.worktrees.clone();
+            let there = |w: &&mut Worktree| w.path.starts_with(&made.top);
+            for worktree in project.worktrees.iter_mut().filter(there) {
+                worktree.branch = made.branch.clone();
+                worktree.issue = None;
+                worktree.from = Some(made.start.name.clone());
+                worktree.start = Some(made.start.commit.clone());
+            }
+            if project.worktrees == before {
+                continue;
+            }
+            let after = project.worktrees.clone();
+            fx.extend(self.change(
+                &id,
+                Thing::Worktrees,
+                Value::Worktrees(before),
+                Value::Worktrees(after),
+                false,
+            ));
+        }
+        fx
     }
 
     /// Forget the worktree at `path` of project `id`, written now: what
@@ -317,10 +396,17 @@ impl ProjectsDrive {
         id: &ProjectId,
         listed: crate::git::worktree::Listed,
     ) -> Vec<Effect> {
+        let taken = (self.projects.get(id))
+            .is_none_or(|p| p.folder(p.host.as_ref(), &listed.path).is_some());
+        if taken {
+            return Vec::new();
+        }
         let worktree = Worktree {
             branch: listed.branch_or_head(),
             path: listed.path,
+            issue: None,
             from: None,
+            start: None,
             made_by: crate::project::MadeBy::Added,
             offload: None,
             build_pin: None,
@@ -378,6 +464,26 @@ impl ProjectsDrive {
             Thing::WorktreeParent,
             Value::WorktreeParent(before),
             Value::WorktreeParent(parent),
+            false,
+        )
+    }
+
+    /// Start project `id`'s new work from `base`, or from the remote's
+    /// default branch with none, written now; unchanged changes nothing.
+    #[must_use = "its effects are to be carried"]
+    pub fn set_base(&mut self, id: &ProjectId, base: Option<crate::base::Base>) -> Vec<Effect> {
+        let Some(project) = self.projects.get_mut(id) else {
+            return Vec::new();
+        };
+        if project.base == base {
+            return Vec::new();
+        }
+        let before = std::mem::replace(&mut project.base, base.clone());
+        self.change(
+            id,
+            Thing::Base,
+            Value::Base(before),
+            Value::Base(base),
             false,
         )
     }
@@ -772,6 +878,11 @@ impl ProjectsDrive {
             Value::WorktreeParent(parent) => {
                 if let Some(project) = self.projects.get_mut(id) {
                     project.worktree_parent = parent;
+                }
+            }
+            Value::Base(base) => {
+                if let Some(project) = self.projects.get_mut(id) {
+                    project.base = base;
                 }
             }
             Value::Worktrees(mut worktrees) => {

@@ -48,6 +48,7 @@ fn task(id: &str) -> Task {
             plan: None,
             mode: None,
             forge: None,
+            into: None,
         },
     )
 }

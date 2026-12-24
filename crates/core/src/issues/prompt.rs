@@ -112,13 +112,16 @@ pub fn branch_for(issue: &LocalIssue) -> String {
     name
 }
 
-/// Whether `branch` is one cut for `issue`: the branch offered for it, or one
-/// carrying its number on the forge, whatever its title was then.
-pub(super) fn cut_for(branch: &str, issue: &LocalIssue) -> bool {
-    let numbered = (issue.reference())
-        .map(|reference| format!("issue/{}-", reference.trim_start_matches('#')))
-        .is_some_and(|start| branch.starts_with(&start));
-    numbered || branch == branch_for(issue)
+/// Whether `branch` carries `issue`'s number on its forge, as one offered for
+/// it does whatever its title was then. A title alone says nothing: two
+/// issues may share one, and it may have changed since.
+pub(super) fn numbered_for(branch: &str, issue: &LocalIssue) -> bool {
+    (issue.reference())
+        .and_then(|reference| {
+            let number = reference.trim_start_matches('#');
+            branch.strip_prefix("issue/")?.strip_prefix(number)
+        })
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
 }
 
 #[cfg(test)]

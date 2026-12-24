@@ -275,6 +275,9 @@ pub struct Chat {
     woken: bool,
     /// When the agent last wrote anything, as its events say the time.
     wrote_at: u64,
+    /// What onehand is doing to the checkout the agent works in, while it is:
+    /// no prompt goes meanwhile.
+    pub(crate) changing: Option<String>,
     /// How many times the transcript has changed, counting from zero.
     ///
     /// A front end derives expensive things from a transcript -- a run layout,

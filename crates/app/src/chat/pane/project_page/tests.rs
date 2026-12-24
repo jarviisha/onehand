@@ -552,6 +552,11 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
         cx.update(|window, cx| {
             pane.update(cx, |pane, cx| {
                 pane.set_page_start(crate::chat::pane::StartIn::NewWorktree, None, window, cx);
+                let long = onehand_core::base::Base {
+                    remote: Some("origin".into()),
+                    branch: unbroken(),
+                };
+                pane.set_page_base(onehand_core::base::StartFrom::Branch(long), window, cx);
             })
         });
         cx.run_until_parked();
@@ -565,6 +570,11 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
         assert!(
             field.size.width + SLACK >= wide[0].size.width.min(column.size.width),
             "the branch field is down to {field:?} at {zoom}%"
+        );
+        assert_inside(
+            bounds(cx, "base-picker"),
+            column,
+            &format!("a long From at {zoom}%"),
         );
         let chip = bounds(cx, "page-permissions");
         assert!(

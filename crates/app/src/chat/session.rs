@@ -20,7 +20,7 @@ use onehand_core::host::client::HostConn;
 use onehand_core::workspace::HostName;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -518,9 +518,15 @@ impl ChatSession {
         // The project its folder is of, which its metadata names.
         let project = crate::projects::of(&root, cx).map(|project| project.id);
         let chat = new_chat(uid, root.clone(), spec, host, project);
-        cx.new(|cx| Self {
-            dirs,
-            ..Self::begin(chat, spec, host, source, started, token, cx)
+        cx.new(|cx| {
+            let mut session = Self {
+                dirs,
+                ..Self::begin(chat, spec, host, source, started, token, cx)
+            };
+            // Opened while its checkout is being changed: told now, as every
+            // session open then was.
+            session.hear_of_checkout(cx);
+            session
         })
     }
 
@@ -998,6 +1004,31 @@ impl ChatSession {
         self.carry(fx, cx);
         cx.notify();
         intake
+    }
+
+    /// The folders of this machine its agent works in: the one it runs in
+    /// and each other it was given. A host's agent works in none.
+    pub(crate) fn folders_here(&self) -> Vec<PathBuf> {
+        if self.on_host {
+            return Vec::new();
+        }
+        // An agent in a linked worktree is given the repository's `.git`, to
+        // commit with: that is no work in the main checkout.
+        let git = |dir: &Path| dir.components().any(|part| part.as_os_str() == ".git");
+        std::iter::once(&self.chat.root)
+            .chain(self.dirs.iter().filter(|dir| !git(dir)))
+            .cloned()
+            .collect()
+    }
+
+    /// Tell the drive what onehand is doing to the checkouts its agent works
+    /// in now, or that it is done; see [`SessionDrive::checkout_changing`].
+    pub(crate) fn hear_of_checkout(&mut self, cx: &mut Context<Self>) {
+        let what = (self.folders_here().iter())
+            .find_map(|folder| crate::task::changing(folder, cx).map(str::to_string));
+        let fx = (self.chat).checkout_changing(what.as_deref(), Now::read());
+        self.carry(fx, cx);
+        cx.notify();
     }
 
     /// Send the last prompt again, after a turn that failed; see

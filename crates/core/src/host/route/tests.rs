@@ -315,7 +315,9 @@ fn with_worktree(mut p: Project, pin: Option<crate::project::BuildPin>) -> Proje
     p.worktrees.push(crate::project::Worktree {
         path: "/p-w".into(),
         branch: "w".into(),
+        issue: None,
         from: None,
+        start: None,
         made_by: crate::project::MadeBy::Split,
         offload: None,
         build_pin: pin,

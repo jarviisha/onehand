@@ -26,6 +26,7 @@ fn setup(mode: Option<&str>) -> Setup {
         plan: None,
         mode: mode.map(str::to_string),
         forge: None,
+        into: None,
     }
 }
 
