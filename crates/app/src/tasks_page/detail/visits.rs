@@ -207,9 +207,7 @@ fn visit_body(
         let key = (from.clone(), to.clone(), change.path.clone());
         let opened = detail.files.get(&key);
         let counts = match change.lines {
-            Some((added, removed)) => {
-                crate::chat::transcript::line_counts(added as usize, removed as usize, cx)
-            }
+            Some((added, removed)) => onehand_ui::line_counts(added as usize, removed as usize, cx),
             None => Some(div().text_color(muted).child("binary")),
         };
         let dirs = dirs(run);
@@ -242,7 +240,7 @@ fn visit_body(
         match opened {
             Some(Some(Ok(rows))) => {
                 let mut budget = DIFF_LINES;
-                let drawn = crate::chat::transcript::diff_rows(rows, &mut budget, false, cx);
+                let drawn = onehand_ui::diff_rows(rows, &mut budget, false, cx);
                 let cut = rows.len().saturating_sub(DIFF_LINES);
                 out.push(
                     onehand_ui::well(cx)

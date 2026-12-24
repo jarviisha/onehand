@@ -1,7 +1,7 @@
 use super::metrics::{COMMAND_FADE, COMMAND_H, COMMAND_SHARE, LARGE_DIFF, MONO_ADVANCE};
 use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, activity_row, command_cut, command_head, detail_box,
-    detail_well, line_counts, most_lines, plain_box, row_note, show_all, show_more,
+    detail_well, most_lines, plain_box, row_note, show_all, show_more,
 };
 use super::{Within, fold_key};
 use crate::chat::session::ChatSession;
@@ -25,8 +25,8 @@ use std::path::Path;
 mod command;
 mod diff;
 pub(super) use command::{CommandBlock, command_cwd};
+pub(crate) use diff::rows_text;
 use diff::{diff_detail, diff_text};
-pub(crate) use diff::{diff_rows, rows_text};
 
 /// Less than a pixel left to scroll is the scroller's rounding, not more text
 /// under the fade.
@@ -204,7 +204,7 @@ pub(super) fn step_row(
         .items_center()
         .gap_2()
         .children(clock)
-        .children(line_counts(added, removed, cx))
+        .children(onehand_ui::line_counts(added, removed, cx))
         .children(failure)
         .into_any_element();
 
