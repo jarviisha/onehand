@@ -31,6 +31,7 @@ impl Rig {
 
     fn place_at(&self, folder: PathBuf) -> Place {
         Place {
+            folders: vec![folder.clone(), self.main.clone()],
             folder,
             issues: ["other.json", "issues.json"]
                 .map(|file| self.main.with_file_name(file))
@@ -256,6 +257,59 @@ fn a_base_without_the_projects_folder_refuses_it() {
     assert!(switch_blocking(&place, "feat/y".into(), start).is_ok());
 }
 
+/// Asked from the whole repository, whose folder the base has.
+#[test]
+fn a_base_without_another_projects_folder_refuses_it() {
+    let rig = Rig::new("sibling");
+    git(&rig.main, &["rm", "-qr", "sub"]);
+    git(&rig.main, &["commit", "-qm", "gone"]);
+    let sub = rig.here.join("sub");
+    let place = Place {
+        folders: vec![rig.here.clone(), sub.clone()],
+        ..rig.place()
+    };
+    let said = switch_blocking(&place, "feat/y".into(), rig.start()).unwrap_err();
+    assert_eq!(
+        said,
+        "origin/main has no folder sub, which a project here is"
+    );
+    assert_eq!(rig.on().as_deref(), Ok("w"));
+    assert!(sub.is_dir());
+}
+
+/// git leaves a folder it ignores where it is, whatever the base has.
+#[test]
+fn a_projects_folder_git_does_not_track_refuses_nothing() {
+    let rig = Rig::new("untracked");
+    let built = rig.here.join("built");
+    std::fs::create_dir(&built).unwrap();
+    let place = Place {
+        folders: vec![rig.here.clone(), built.clone()],
+        ..rig.place()
+    };
+    let made = switch_blocking(&place, "feat/y".into(), rig.start()).unwrap();
+    assert_eq!(made.folders, place.folders);
+    assert!(built.is_dir());
+}
+
+/// A worktree standing inside this one is another checkout: neither its
+/// record nor what a session there holds is this one's.
+#[test]
+fn a_worktree_inside_this_one_is_not_of_it() {
+    let rig = Rig::new("nested");
+    let inner = rig.here.join("built/inner");
+    let at = inner.to_str().unwrap();
+    git(&rig.main, &["worktree", "add", "-q", "-b", "inner", at]);
+    holds(&rig.place(), &[(3, "inner", Some(&inner))]);
+    let place = Place {
+        folders: vec![rig.here.clone(), rig.here.join("sub"), inner.clone()],
+        ..rig.place()
+    };
+    let made = switch_blocking(&place, "feat/y".into(), rig.start()).unwrap();
+    assert_eq!(made.folders, [rig.here.clone(), rig.here.join("sub")]);
+    assert_eq!(current_branch_blocking(&inner).as_deref(), Ok("inner"));
+}
+
 /// git exits as failed, though the switch was made.
 #[cfg(unix)]
 #[test]
@@ -271,18 +325,18 @@ fn a_hook_failing_after_the_switch_is_said_and_the_branch_stands() {
     assert_eq!(rig.on().as_deref(), Ok("feat/y"));
 }
 
-/// Its session open or not; one of another folder is not in the way.
-#[test]
-fn a_session_there_on_an_issue_refuses_it() {
-    let rig = Rig::new("issue");
-    let place = rig.place();
-    let hold = |issue: u64, conversation: &str| {
-        serde_json::json!({
+/// Have issues held by sessions: each issue, the conversation that holds it
+/// and the folder that ran in, none for one never kept.
+fn holds(place: &Place, held: &[(u64, &str, Option<&Path>)]) {
+    let mut issues = Vec::new();
+    for (issue, conversation, folder) in held {
+        issues.push(serde_json::json!({
             "number": issue, "title": "t", "open": true,
             "held": {"by": {"kind": "session", "conversation": conversation}, "since": 1},
-        })
-    };
-    let kept = |conversation: &str, folder: &Path| {
+        }));
+        let Some(folder) = folder else {
+            continue;
+        };
         let dir = place.conversations.join(conversation);
         std::fs::create_dir_all(&dir).unwrap();
         let meta = serde_json::json!({
@@ -291,17 +345,21 @@ fn a_session_there_on_an_issue_refuses_it() {
             "prefs": {},
         });
         std::fs::write(dir.join("meta.json"), meta.to_string()).unwrap();
-    };
-    let write = |issues: Vec<serde_json::Value>| {
-        let file = serde_json::json!({"next": 9, "issues": issues});
-        // Another project's than the first, a folder of it in the checkout.
-        std::fs::write(&place.issues[1], file.to_string()).unwrap();
-    };
-    kept("there", &rig.here.join("sub"));
-    kept("elsewhere", &rig.main);
-    write(vec![hold(3, "elsewhere"), hold(4, "there")]);
+    }
+    let file = serde_json::json!({"next": 9, "issues": issues});
+    // Another project's than the first, a folder of it in the checkout.
+    std::fs::write(&place.issues[1], file.to_string()).unwrap();
+}
+
+/// Its session open or not; one of another folder is not in the way.
+#[test]
+fn a_session_there_on_an_issue_refuses_it() {
+    let rig = Rig::new("issue");
+    let (place, sub) = (rig.place(), rig.here.join("sub"));
+    let elsewhere = (3, "elsewhere", Some(rig.main.as_path()));
+    holds(&place, &[elsewhere, (4, "there", Some(&sub))]);
     rig.refuses("feat/y", "A session here is on issue #4");
-    write(vec![hold(3, "elsewhere"), hold(5, "never kept")]);
+    holds(&place, &[elsewhere, (5, "never kept", None)]);
     assert!(rig.switch("feat/y").is_ok());
 }
 
