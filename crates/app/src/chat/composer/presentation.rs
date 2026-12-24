@@ -364,12 +364,15 @@ pub(super) fn add_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
 }
 
 /// The branch chip's rows: everything the shell already does about the branch
-/// a reader is looking at, without leaving for the rail. *New branch here…*
-/// only in a worktree that takes one.
+/// a reader is looking at, without leaving for the rail. *Rename branch…* and
+/// *New branch here…* only in a folder that takes them.
 pub(super) fn branch_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
     use super::BranchAct;
     let session = session.read(cx);
-    let here = !session.on_host && crate::projects::takes_new_branch(&session.chat().root, cx);
+    let (rename, here) = match session.on_host {
+        true => (false, false),
+        false => crate::projects::branch_acts(&session.chat().root, cx),
+    };
     [
         (
             "Rename branch…",
@@ -393,7 +396,11 @@ pub(super) fn branch_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
         ),
     ]
     .into_iter()
-    .filter(|(_, _, act)| here || *act != BranchAct::Here)
+    .filter(|(_, _, act)| match act {
+        BranchAct::Rename => rename,
+        BranchAct::Here => here,
+        BranchAct::Worktree | BranchAct::Refresh => true,
+    })
     .map(|(label, mark, act)| Row {
         label: label.into(),
         mark: Some(mark),

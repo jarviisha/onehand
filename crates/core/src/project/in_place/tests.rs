@@ -32,7 +32,9 @@ impl Rig {
     fn place_at(&self, folder: PathBuf) -> Place {
         Place {
             folder,
-            issues: self.main.with_file_name("issues.json"),
+            issues: ["other.json", "issues.json"]
+                .map(|file| self.main.with_file_name(file))
+                .into(),
             conversations: self.main.with_file_name("conversations"),
         }
     }
@@ -173,6 +175,39 @@ fn a_bisect_refuses_it() {
     rig.refuses("feat/y", "A bisect is under way");
 }
 
+/// Its branch is not checked out while it is on: the rebase is what to end,
+/// not a branch to check out.
+#[test]
+fn a_rebase_stopped_for_the_person_refuses_it() {
+    let rig = Rig::new("rebase");
+    git(&rig.here, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    let todo = "sequence.editor=sed -i.bak 's/^pick/edit/'";
+    git(
+        &rig.here,
+        &["-c", todo, "rebase", "-q", "-i", "--keep-empty", "HEAD~1"],
+    );
+    rig.refuses("feat/y", "A rebase is under way");
+}
+
+/// As a large file that cannot be fetched stops it: the branch stays, and
+/// what git wrote by then is told, never cleaned up.
+#[test]
+fn a_switch_stopped_partway_says_what_it_left() {
+    let rig = Rig::new("partway");
+    std::fs::write(rig.main.join(".gitattributes"), "*.big filter=big\n").unwrap();
+    std::fs::write(rig.main.join("a.txt"), "of the base").unwrap();
+    std::fs::write(rig.main.join("z.big"), "big").unwrap();
+    git(&rig.main, &["add", "."]);
+    git(&rig.main, &["commit", "-qm", "three"]);
+    git(&rig.main, &["config", "filter.big.smudge", "false"]);
+    git(&rig.main, &["config", "filter.big.required", "true"]);
+    let said = rig.switch("feat/y").unwrap_err();
+    assert!(said.starts_with("git stopped partway and left "), "{said}");
+    assert!(said.contains("to discard: "), "{said}");
+    assert_eq!(rig.on().as_deref(), Ok("w"));
+    assert_eq!(branch_exists_blocking(&rig.main, "feat/y"), Ok(false));
+}
+
 /// What only git can tell is said in its words, and what stands in the way is
 /// left there.
 #[test]
@@ -259,7 +294,8 @@ fn a_session_there_on_an_issue_refuses_it() {
     };
     let write = |issues: Vec<serde_json::Value>| {
         let file = serde_json::json!({"next": 9, "issues": issues});
-        std::fs::write(&place.issues, file.to_string()).unwrap();
+        // Another project's than the first, a folder of it in the checkout.
+        std::fs::write(&place.issues[1], file.to_string()).unwrap();
     };
     kept("there", &rig.here.join("sub"));
     kept("elsewhere", &rig.main);

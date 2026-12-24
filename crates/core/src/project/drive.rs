@@ -291,30 +291,41 @@ impl ProjectsDrive {
         )
     }
 
-    /// The worktree at `path` of project `id` stands on `made` now, a new
-    /// branch cut there: written now, for no issue, whatever the branch
-    /// before it was cut for.
+    /// The checkout of `made` stands on that new branch now: written now for
+    /// each worktree in it, of whichever project, and for no issue, whatever
+    /// the branch before it was cut for.
     #[must_use = "its effects are to be carried"]
-    pub fn branch_made(&mut self, id: &ProjectId, path: &Path, made: &Made) -> Vec<Effect> {
-        let Some(project) = self.projects.get_mut(id) else {
-            return Vec::new();
-        };
-        let before = project.worktrees.clone();
-        let Some(worktree) = project.worktrees.iter_mut().find(|w| w.path == path) else {
-            return Vec::new();
-        };
-        worktree.branch = made.branch.clone();
-        worktree.issue = None;
-        worktree.from = Some(made.start.name.clone());
-        worktree.start = Some(made.start.commit.clone());
-        let after = project.worktrees.clone();
-        self.change(
-            id,
-            Thing::Worktrees,
-            Value::Worktrees(before),
-            Value::Worktrees(after),
-            false,
-        )
+    pub fn branch_made(&mut self, made: &Made) -> Vec<Effect> {
+        let ids: Vec<ProjectId> = (self.projects.iter())
+            .filter(|project| project.host.is_none())
+            .map(|project| project.id.clone())
+            .collect();
+        let mut fx = Vec::new();
+        for id in ids {
+            let Some(project) = self.projects.get_mut(&id) else {
+                continue;
+            };
+            let before = project.worktrees.clone();
+            let there = |w: &&mut Worktree| w.path.starts_with(&made.top);
+            for worktree in project.worktrees.iter_mut().filter(there) {
+                worktree.branch = made.branch.clone();
+                worktree.issue = None;
+                worktree.from = Some(made.start.name.clone());
+                worktree.start = Some(made.start.commit.clone());
+            }
+            if project.worktrees == before {
+                continue;
+            }
+            let after = project.worktrees.clone();
+            fx.extend(self.change(
+                &id,
+                Thing::Worktrees,
+                Value::Worktrees(before),
+                Value::Worktrees(after),
+                false,
+            ));
+        }
+        fx
     }
 
     /// Forget the worktree at `path` of project `id`, written now: what

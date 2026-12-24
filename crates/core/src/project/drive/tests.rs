@@ -169,11 +169,26 @@ fn a_branch_renamed_here_keeps_its_issue() {
     assert_eq!((now.branch.as_str(), now.issue), ("new", Some(4)));
 }
 
-/// It says what its branch is of, and what was cut before it no more.
+/// Each worktree in the checkout says what its branch is of, whichever
+/// project it is, and what was cut before it no more.
 #[test]
 fn a_new_branch_in_a_worktree_is_recorded_for_no_issue() {
-    let (mut d, p) = drive();
+    let a = Project::new(ProjectId::mint(1), None, "/code/a".into());
+    let sub = Project::new(ProjectId::mint(2), None, "/code/a/sub".into());
+    let mut d = ProjectsDrive::new(
+        Projects::from_iter([a.clone(), sub.clone()]),
+        "/data/projects".into(),
+    );
+    let was = |path| Worktree {
+        issue: Some(4),
+        build_pin: Some(BuildPin::ThisMachine),
+        ..split(path)
+    };
+    let _ = d.record_worktree(&a.id, was("/code/a-x"));
+    let _ = d.record_worktree(&a.id, was("/code/a-xy"));
+    let _ = d.record_worktree(&sub.id, was("/code/a-x/sub"));
     let made = Made {
+        top: "/code/a-x".into(),
         branch: "new".into(),
         start: crate::base::Point {
             name: "origin/main".into(),
@@ -182,29 +197,24 @@ fn a_new_branch_in_a_worktree_is_recorded_for_no_issue() {
         },
         failed: None,
     };
-    let _ = d.record_worktree(
-        &p.id,
-        Worktree {
-            issue: Some(4),
-            build_pin: Some(BuildPin::ThisMachine),
-            ..split("/code/a-x")
-        },
-    );
-    assert!(d.branch_made(&p.id, Path::new("/code/a"), &made).is_empty());
-    let write = write_of(d.branch_made(&p.id, Path::new("/code/a-x"), &made));
-    let expected = Worktree {
+    let fx = d.branch_made(&made);
+    let written = (fx.iter()).filter(|fx| matches!(fx, Effect::Write(_)));
+    assert_eq!(written.count(), 2);
+    let now = |path| Worktree {
         branch: "new".into(),
         from: Some("origin/main".into()),
         start: Some("abc".into()),
-        build_pin: Some(BuildPin::ThisMachine),
-        ..split("/code/a-x")
+        issue: None,
+        ..was(path)
     };
-    assert_eq!(write.project.worktrees, [expected]);
+    let of = |id| d.get(id).unwrap().worktrees.clone();
+    assert_eq!(of(&a.id), [now("/code/a-x"), was("/code/a-xy")]);
+    assert_eq!(of(&sub.id), [now("/code/a-x/sub")]);
 }
 
 /// A task's own is left alone, and so is what runs elsewhere.
 #[test]
-fn only_a_persons_worktree_here_takes_a_new_branch() {
+fn only_a_persons_worktree_here_takes_a_new_branch_or_name() {
     let (_, p) = drive();
     let takes = |worktree: Worktree, host: Option<&str>| {
         let project = Project {
@@ -212,8 +222,13 @@ fn only_a_persons_worktree_here_takes_a_new_branch() {
             worktrees: vec![worktree],
             ..p.clone()
         };
-        assert!(project.takes_new_branch(Path::new("/code/a")).is_none());
-        project.takes_new_branch(Path::new("/code/a-x")).is_some()
+        let (own, there) = (Path::new("/code/a"), Path::new("/code/a-x"));
+        // The project's own is renamed, and cut anew never.
+        assert!(project.takes_new_branch(own).is_none());
+        assert_eq!(project.renames_branch(own), host.is_none());
+        let takes = project.takes_new_branch(there).is_some();
+        assert_eq!(project.renames_branch(there), takes);
+        takes
     };
     let by = |made_by| Worktree {
         made_by,

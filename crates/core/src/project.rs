@@ -236,12 +236,26 @@ impl Project {
     /// folder keeps no record of what its branch was cut from.
     pub fn takes_new_branch(&self, folder: &Path) -> Option<&Worktree> {
         (self.worktrees.iter())
-            .filter(|_| self.host.is_none())
-            .find(|worktree| worktree.path == folder && worktree.offload.is_none())
-            .filter(|worktree| match worktree.made_by {
-                MadeBy::Split | MadeBy::Added => true,
-                MadeBy::Run | MadeBy::Worker => false,
-            })
+            .filter(|_| self.renames_branch(folder))
+            .find(|worktree| worktree.path == folder)
+    }
+
+    /// Whether a person may rename the branch checked out in `folder`, one of
+    /// the project's running here: not a task's or a worker's worktree, whose
+    /// work is looked for by its branch's name.
+    pub fn renames_branch(&self, folder: &Path) -> bool {
+        match self.folder(None, folder) {
+            Some(Folder::Home) => self.offload.is_none(),
+            Some(Folder::Worktree(at)) => {
+                let worktree = &self.worktrees[at];
+                worktree.offload.is_none()
+                    && match worktree.made_by {
+                        MadeBy::Split | MadeBy::Added => true,
+                        MadeBy::Run | MadeBy::Worker => false,
+                    }
+            }
+            None => false,
+        }
     }
 
     /// The build pin of `folder`, the project's own or a recorded

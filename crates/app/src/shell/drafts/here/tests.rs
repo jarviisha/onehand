@@ -139,29 +139,88 @@ fn one_refused_changes_nothing_and_lets_the_checkout_go(cx: &mut TestAppContext)
     assert_eq!(send(uid, &mut up), Intake::Sent);
 }
 
+/// Run what waits one piece at a time until `done`, and nothing after it: git
+/// is run in one piece, so what follows it has not begun.
+fn step_until(up: &mut Up, done: impl Fn() -> bool) {
+    for _ in 0..5_000 {
+        if done() {
+            return;
+        }
+        if !up.cx.executor().tick() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+    panic!("never came to pass");
+}
+
+/// Press the form, and stop once its base was fetched, before the window
+/// hears of it.
+fn fetched(up: &mut Up) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (script, there) = (up.dir.join("upload"), up.dir.join("fetched"));
+    let run = format!(
+        "#!/bin/sh\ntouch '{}'\nexec git-upload-pack \"$@\"\n",
+        there.display()
+    );
+    std::fs::write(&script, run).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let script = script.to_str().unwrap();
+    rig::git(&up.main, &["config", "remote.origin.uploadpack", script]);
+    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    step_until(up, || there.exists());
+}
+
+/// Open a file of `wt` in the window's editor, the keyboard on it.
+fn open(up: &mut Up, wt: &std::path::Path) {
+    let file = wt.join("sub").join("a.txt");
+    up.act(|shell, window, cx| shell.open_file(&file, window, cx));
+    up.settle();
+}
+
+/// Type in the file opened, letting nothing else run.
+fn edit(up: &mut Up, wt: &std::path::Path) {
+    let shell = up.shell.clone();
+    up.cx.update(|window, cx| {
+        let workbench = shell.read(cx).workbench.clone();
+        workbench.update(cx, |w, cx| w.focus_active(window, cx));
+    });
+    up.cx.update(|window, cx| {
+        window.dispatch_keystroke(gpui::Keystroke::parse("x").unwrap(), cx);
+    });
+    up.act(|shell, _, cx| {
+        assert_eq!(shell.workbench.read(cx).unsaved_in(wt, false, cx), 1);
+    });
+}
+
+const UNSAVED: &str = "1 file from here is edited and not saved: save or close it first";
+
+/// Before anything is fetched, and again once it was: what was typed
+/// meanwhile is as much a person's work.
 #[gpui::test]
 fn a_file_edited_there_and_not_saved_refuses_it(cx: &mut TestAppContext) {
     let (mut up, wt) = up("here-unsaved", 917_004, MadeBy::Split, cx);
     let (_uid, _events, _requests) = shown_session(&up.shell, wt.clone(), nowhere(), up.cx);
-    let file = wt.join("sub").join("a.txt");
-    up.act(|shell, window, cx| shell.open_file(&file, window, cx));
-    let shell = up.shell.clone();
-    until(up.cx, |cx| {
-        let workbench = cx.update(|_, cx| shell.read(cx).workbench.clone());
-        cx.update(|window, cx| workbench.update(cx, |w, cx| w.focus_active(window, cx)));
-        cx.simulate_input("x");
-        cx.update(|_, cx| workbench.read(cx).unsaved_in(&wt, false, cx) == 1)
-    });
+    open(&mut up, &wt);
     form(&mut up, &wt, "feat/y");
-    up.act(|shell, _, cx| {
-        shell.commit_worktree(cx);
-        let draft = shell.worktree_draft.as_ref().unwrap();
-        assert_eq!(
-            draft.error.as_deref(),
-            Some("The editor holds an unsaved file from here: save or close first")
-        );
-        assert!(!draft.busy);
-    });
+    fetched(&mut up);
+    edit(&mut up, &wt);
+    assert_eq!(up.refused(), UNSAVED);
+    assert_eq!(on(&wt), "w");
+    rig::git(&up.main, &["remote", "set-url", "origin", "/nowhere"]);
+    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    assert_eq!(up.refused(), UNSAVED);
+}
+
+/// Agents go on while the base is fetched, and one that began then wins.
+#[gpui::test]
+fn an_agent_that_began_during_the_fetch_wins(cx: &mut TestAppContext) {
+    let (mut up, wt) = up("here-raced", 917_010, MadeBy::Split, cx);
+    let (uid, _events, _requests) = shown_session(&up.shell, wt.clone(), nowhere(), up.cx);
+    form(&mut up, &wt, "feat/y");
+    fetched(&mut up);
+    assert_eq!(send(uid, &mut up), Intake::Sent);
+    let said = up.refused();
+    assert!(said.contains("is still working here"), "{said}");
     assert_eq!(on(&wt), "w");
 }
 
@@ -169,14 +228,35 @@ fn a_file_edited_there_and_not_saved_refuses_it(cx: &mut TestAppContext) {
 fn cancel_calls_its_fetch_off_and_switches_nothing(cx: &mut TestAppContext) {
     let (mut up, wt) = up("here-cancel", 917_005, MadeBy::Split, cx);
     form(&mut up, &wt, "feat/y");
+    fetched(&mut up);
     up.act(|shell, _, cx| {
-        shell.commit_worktree(cx);
         shell.cancel_worktree(cx);
         assert!(!shell.worktree_draft.as_ref().expect("still up").busy);
     });
     up.settle();
     assert_eq!(on(&wt), "w");
     up.act(|shell, _, _| assert_eq!(shell.worktree_draft.as_ref().unwrap().error, None));
+}
+
+/// The window closed while git switches: it is recorded all the same. Until
+/// then the form has nothing left to call off.
+#[gpui::test]
+fn one_whose_window_closes_meanwhile_is_recorded(cx: &mut TestAppContext) {
+    let (mut up, wt) = up("here-closed", 917_011, MadeBy::Split, cx);
+    form(&mut up, &wt, "feat/y");
+    up.act(|shell, _, cx| shell.commit_worktree(cx));
+    step_until(&mut up, || on(&wt) == "feat/y");
+    assert_eq!(up.worktrees()[0].branch, "w", "not kept yet");
+    up.act(|shell, window, cx| {
+        shell.cancel_worktree(cx);
+        assert!(shell.worktree_draft.as_ref().expect("still up").busy);
+        window.remove_window();
+    });
+    let main = up.main.clone();
+    let cx = &mut up.cx.cx;
+    cx.run_until_parked();
+    let now = cx.update(|cx| crate::projects::of(&main, cx).unwrap().worktrees[0].clone());
+    assert_eq!((now.branch.as_str(), now.issue), ("feat/y", None));
 }
 
 /// The way on past a base out of reach is taken in the same folder.
@@ -204,6 +284,28 @@ fn the_form_opens_only_on_a_persons_worktree(cx: &mut TestAppContext) {
             assert!(shell.worktree_draft.is_none());
         });
     }
+}
+
+/// A task finds its work by its branch's name, so it is not renamed either.
+#[gpui::test]
+fn a_tasks_branch_is_not_renamed(cx: &mut TestAppContext) {
+    let (mut up, wt) = up("here-task", 917_012, MadeBy::Run, cx);
+    let (_uid, _events, _requests) = shown_session(&up.shell, wt, nowhere(), up.cx);
+    let shell = up.shell.clone();
+    // Its git is read, so nothing else holds the form back.
+    until(up.cx, |cx| {
+        cx.update(|_, cx| {
+            let workspace = &shell.read(cx).window.workspace;
+            let row = workspace.active_root().unwrap();
+            workspace
+                .git_on_screen(row)
+                .is_some_and(|git| git.branch == "w")
+        })
+    });
+    up.act(|shell, window, cx| {
+        shell.begin_branch_rename(window, cx);
+        assert!(shell.branch_draft().is_none());
+    });
 }
 
 /// *Rename branch…* beside it is of the branch the chip names: the one in the
@@ -237,6 +339,7 @@ fn a_rename_is_of_the_branch_on_screen(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_long_branch_stays_inside_the_form(cx: &mut TestAppContext) {
     let (mut up, wt) = up("here-long", 917_009, MadeBy::Split, cx);
+    let (_uid, _events, _requests) = shown_session(&up.shell, wt.clone(), nowhere(), up.cx);
     form(&mut up, &wt, "feat/y");
     for branch in [
         strain::SHORT.to_string(),

@@ -637,6 +637,7 @@ pub fn boot(cx: &mut App) {
     crate::remote::boot(&remote, cx);
     crate::workflow::boot(cx);
     crate::task::boot(cx);
+    crate::checkouts::boot(cx);
     // Who each forge acts as, which a start with forge steps is judged on.
     crate::accounts::check(cx);
     crate::schedules::boot(cx);

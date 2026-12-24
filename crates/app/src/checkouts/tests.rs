@@ -113,7 +113,7 @@ fn marked(at: &Path, cx: &mut VisualTestContext) -> PathBuf {
     let at = at.to_path_buf();
     cx.update(|_, cx| {
         cx.spawn(async move |cx| {
-            let _ = tx.send(begin(&at, "the branch is being renamed", cx).await);
+            let _ = tx.send(begin(&at, "the branch is being renamed", |_| None, cx).await);
         })
         .detach()
     });
@@ -246,4 +246,35 @@ fn a_change_outlives_its_window(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(10));
     }
     panic!("the checkout was not let go");
+}
+
+/// **Quitting in the middle keeps what git made**, as the task that would
+/// have kept it runs no more.
+#[gpui::test]
+fn a_change_landed_at_quit_is_kept(cx: &mut TestAppContext) {
+    let (main, _, _shell, cx) = up("quit", cx);
+    let cx = &mut cx.cx;
+    cx.update(boot);
+    let kept = std::rc::Rc::new(std::cell::Cell::new(None));
+    let (at, tell) = (main.clone(), kept.clone());
+    let landed = Arc::new(AtomicBool::new(false));
+    let done = landed.clone();
+    cx.update(|cx| {
+        cx.spawn(async move |cx| {
+            let work = move || {
+                done.store(true, Ordering::SeqCst);
+                Ok(7)
+            };
+            let keep = move |made: &i32, _: &mut App| tell.set(Some(*made));
+            change(&at, "trying", |_| None, work, keep, cx).await
+        })
+        .detach();
+    });
+    // Up to the work and not past it.
+    while !landed.load(Ordering::SeqCst) {
+        assert!(cx.executor().tick(), "it never ran");
+    }
+    assert_eq!(kept.get(), None);
+    cx.quit();
+    assert_eq!(kept.get(), Some(7));
 }

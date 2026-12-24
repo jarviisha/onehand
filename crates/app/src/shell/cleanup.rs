@@ -155,19 +155,27 @@ impl Shell {
             .collect()
     }
 
-    /// What every window has open inside `folder`.
-    pub(crate) fn open_there(&self, folder: &Path, cx: &Context<Self>) -> removal::OpenIn {
-        let others = crate::windows::others(cx.entity_id(), cx);
-        let here = self.open_by_project(folder, cx);
-        (others.iter())
-            .flat_map(|(_, other)| other.read(cx).open_by_project(folder, cx))
-            .chain(here)
-            .fold(removal::OpenIn::default(), |all, (_, open)| {
-                removal::OpenIn {
-                    sessions: all.sessions + open.sessions,
-                    terminals: all.terminals + open.terminals,
-                    unsaved: all.unsaved + open.unsaved,
-                }
-            })
+    /// What this window has open inside `folder`.
+    fn open_in(&self, folder: &Path, cx: &App) -> removal::OpenIn {
+        (self.open_by_project(folder, cx).into_iter())
+            .map(|(_, open)| open)
+            .sum()
     }
+
+    /// What every window has open inside `folder`, asked from inside this
+    /// one.
+    pub(crate) fn open_there(&self, folder: &Path, cx: &Context<Self>) -> removal::OpenIn {
+        (crate::windows::others(cx.entity_id(), cx).iter())
+            .map(|(_, other)| other.read(cx).open_in(folder, cx))
+            .chain([self.open_in(folder, cx)])
+            .sum()
+    }
+}
+
+/// What every window has open inside `folder`. From inside no shell's own
+/// update, as it reads them all.
+pub(super) fn open_anywhere(folder: &Path, cx: &App) -> removal::OpenIn {
+    (crate::windows::live(cx).iter())
+        .map(|(_, shell)| shell.read(cx).open_in(folder, cx))
+        .sum()
 }

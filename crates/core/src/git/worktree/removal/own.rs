@@ -39,19 +39,13 @@ pub struct OpenIn {
     pub unsaved: usize,
 }
 
-impl OpenIn {
-    /// It all, as a person counts it; none with nothing open.
-    pub fn said(&self) -> Option<String> {
-        let what: Vec<String> = [
-            (self.sessions, "session"),
-            (self.terminals, "terminal"),
-            (self.unsaved, "unsaved file"),
-        ]
-        .into_iter()
-        .filter(|(n, _)| *n > 0)
-        .map(|(n, thing)| count(n, thing))
-        .collect();
-        (!what.is_empty()).then(|| what.join(" and "))
+impl std::iter::Sum for OpenIn {
+    fn sum<I: Iterator<Item = Self>>(each: I) -> Self {
+        each.fold(Self::default(), |all, open| Self {
+            sessions: all.sessions + open.sessions,
+            terminals: all.terminals + open.terminals,
+            unsaved: all.unsaved + open.unsaved,
+        })
     }
 }
 
@@ -59,11 +53,22 @@ impl OpenIn {
 /// folder being removed: while something of it is open there, or its own
 /// folder is inside; none for one that only records a worktree there.
 pub fn project_user(label: &str, said: &str, open: OpenIn, own_inside: bool) -> Option<String> {
-    let what = open.said();
-    if what.is_none() && !own_inside {
+    let what: Vec<String> = [
+        (open.sessions, "session"),
+        (open.terminals, "terminal"),
+        (open.unsaved, "unsaved file"),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, thing)| count(n, thing))
+    .collect();
+    if what.is_empty() && !own_inside {
         return None;
     }
-    let with = what.map_or_else(String::new, |what| format!(", with {what}"));
+    let with = match what.is_empty() {
+        true => String::new(),
+        false => format!(", with {}", what.join(" and ")),
+    };
     Some(format!("Project {label}, open in {said}{with},"))
 }
 

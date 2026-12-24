@@ -318,16 +318,20 @@ pub(crate) fn branch_renamed(of: &Path, from: &str, to: &str, cx: &mut App) {
     change_of(of, cx, |drive, id| drive.branch_renamed(id, from, to));
 }
 
-/// The worktree at `folder` stands on `made` now, a new branch cut there.
-pub(crate) fn branch_made(folder: &Path, made: &Made, cx: &mut App) {
-    change_of(folder, cx, |drive, id| drive.branch_made(id, folder, made));
+/// A checkout stands on `made` now, a new branch cut there.
+pub(crate) fn branch_made(made: &Made, cx: &mut App) {
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.projects.branch_made(made));
+    carry(fx, cx);
 }
 
-/// Whether `folder`, one here, is a worktree a new branch may be checked out
-/// in.
-pub(crate) fn takes_new_branch(folder: &Path, cx: &App) -> bool {
-    (Shared::global(cx).projects.find(None, folder))
-        .is_some_and(|(project, _)| project.takes_new_branch(folder).is_some())
+/// Whether a person may rename the branch checked out in `folder`, one here,
+/// and whether a new branch may be checked out there in its place.
+pub(crate) fn branch_acts(folder: &Path, cx: &App) -> (bool, bool) {
+    // A folder no project records keeps no work its branch names.
+    (Shared::global(cx).projects.find(None, folder)).map_or((true, false), |(project, _)| {
+        let new = project.takes_new_branch(folder).is_some();
+        (project.renames_branch(folder), new)
+    })
 }
 
 /// Take in `listed`, a checkout git lists, as a worktree of the project

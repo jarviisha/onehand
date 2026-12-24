@@ -201,7 +201,8 @@ pub(crate) fn branch_off_blocking(
 /// Check a **new** branch `branch` at the commit `start` out in the checkout
 /// at `dir`, in place of the one there. What git still had to say when it
 /// failed after all that, as it does over a hook of the person's; an error
-/// means the checkout is where it was. Blocking.
+/// means the branch there is the one it was, though git may have written some
+/// files of `start` before it stopped. Blocking.
 ///
 /// **The branch checked out decides, not git's exit code**, which is a
 /// failure once a `post-checkout` hook fails, the switch long made.
@@ -225,10 +226,9 @@ pub(crate) fn switch_to_new_blocking(
     match (super::branch::current_branch_blocking(dir), said) {
         (Ok(now), said) if now == branch => Ok(said),
         (_, Some(why)) => Err(why),
-        (now, None) => Err(match now {
-            Ok(now) => format!("git left {now} checked out, not {branch}"),
-            Err(_) => format!("git left no branch checked out, not {branch}"),
-        }),
+        (Ok(now), None) => Err(format!("git left {now} checked out, not {branch}")),
+        // Not read back, git's own word is all there is.
+        (Err(_), None) => Ok(None),
     }
 }
 

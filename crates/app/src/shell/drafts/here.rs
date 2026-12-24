@@ -6,9 +6,11 @@
 //! files edited and not saved, and what is done once git has switched.
 
 use super::{Shell, WorktreeDraft};
+use crate::checkouts::change;
+use crate::state::Shared;
 use gpui::{App, Context, Window};
 use onehand_core::base::{StartFrom, UnderWay};
-use onehand_core::git::worktree::removal::OpenIn;
+use onehand_core::git::worktree::removal::{OpenIn, top_blocking};
 use onehand_core::project::in_place::{self, Made, Place};
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
@@ -16,16 +18,28 @@ use std::path::{Path, PathBuf};
 /// What it does to its checkout, as whoever meets it is told.
 const MAKING: &str = "a new branch is being checked out";
 
-/// The worktree at `folder`, as core is asked about it; none when no project
-/// here holds it any more.
-fn place(folder: &Path, cx: &App) -> Option<Place> {
-    let project = crate::projects::of(folder, cx)?;
-    let (_, issues) = onehand_core::board::local(&project).ok()?;
-    Some(Place {
+/// Why a new branch is not checked out in `top` over what is edited there and
+/// not saved, in any window: git knows nothing of it.
+fn unsaved(top: &Path, cx: &App) -> Option<String> {
+    match crate::shell::cleanup::open_anywhere(top, cx).unsaved {
+        0 => None,
+        1 => Some("1 file from here is edited and not saved: save or close it first".to_string()),
+        n => Some(format!(
+            "{n} files from here are edited and not saved: save or close them first"
+        )),
+    }
+}
+
+/// The worktree at `folder`, as core is asked about it, with the issues of
+/// every project kept here.
+fn place(folder: &Path, cx: &App) -> Place {
+    Place {
         folder: folder.to_path_buf(),
-        issues,
+        issues: (Shared::global(cx).projects.iter())
+            .filter_map(|project| Some(onehand_core::board::local(project).ok()?.1))
+            .collect(),
         conversations: onehand_core::chat::conversations_dir(),
-    })
+    }
 }
 
 impl Shell {
@@ -47,19 +61,6 @@ impl Shell {
         self.open_worktree_form(project.path, project.name, None, here, window, cx);
     }
 
-    /// Why a new branch is not checked out in `folder` over what is edited
-    /// there and not saved, in any window: git knows nothing of it.
-    fn unsaved_there(&self, folder: &Path, cx: &Context<Self>) -> Option<String> {
-        let unsaved = OpenIn {
-            unsaved: self.open_here(folder, cx).unsaved,
-            ..OpenIn::default()
-        };
-        let said = unsaved.said()?;
-        Some(format!(
-            "The editor holds {said} from here: save or close first"
-        ))
-    }
-
     /// What every window has open in the checkout `folder` of the form is in.
     pub(crate) fn open_here(&self, folder: &Path, cx: &Context<Self>) -> OpenIn {
         let top = (self.worktree_draft.as_ref()).and_then(|draft| draft.top.as_deref());
@@ -69,8 +70,9 @@ impl Shell {
     /// Cut the form's `branch` where `from` says, once that is fetched, and
     /// check it out in the worktree at `folder`.
     ///
-    /// Agents go on there while it is fetched, so what refuses it is asked
-    /// before, not to fetch for nothing, and again as the checkout is taken.
+    /// Agents go on there while it is fetched, so who is at work and what is
+    /// not saved is asked before, not to fetch for nothing, and again in the
+    /// update that takes the checkout.
     pub(super) fn branch_here(
         &mut self,
         folder: PathBuf,
@@ -78,25 +80,27 @@ impl Shell {
         from: StartFrom,
         cx: &mut Context<Self>,
     ) {
-        let unsaved = self.unsaved_there(&folder, cx);
-        let place = place(&folder, cx).ok_or("Its project is not kept here any more");
+        let place = place(&folder, cx);
         let Some(draft) = self.worktree_draft.as_mut() else {
             return;
-        };
-        cx.notify();
-        let place = match (unsaved, place) {
-            (None, Ok(place)) => place,
-            (Some(why), _) => return draft.refuse(why),
-            (None, Err(why)) => return draft.refuse(why),
         };
         draft.start();
         let going = UnderWay::default();
         let flag = going.flag();
         draft.fetching = Some(going);
+        cx.notify();
 
         cx.spawn(async move |shell, cx| {
-            // Taken and let go at once: whether somebody is at work there.
-            let free = crate::checkouts::change(&folder, MAKING, || Ok(()), |(), _| (), cx).await;
+            let top = cx
+                .background_executor()
+                .spawn({
+                    let folder = folder.clone();
+                    async move { top_blocking(&folder) }
+                })
+                .await;
+            let unsaved = |cx: &App| unsaved(&top, cx);
+            // Taken and let go at once: whether it could be taken now.
+            let free = change(&folder, MAKING, unsaved, || Ok(()), |(), _| (), cx).await;
             let settled = match free {
                 Err(why) => Err(why.into()),
                 Ok(()) => {
@@ -109,27 +113,22 @@ impl Shell {
                         .await
                 }
             };
-            let start = shell.update(cx, |shell: &mut Self, cx| {
-                let settled = settled.and_then(|start| match shell.unsaved_there(&folder, cx) {
-                    Some(why) => Err(why.into()),
-                    None => Ok(start),
-                });
-                shell.settled(&flag, settled, cx)
-            });
+            let start = shell.update(cx, |shell: &mut Self, cx| shell.settled(&flag, settled, cx));
             let Ok(Some(start)) = start else {
                 return;
             };
             // Once git is asked it runs to its end, and what it made is
             // recorded whatever became of the window it was asked in.
             let work = move || in_place::switch_blocking(&place, branch, start);
-            let keep = |made: &Made, cx: &mut App| {
-                crate::projects::branch_made(&folder, made, cx);
-                // Every file there may be another now, whoever shows it.
-                for (_, shell) in crate::windows::holding_root(&folder, cx) {
+            let keep = |made: &Made, cx: &mut App| crate::projects::branch_made(made, cx);
+            let done = change(&folder, MAKING, unsaved, work, keep, cx).await;
+            // Whoever shows the folder: any file of it may be another now, one
+            // git stopped partway through included.
+            cx.update(|cx| {
+                for (_, shell) in crate::windows::live(cx) {
                     shell.update(cx, |shell, cx| shell.refresh_worktree(cx));
                 }
-            };
-            let done = crate::checkouts::change(&folder, MAKING, work, keep, cx).await;
+            });
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     shell.branched_here(&folder, done, window, cx)
@@ -157,6 +156,7 @@ impl Shell {
                 branch,
                 start,
                 failed,
+                top: _,
             }) => {
                 self.worktree_draft.take_if(mine);
                 let toast = match failed {

@@ -14,6 +14,7 @@ use crate::connector::Connector;
 use crate::git::branch::{branch_exists_blocking, current_branch_blocking, validate_branch};
 use crate::git::run::read_blocking;
 use crate::git::status::uncommitted_blocking;
+use crate::git::worktree::removal::top_blocking;
 use crate::git::worktree::switch_to_new_blocking;
 use crate::issues::{self, Holder};
 use std::path::{Path, PathBuf};
@@ -24,8 +25,9 @@ use std::sync::atomic::AtomicBool;
 pub struct Place {
     /// Its folder, as its project records it.
     pub folder: PathBuf,
-    /// The file its project's issues are kept in.
-    pub issues: PathBuf,
+    /// The files issues are kept in, of every project here: another may have
+    /// a folder in the same checkout, and a session there.
+    pub issues: Vec<PathBuf>,
     /// Where conversations are kept, each with the folder it ran in.
     pub conversations: PathBuf,
 }
@@ -33,6 +35,8 @@ pub struct Place {
 /// A branch cut in a worktree at hand, and checked out there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Made {
+    /// The top of its checkout, spelled as the folder asked for is.
+    pub top: PathBuf,
     pub branch: String,
     /// What it was cut from.
     pub start: Point,
@@ -56,7 +60,9 @@ pub fn settle_blocking(
 }
 
 /// Cut `branch` at `start` and check it out at `place`. Blocking, and run to
-/// its end once begun; an error means nothing changed there.
+/// its end once begun. On an error the branch there is the one it was; git
+/// stopped in the middle leaves files of `start` behind, which is said and
+/// never cleaned up here.
 pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Made, String> {
     ready_blocking(place, &branch)?;
     let folder = &place.folder;
@@ -73,8 +79,17 @@ pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Ma
             ));
         }
     }
-    let failed = switch_to_new_blocking(folder, &branch, &start.commit)?;
+    let top = top_blocking(folder);
+    let failed = switch_to_new_blocking(folder, &branch, &start.commit).map_err(|why| {
+        // Nothing was uncommitted a moment ago.
+        match uncommitted_blocking(&top).map_or(0, |left| left.len()) {
+            0 => why,
+            1 => format!("git stopped partway and left 1 file changed here, to discard: {why}"),
+            n => format!("git stopped partway and left {n} files changed here, to discard: {why}"),
+        }
+    })?;
     Ok(Made {
+        top,
         branch,
         start,
         failed,
@@ -89,10 +104,17 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
     if branch_exists_blocking(folder, branch)? {
         return Err(format!("{branch} exists already"));
     }
-    // git only warns, and the bisect goes on over the new branch.
-    let bisect = read_blocking(folder, &["rev-parse", "--git-path", "BISECT_LOG"])?;
-    if folder.join(bisect).exists() {
-        return Err("A bisect is under way here: end it first".to_string());
+    // Over a bisect git only warns, and it goes on over the new branch; in a
+    // rebase no branch is checked out, and none can be.
+    for (left, what) in [
+        ("BISECT_LOG", "bisect"),
+        ("rebase-merge", "rebase"),
+        ("rebase-apply", "rebase"),
+    ] {
+        let at = read_blocking(folder, &["rev-parse", "--git-path", left])?;
+        if folder.join(at).exists() {
+            return Err(format!("A {what} is under way here: end it first"));
+        }
     }
     if current_branch_blocking(folder).is_err() {
         return Err(
@@ -124,19 +146,23 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
 /// The issue a session whose conversation ran in the checkout at `top` holds,
 /// that session open or not.
 fn held_blocking(place: &Place, top: &Path) -> Result<Option<u64>, String> {
-    let issues = issues::load_blocking(&place.issues)?;
     let here = |conversation: &str| {
         crate::chat::find_conversation(&place.conversations, conversation)
             .and_then(|(folder, _)| std::fs::canonicalize(folder).ok())
             .is_some_and(|folder| folder.starts_with(top))
     };
-    Ok((issues.listed().into_iter())
-        .find(|issue| {
+    for file in &place.issues {
+        let issues = issues::load_blocking(file)?;
+        let held = issues.listed().into_iter().find(|issue| {
             (issue.held().map(|hold| &hold.by))
                 .and_then(Holder::conversation)
                 .is_some_and(here)
-        })
-        .map(|issue| issue.number()))
+        });
+        if let Some(issue) = held {
+            return Ok(Some(issue.number()));
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(test)]

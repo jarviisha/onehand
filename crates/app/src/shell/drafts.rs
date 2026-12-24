@@ -295,9 +295,12 @@ impl Shell {
     pub fn begin_branch_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let workspace = &self.window.workspace;
         // The branch the chip names, that of the folder on screen; not in an
-        // offloaded one, whose git is its host's to write.
-        let Some(row) = (workspace.active_root()).filter(|r| r.runs_here_in(r.folder_on_screen()))
-        else {
+        // offloaded one, whose git is its host's to write, nor one that is a
+        // task's to name.
+        let Some(row) = (workspace.active_root()).filter(|r| {
+            let folder = r.folder_on_screen();
+            r.runs_here_in(folder) && crate::projects::branch_acts(folder, cx).0
+        }) else {
             return;
         };
         let Some(from) = (workspace.git_on_screen(row)).map(|status| status.branch.clone()) else {
@@ -371,10 +374,14 @@ impl Shell {
                 move || branch::rename_branch_blocking(&folder, &name)
             };
             // Kept whatever became of the window it was asked in.
-            let keep = |was: &String, cx: &mut App| {
-                crate::projects::branch_renamed(&folder, was, &name, cx)
+            let keep = {
+                let (folder, name) = (folder.clone(), name.clone());
+                move |was: &String, cx: &mut App| {
+                    crate::projects::branch_renamed(&folder, was, &name, cx)
+                }
             };
-            let done = crate::checkouts::change(&folder, RENAMING, rename, keep, cx).await;
+            let done =
+                crate::checkouts::change(&folder, RENAMING, |_| None, rename, keep, cx).await;
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     match done {

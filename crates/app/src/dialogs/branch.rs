@@ -33,9 +33,11 @@ const RENAMING_BRANCH: &str = "The branch is being renamed";
 /// fights every keystroke in the field above it or silently stops following it.
 /// What is left for the user to decide is the part the derivation cannot know:
 /// which folder to put it under, and that is a picker rather than a path to
-/// spell out. In a worktree at hand there is no folder to say: what stands
-/// there is what the line says, the branch that stays and what is open. *From* is the branch the new one starts from, on the project's
-/// own until another is picked.
+/// spell out. In a worktree at hand the folder is known, so its line says the
+/// branch that stays there and what is open.
+///
+/// *From* is the branch the new one starts from, on the project's own until
+/// another is picked.
 pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.worktree_branch().clone();
     let Some(draft) = shell.worktree_draft() else {
@@ -56,21 +58,29 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             "Create worktree",
             MAKING_WORKTREE,
         ),
-        Some((folder, was)) => (
+        Some((folder, _)) => (
             "New branch here",
             format!(
-                "Checked out in {}, in place of {was}",
+                "Checked out in {}, the same folder",
                 onehand_core::workspace::label_for(folder)
             ),
             "Create branch",
             MAKING_BRANCH,
         ),
     };
+    // What there stays, and what is open there that does not refuse it.
     let stays = draft.here.as_ref().map(|(folder, was)| {
-        SharedString::from(match shell.open_here(folder, cx).said() {
-            Some(open) => format!("{was} stays as it is · {open} open here"),
-            None => format!("{was} stays as it is"),
-        })
+        let open = shell.open_here(folder, cx);
+        let said = |n: usize, one: &str| match n {
+            0 => String::new(),
+            1 => format!(" · 1 {one} open"),
+            n => format!(" · {n} {one}s open"),
+        };
+        SharedString::from(format!(
+            "{was} stays as it is{}{}",
+            said(open.sessions, "session"),
+            said(open.terminals, "terminal")
+        ))
     });
     let split = stays.is_none();
     let working = busy.then_some(match waits {

@@ -207,6 +207,10 @@ fn the_branch_menu_offers_a_new_branch_where_the_folder_takes_one(cx: &mut gpui:
         cx.update(|cx| {
             let mut project = Project::new(ProjectId::mint(918_001), None, "/r".into());
             (project.worktrees).push(crate::shell::rig::split("/r-x".into(), "x"));
+            (project.worktrees).push(onehand_core::project::Worktree {
+                made_by: onehand_core::project::MadeBy::Run,
+                ..crate::shell::rig::split("/r-run".into(), "run")
+            });
             cx.update_global::<crate::state::Shared, _>(|shared, _| {
                 shared.projects = ProjectsDrive::new(Projects::from_iter([project]), "/d".into());
             });
@@ -221,6 +225,8 @@ fn the_branch_menu_offers_a_new_branch_where_the_folder_takes_one(cx: &mut gpui:
     let there = labels("/r-x", cx);
     assert_eq!(there[1], "New branch here…");
     assert_eq!(there.len(), own.len() + 1);
+    // A task's branch is its own to name.
+    assert_eq!(labels("/r-run", cx), own[1..]);
 }
 
 /// The agent's plan option is the *Plan* chip, not a row of the options list.
