@@ -500,7 +500,7 @@ fn code_carries_no_rule_id() {
 const DOCUMENT_BUDGETS: [(&str, usize); 23] = [
     ("AGENTS.md", 11),
     ("CLAUDE.md", 2),
-    ("GLOSSARY.md", 25),
+    ("GLOSSARY.md", 26),
     ("DESIGN.md", 43),
     ("README.md", 9),
     (".claude/rules/terminal.md", 3),

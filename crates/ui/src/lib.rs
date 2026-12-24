@@ -67,7 +67,7 @@ pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, wa
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
 pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
-pub use diff::{diff_rows, line_counts};
+pub use diff::{LongLine, diff_row, diff_rows, line_counts};
 #[doc(hidden)]
 pub use dock::__private;
 pub use dock::{Dock, DockPanel, Side};
@@ -79,8 +79,8 @@ pub use field::{
 pub use fold_row::{FOLD_ROW_INDENT, FoldRow, fold_row};
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{
-    StatusInk, Tint, chosen_fill, chosen_ink, control_fill, control_fill_of, faint_rule, meta_ink,
-    middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,
+    StatusInk, Tint, change_ink, chosen_fill, chosen_ink, control_fill, control_fill_of,
+    faint_rule, meta_ink, middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,
 };
 pub use layout::{Layout, h_flex, v_flex};
 pub use lead_row::{LeadRow, lead_row};

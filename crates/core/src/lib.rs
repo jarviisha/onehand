@@ -28,6 +28,7 @@ pub mod agent;
 pub mod attachment;
 pub mod base;
 pub mod board;
+pub mod changes;
 pub mod chat;
 pub mod claude_plugins;
 pub mod completion;

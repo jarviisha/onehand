@@ -327,6 +327,62 @@ pub const COMMANDS: &[Command] = &[
         "Issues"
     ),
     command!(
+        "changes_up",
+        "Move to the file above",
+        ["up"],
+        onehand_changes::FileUp,
+        "Changes && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Changes list"
+    ),
+    command!(
+        "changes_down",
+        "Move to the file below",
+        ["down"],
+        onehand_changes::FileDown,
+        "Changes && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Changes list"
+    ),
+    command!(
+        "changes_page_up",
+        "Scroll up a page",
+        ["pageup"],
+        onehand_changes::Scroll {
+            to: onehand_ui::Travel::PageUp
+        },
+        "Changes && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Changes list"
+    ),
+    command!(
+        "changes_page_down",
+        "Scroll down a page",
+        ["pagedown"],
+        onehand_changes::Scroll {
+            to: onehand_ui::Travel::PageDown
+        },
+        "Changes && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Changes list"
+    ),
+    command!(
+        "changes_start",
+        "Go to the start",
+        ["home"],
+        onehand_changes::Scroll {
+            to: onehand_ui::Travel::Start
+        },
+        "Changes && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Changes list"
+    ),
+    command!(
+        "changes_end",
+        "Go to the end",
+        ["end"],
+        onehand_changes::Scroll {
+            to: onehand_ui::Travel::End
+        },
+        "Changes && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Changes list"
+    ),
+    command!(
         "plugin_open",
         "Open the plugin's details",
         ["enter"],
