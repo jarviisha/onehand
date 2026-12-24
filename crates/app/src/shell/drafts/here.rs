@@ -30,11 +30,16 @@ fn unsaved(top: &Path, cx: &App) -> Option<String> {
     }
 }
 
-/// The worktree at `folder`, as core is asked about it, with the issues of
-/// every project kept here.
+/// The worktree at `folder`, as core is asked about it, with the folders and
+/// the issues of every project kept here.
 fn place(folder: &Path, cx: &App) -> Place {
     Place {
         folder: folder.to_path_buf(),
+        folders: Shared::global(cx)
+            .projects
+            .folders_here()
+            .cloned()
+            .collect(),
         issues: (Shared::global(cx).projects.iter())
             .filter_map(|project| Some(onehand_core::board::local(project).ok()?.1))
             .collect(),
@@ -104,7 +109,7 @@ impl Shell {
             let settled = match free {
                 Err(why) => Err(why.into()),
                 Ok(()) => {
-                    let (place, branch, flag) = (place.clone(), branch.clone(), flag.clone());
+                    let (branch, flag) = (branch.clone(), flag.clone());
                     cx.background_executor()
                         .spawn(async move {
                             let forges = crate::features::connectors();
@@ -117,6 +122,8 @@ impl Shell {
             let Ok(Some(start)) = start else {
                 return;
             };
+            // Read again: a project may have taken in a folder meanwhile.
+            let place = cx.update(|cx| self::place(&folder, cx));
             // Once git is asked it runs to its end, and what it made is
             // recorded whatever became of the window it was asked in.
             let work = move || in_place::switch_blocking(&place, branch, start);
@@ -156,7 +163,7 @@ impl Shell {
                 branch,
                 start,
                 failed,
-                top: _,
+                folders: _,
             }) => {
                 self.worktree_draft.take_if(mine);
                 let toast = match failed {
