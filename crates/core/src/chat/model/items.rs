@@ -1,6 +1,6 @@
 use crate::acp::{
-    ElicitKind, ElicitValue, Elicitation, PermissionRequest, PlanEntry, ToolCall, ToolContent,
-    ToolStatus,
+    ElicitKind, ElicitValue, Elicitation, PermissionRequest, Phase, PlanEntry, ToolCall,
+    ToolContent, ToolStatus,
 };
 use crate::attachment::AttachmentSnapshot;
 use crate::Now;
@@ -489,6 +489,13 @@ pub struct Md {
     /// The agent's id for the message this block holds, when it named one.
     /// A block merged from several chunks keeps the latest.
     pub(crate) message: Option<String>,
+    /// What the agent said its messages here are, where it did. One block
+    /// never holds two kinds.
+    pub(crate) phase: Option<Phase>,
+    /// Whether only its kind keeps it apart from the block before it: a reader
+    /// that wants the agent's words as they came takes the two as one. Live
+    /// only, and never saved.
+    pub(crate) goes_on: bool,
 }
 
 impl Md {
@@ -497,6 +504,8 @@ impl Md {
             id: MdId::next(),
             source: s.to_string(),
             message: None,
+            phase: None,
+            goes_on: false,
         }
     }
     pub(crate) fn push(&mut self, s: &str) {
@@ -551,10 +560,10 @@ impl Thought {
 /// footer, so there is one Copy for it rather than one per fragment), and
 /// whether the agent is still at it (Copy stays hidden until it settles).
 ///
-/// **The prose itself is deliberately not here.** Copy wants the paragraph the
-/// turn closes on, and finding it walks the whole answer — paid on every
-/// redraw, for a string that is only read if a button is clicked.
-/// [`Chat::turn_closing`](super::Chat::turn_closing) is that walk, asked for at the click.
+/// **The prose itself is deliberately not here.** Copy wants the whole reply,
+/// and joining it walks every block of it — paid on every redraw, for a string
+/// that is only read if a button is clicked.
+/// [`Chat::reply`](super::Chat::reply) is that walk, asked for at the click.
 pub struct TurnAnswer {
     pub is_last: bool,
     pub is_active: bool,
@@ -563,6 +572,22 @@ pub struct TurnAnswer {
     pub elapsed_secs: Option<u64>,
     /// How the turn ended, read from the notices inside it.
     pub ending: TurnEnding,
+    /// What it has for Copy to hand over. How a turn ended and whether it
+    /// answered are two facts: one that finished can have nothing, and one that
+    /// failed can have said its answer first.
+    pub reply: Reply,
+}
+
+/// What a cycle of the agent's left to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reply {
+    /// Nothing that ends it: it said nothing, or went on working after what it
+    /// said.
+    None,
+    /// Its answer.
+    Answer,
+    /// Words it was still writing as it was stopped or failed.
+    Unfinished,
 }
 
 impl TurnAnswer {
@@ -571,6 +596,9 @@ impl TurnAnswer {
     pub fn closing_line(&self) -> Option<String> {
         let took = crate::duration(self.elapsed_secs?);
         Some(match self.ending {
+            TurnEnding::Finished if self.reply == Reply::None => {
+                format!("Processed in {took} · no final answer")
+            }
             TurnEnding::Finished => format!("Processed in {took}"),
             TurnEnding::Failed => format!("Failed after {took}"),
             TurnEnding::Stopped => format!("Stopped after {took}"),

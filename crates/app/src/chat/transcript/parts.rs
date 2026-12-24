@@ -14,7 +14,7 @@ use gpui::{
     relative, rems,
 };
 use onehand_core::acp::{ToolKind, ToolStatus};
-use onehand_core::chat::TranscriptItemId;
+use onehand_core::chat::{Reply, TranscriptItemId};
 use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -206,20 +206,27 @@ pub(super) fn copy_button(
     })
 }
 
-/// Copy the paragraph `target`'s turn closes on, gathered **when the button is
-/// clicked**: finding it walks the whole answer, and a redraw is not a reason
-/// to do that.
+/// Copy what `target`'s turn left to read, its answer or the words it broke off
+/// in, gathered **when the button is clicked**: finding it walks the whole
+/// answer, and a redraw is not a reason to do that. No button where it left
+/// nothing.
 pub(super) fn copy_turn_button(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
+    reply: Reply,
     cx: &App,
-) -> Action {
+) -> Option<Action> {
+    let tip = match reply {
+        Reply::None => return None,
+        Reply::Answer => "Copy the answer",
+        Reply::Unfinished => "Copy the unfinished reply",
+    };
     let session = session.clone();
-    copy_control("copy-answer", "Copy the closing paragraph", cx).on_click(
-        move |_, _, cx: &mut App| {
-            let closing = session.read(cx).chat().turn_closing(target);
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(closing));
-        },
+    Some(
+        copy_control("copy-answer", tip, cx).on_click(move |_, _, cx: &mut App| {
+            let reply = session.read(cx).chat().reply(target);
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(reply));
+        }),
     )
 }
 

@@ -1,7 +1,8 @@
+use super::cycle::End;
 use super::items::{
     AskItem, ChatItem, NoticeLevel, PermItem, TranscriptItemId, TurnAnswer, UserMsg,
 };
-use super::{Chat, Link, Replay};
+use super::{Chat, Link, Replay, SubagentState};
 use crate::acp::{AcpRequest, Attachment, ElicitOutcome, ToolStatus};
 use crate::attachment::{AttachmentDelivery, AttachmentSnapshot, StagedAttachment};
 
@@ -557,14 +558,15 @@ impl Chat {
         self.touch();
     }
 
-    /// Close the most recent locally-timed turn. A replayed/legacy prompt has
+    /// Close the most recent locally-timed turn, past any prompt the agent put
+    /// inside it itself. A replayed/legacy prompt has
     /// no `sent_at`, so it is deliberately left without a synthetic duration.
     pub(super) fn finish_active_turn(&mut self, completed_at: u64) {
         let Some(ChatItem::User(user)) = self
             .items
             .iter_mut()
             .rev()
-            .find(|item| matches!(item, ChatItem::User(_)))
+            .find(|item| matches!(item, ChatItem::User(user) if user.sent_at.is_some()))
         else {
             return;
         };
@@ -629,46 +631,80 @@ impl Chat {
             ChatItem::Woke(woke) => woke.secs,
             _ => None,
         });
-        let own = matches!(began, Some(ChatItem::Woke(_)));
-        let last_agent = items[cycle.clone()]
+        let end = self.cycle_end(target, &cycle);
+        let items = &items[cycle.clone()];
+        let last_agent = items
             .iter()
             .rposition(|it| matches!(it, ChatItem::Agent(_)))
             .map(|at| cycle.start + at);
+        let (reply, _) = super::cycle::reply(items, end);
         Some(TurnAnswer {
             is_last: last_agent == Some(idx),
-            // The active cycle is the trailing region (nothing begins after it)
-            // while the agent is at work — Copy waits for it to settle.
-            is_active: match target {
-                TranscriptItemId::Live(_) => {
-                    cycle.end == self.items.len() && (self.busy || own && self.writing_by_itself())
-                }
-                TranscriptItemId::History(_) => false,
-                TranscriptItemId::InCard { .. } => self.in_running_turn(target),
-            },
+            is_active: end == End::Running,
             elapsed_secs,
-            ending: ending(&items[cycle]),
+            ending: ending(items),
+            reply,
         })
     }
 
-    /// Every agent block of `target`'s cycle, joined: what its closing
-    /// paragraph is looked for in.
-    pub(super) fn turn_prose(&self, target: TranscriptItemId) -> String {
-        let items = self.list(target);
-        items[Self::cycle_around(items, target.index())]
-            .iter()
-            .filter_map(|it| match it {
-                ChatItem::Agent(md) => Some(md.source.as_str()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("\n\n")
+    /// Whether the agent is at work on the cycle `began` starts and `end` ends:
+    /// the trailing one, with nothing begun after it. Copy waits for it.
+    fn cycle_runs(&self, target: TranscriptItemId, began: Option<&ChatItem>, end: usize) -> bool {
+        match target {
+            TranscriptItemId::Live(_) => {
+                let own = matches!(began, Some(ChatItem::Woke(_)));
+                end == self.items.len() && (self.busy || own && self.writing_by_itself())
+            }
+            TranscriptItemId::History(_) => false,
+            TranscriptItemId::InCard { .. } => self.in_running_turn(target),
+        }
     }
 
-    /// The paragraph `target`'s turn closes on: what the footer's Copy hands
-    /// over. The last words of an answer are its conclusion, the part worth
-    /// pasting somewhere else; the whole reply is still there to select.
-    pub fn turn_closing(&self, target: TranscriptItemId) -> String {
-        last_paragraph(&self.turn_prose(target)).to_string()
+    /// How `target`'s cycle, at `cycle` in its list, ended.
+    fn cycle_end(&self, target: TranscriptItemId, cycle: &std::ops::Range<usize>) -> End {
+        // A subagent's card says how it ended itself.
+        if let TranscriptItemId::InCard { card, .. } = target {
+            return match self.card(card).map(|card| card.state) {
+                Some(SubagentState::Working) => End::Running,
+                Some(SubagentState::Completed) => End::Finished,
+                Some(
+                    SubagentState::Failed | SubagentState::Cancelled | SubagentState::Interrupted,
+                ) => End::Broken,
+                None => End::Unknown,
+            };
+        }
+        let items = self.list(target);
+        let began = cycle.start.checked_sub(1).map(|at| &items[at]);
+        let runs = self.cycle_runs(target, began, cycle.end);
+        super::cycle::end(items, cycle.clone(), runs)
+    }
+
+    /// What Copy at the foot of `target`'s cycle hands over: its whole answer,
+    /// or the words it was still writing when it broke off, as Markdown. What it
+    /// said on the way is not in it.
+    pub fn reply(&self, target: TranscriptItemId) -> String {
+        let items = self.list(target);
+        let cycle = Self::cycle_around(items, target.index());
+        let end = self.cycle_end(target, &cycle);
+        let items = &items[cycle];
+        let mut whole = String::new();
+        let mut before: Option<&str> = None;
+        for at in super::cycle::reply(items, end).1 {
+            let ChatItem::Agent(md) = &items[at] else {
+                continue;
+            };
+            // One message onehand's own line came in the middle of is whole.
+            let message = md.message.as_deref();
+            if !whole.is_empty() && (message.is_none() || message != before) {
+                whole.truncate(whole.trim_end().len());
+                whole.push_str("\n\n");
+                whole.push_str(md.source.trim_start());
+            } else {
+                whole.push_str(&md.source);
+            }
+            before = message;
+        }
+        whole.trim().to_string()
     }
 
     /// The answer to a prompt sent when the transcript held `from` items:
@@ -688,13 +724,17 @@ impl Chat {
         let items = self.items.get(from..).unwrap_or_default();
         let mut parts: Vec<&str> = Vec::new();
         let mut between = None;
+        let mut goes_on = false;
         for (at, item) in items.iter().enumerate().rev() {
             match item {
                 ChatItem::Agent(md) => {
                     if !parts.is_empty() {
-                        parts.push(between.take().unwrap_or("\n\n"));
+                        // Two kinds of message in a row were one block.
+                        let joined = if goes_on { "" } else { "\n\n" };
+                        parts.push(between.take().unwrap_or(joined));
                     }
                     parts.push(&md.source);
+                    goes_on = md.goes_on;
                 }
                 _ if parts.is_empty() => {}
                 ChatItem::Woke(_) => {
@@ -935,14 +975,24 @@ impl Chat {
             .iter()
             .rposition(|item| matches!(item, ChatItem::User(_)))
             .map_or(0, |index| index + 1);
-        let text = self.items[turn..]
-            .iter()
-            .rev()
-            .find_map(|item| match item {
-                ChatItem::Agent(md) => Some(md.source.trim()),
-                _ => None,
-            })
-            .filter(|text| !text.is_empty())?;
+        let said = |item: &ChatItem| matches!(item, ChatItem::Agent(_));
+        let mut parts: Vec<&str> = Vec::new();
+        for item in self.items[turn..].iter().rev().skip_while(|it| !said(it)) {
+            let ChatItem::Agent(md) = item else {
+                break;
+            };
+            parts.push(&md.source);
+            // Two kinds of message in a row are read as the one block they were.
+            if !md.goes_on {
+                break;
+            }
+        }
+        parts.reverse();
+        let text = parts.concat();
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
 
         let total = text.chars().count();
         if total <= max {
@@ -1066,42 +1116,6 @@ impl TurnActivity {
             Self::Approval | Self::Answer => true,
             Self::Connecting | Self::Responding | Self::InStep | Self::Working => false,
         }
-    }
-}
-
-/// The last paragraph of `markdown`: the text after its last blank line, a
-/// blank line inside a fenced block not counting, so an answer ending on code
-/// hands back the whole block rather than its last few lines.
-pub(super) fn last_paragraph(markdown: &str) -> &str {
-    // The fence that opened the block, which only the same fence closes.
-    let mut fence: Option<&str> = None;
-    let mut start = 0;
-    let mut last = "";
-    let mut at = 0;
-    for line in markdown.split_inclusive('\n') {
-        let trimmed = line.trim();
-        for mark in ["```", "~~~"] {
-            if trimmed.starts_with(mark) {
-                match fence {
-                    None => fence = Some(mark),
-                    Some(open) if open == mark => fence = None,
-                    Some(_) => {}
-                }
-            }
-        }
-        let end = at + line.len();
-        if trimmed.is_empty() && fence.is_none() {
-            let paragraph = markdown[start..at].trim();
-            if !paragraph.is_empty() {
-                last = paragraph;
-            }
-            start = end;
-        }
-        at = end;
-    }
-    match markdown[start..].trim() {
-        "" => last,
-        tail => tail,
     }
 }
 

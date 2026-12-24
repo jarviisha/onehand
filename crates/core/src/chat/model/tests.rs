@@ -184,27 +184,6 @@ fn a_thought_runs_then_settles() {
     assert!(!running(&chat), "and settles once the answer starts");
 }
 
-/// The paragraph the footer copies is the turn's last, a blank line inside
-/// a fenced block not ending one.
-#[test]
-fn the_closing_paragraph_is_the_last_one() {
-    use super::turn::last_paragraph;
-    assert_eq!(last_paragraph("one\n\ntwo\nlines\n"), "two\nlines");
-    assert_eq!(last_paragraph("only"), "only");
-    assert_eq!(last_paragraph("a\n\nb\n\n\n"), "b");
-    assert_eq!(
-        last_paragraph("a\n\n```rust\nx\n\ny\n```"),
-        "```rust\nx\n\ny\n```"
-    );
-    let mut chat = Chat::default();
-    chat.push_user("go".into(), Vec::new(), crate::chat::store::now_secs());
-    chat.apply(AcpEvent::AgentChunk {
-        text: "First.\n\nThen this.".into(),
-        message: None,
-    });
-    assert_eq!(chat.turn_closing(TranscriptItemId::Live(1)), "Then this.");
-}
-
 /// **A failure opens itself**, as it happens: arriving failed, or breaking
 /// mid-turn. That the reader can still shut it is the front end's, which
 /// keeps the reader's choice above this.
@@ -338,6 +317,17 @@ fn only_the_last_turn_is_the_running_one() {
     assert!(!chat.in_running_turn(TranscriptItemId::History(3)));
 }
 
+fn ran(id: &str) -> ChatItem {
+    ChatItem::Tool(ToolItem::new(ToolCall {
+        id: id.into(),
+        title: "cargo test".into(),
+        description: None,
+        kind: crate::acp::ToolKind::Execute,
+        status: ToolStatus::Completed,
+        content: Vec::new(),
+    }))
+}
+
 #[test]
 fn turn_answer_combines_a_turn_and_marks_the_last_block() {
     // A turn split across a tool: two agent blocks bracketing one tool call.
@@ -347,20 +337,13 @@ fn turn_answer_combines_a_turn_and_marks_the_last_block() {
     user.completed_at = Some(112);
     chat.items.push(ChatItem::User(user));
     chat.items.push(ChatItem::Agent(Md::parse("first")));
-    chat.items.push(ChatItem::notice("a tool ran"));
+    chat.items.push(ran("t1"));
     chat.items.push(ChatItem::Agent(Md::parse("second")));
 
-    // Copy from either block takes the whole turn, not the fragment…
+    // Copy hands over the answer, not what was said on the way to it…
     let a = chat.turn_answer(TranscriptItemId::Live(1)).unwrap();
     let b = chat.turn_answer(TranscriptItemId::Live(3)).unwrap();
-    assert_eq!(
-        chat.turn_prose(TranscriptItemId::Live(1)),
-        "first\n\nsecond"
-    );
-    assert_eq!(
-        chat.turn_prose(TranscriptItemId::Live(3)),
-        "first\n\nsecond"
-    );
+    assert_eq!(chat.reply(TranscriptItemId::Live(3)), "second");
     // …but only the trailing block is the turn's last (one Copy per turn).
     assert!(!a.is_last);
     assert!(b.is_last);
@@ -508,7 +491,7 @@ fn history_turns_keep_label_and_copy_metadata() {
     chat.history
         .push(ChatItem::User(UserMsg::text("old prompt")));
     chat.history.push(ChatItem::Agent(Md::parse("first")));
-    chat.history.push(ChatItem::notice("tool finished"));
+    chat.history.push(ran("t1"));
     chat.history.push(ChatItem::Agent(Md::parse("second")));
 
     let first = chat.turn_answer(TranscriptItemId::History(1)).unwrap();
@@ -517,8 +500,8 @@ fn history_turns_keep_label_and_copy_metadata() {
     assert!(last.is_last);
     assert!(!last.is_active);
     assert_eq!(
-        chat.turn_prose(TranscriptItemId::History(3)),
-        "first\n\nsecond",
+        chat.reply(TranscriptItemId::History(3)),
+        "second",
         "a resumed turn copies out of history, not out of the live tail"
     );
 }
@@ -2546,17 +2529,6 @@ fn a_cancelled_subagent_stops_its_steps() {
     }
 }
 
-/// A fence of the other kind inside a code block is code, not the block's end,
-/// so the closing paragraph is still the whole block.
-#[test]
-fn the_closing_paragraph_keeps_a_block_whole_across_another_fence() {
-    let md = "Intro.\n\n```\n~~~\n\nstill code\n```";
-    assert_eq!(
-        super::turn::last_paragraph(md),
-        "```\n~~~\n\nstill code\n```"
-    );
-}
-
 /// A thought live when the adapter dies is over, so it stops reading as
 /// running and closes like any finished one.
 #[test]
@@ -2982,7 +2954,7 @@ fn a_merged_answer_keeps_its_latest_id() {
     chat.push_user("go".into(), Vec::new(), crate::chat::store::now_secs());
     let chunk = |text: &str, message: Option<&str>| AcpEvent::AgentChunk {
         text: text.into(),
-        message: message.map(String::from),
+        message: message.map(crate::acp::Message::from),
     };
     chat.apply(chunk("a", Some("m1")));
     chat.apply(chunk("b", Some("m2")));

@@ -638,6 +638,12 @@ minor bump may break any of them.
 
 ### Fixed
 
+- *Copy* at the foot of a turn hands over the whole answer, not its last paragraph. A turn that was
+  stopped, cut short or failed while the agent was writing offers the unfinished words, and says so. One
+  that ended on work, with no words after it, offers nothing and says *no final answer*. Where the
+  agent marks its answer, as Codex does, that mark decides.
+- A turn that was stopped or failed still says so after a resume that replays the conversation, and
+  keeps its length.
 - What an agent says by itself after its turn has ended, answering a background command, no longer
   takes *Copy* and the length off the answer before it, nor changes that turn's plan. It is kept as a
   stretch of its own, with its own, and still is after a restart or a resume. An earlier build skips

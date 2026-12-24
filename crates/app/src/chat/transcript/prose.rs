@@ -12,7 +12,7 @@ use gpui::{
     App, ClickEvent, Entity, HighlightStyle, IntoElement, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
-use onehand_core::chat::{Md, Thought, TranscriptItemId, TurnAnswer};
+use onehand_core::chat::{Md, Reply, Thought, TranscriptItemId, TurnAnswer};
 use onehand_ui::Layout;
 use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
@@ -38,7 +38,8 @@ pub(super) fn agent(
     let footer = turn
         .as_ref()
         .filter(|t| t.is_last && !t.is_active)
-        .map(TurnAnswer::closing_line);
+        .map(|t| (t.reply, t.closing_line()))
+        .filter(|(reply, closing)| *reply != Reply::None || closing.is_some());
 
     div()
         .v_flex()
@@ -49,14 +50,14 @@ pub(super) fn agent(
         // appears under it is one nobody finds who was not already reaching
         // for it, and a footer that appears pushes the conversation down by
         // its own height as the reader crosses the answer.
-        .children(footer.map(|closing| {
+        .children(footer.map(|(reply, closing)| {
             div()
                 .h_flex()
                 .items_center()
                 .gap_2()
                 .text_xs()
                 .text_color(cx.palette().muted_foreground)
-                .child(copy_turn_button(session, target, cx))
+                .children(copy_turn_button(session, target, reply, cx))
                 .children(closing)
         }))
 }
