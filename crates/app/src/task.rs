@@ -636,6 +636,11 @@ pub(crate) fn holder_at(place: &std::path::Path, except: Option<&str>, cx: &App)
     t.task(holder).map(|task| task.brief().title.clone())
 }
 
+/// What onehand is doing to the checkout `folder` may be in, while it is.
+pub(crate) fn changing<'a>(folder: &std::path::Path, cx: &'a App) -> Option<&'a str> {
+    cx.try_global::<Tasks>()?.drive.changing(folder)
+}
+
 /// A person pressed Stop on task `id`, whatever it is doing: a queued one is
 /// called off, and a run under way is stopped.
 pub(crate) fn stop_task(id: &str, cx: &mut App) {

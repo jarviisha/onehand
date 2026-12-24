@@ -2166,3 +2166,54 @@ fn a_tools_first_prompt_waits_for_the_level() {
     });
     assert!(said, "the session says why");
 }
+
+// onehand changing the checkout.
+
+const RENAMED: &str = "the branch is being renamed";
+
+fn change(drive: &mut Front, what: Option<&str>) {
+    let fx = drive.drive.checkout_changing(what, now());
+    drive.take(&fx);
+}
+
+/// **Nobody's prompt goes while the checkout is being changed**, each told
+/// why, a retry too; and the turn before it is not lost to one.
+#[test]
+fn a_changing_checkout_takes_no_prompt() {
+    let (mut drive, mut rx) = connected();
+    change(&mut drive, Some(RENAMED));
+    let wait = SubmitBlock::Waiting(format!("Wait a moment: {RENAMED}"));
+    for origin in [Origin::Person, Origin::Remote, Origin::Tools, Origin::Issue] {
+        let (intake, _) = drive.prompt("go", &[], origin, Code::Here);
+        let refused = Intake::Refused(Refusal::Blocked(wait.clone()));
+        assert_eq!(intake, refused, "{origin:?}");
+    }
+    assert!(sent(&mut rx).is_none());
+    // *Retry* and *Continue* say so before they are pressed.
+    assert_eq!(drive.carrying_on_waits(), Some(wait));
+    change(&mut drive, None);
+    assert_eq!(drive.carrying_on_waits(), None);
+}
+
+/// **What onehand sends by itself is kept, never dropped**: a first prompt,
+/// then the notes, go once the change is over.
+#[test]
+fn what_was_kept_goes_once_the_change_is_over() {
+    let (mut drive, mut rx) = connected();
+    change(&mut drive, Some(RENAMED));
+    assert_eq!(
+        drive.prompt_when_up("first", Origin::Person).0,
+        Intake::Held
+    );
+    drive.tell_agent("onehand: worker a ended turn 1.");
+    feed(&mut drive, chunk("hello"));
+    assert!(sent(&mut rx).is_none(), "nothing goes meanwhile");
+    change(&mut drive, None);
+    assert_eq!(sent(&mut rx).as_deref(), Some("first"));
+    assert!(sent(&mut rx).is_none(), "the note waits for that turn");
+    feed(&mut drive, turn_ends());
+    assert_eq!(
+        sent(&mut rx).as_deref(),
+        Some("onehand: worker a ended turn 1.")
+    );
+}

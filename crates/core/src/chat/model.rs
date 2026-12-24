@@ -267,6 +267,9 @@ pub struct Chat {
     /// What the agent is doing by itself between turns, as far as its reports
     /// let onehand tell.
     own_cycle: background::OwnCycle,
+    /// What onehand is doing to the checkout the agent works in, while it is:
+    /// no prompt goes meanwhile.
+    pub(crate) changing: Option<String>,
     /// How many times the transcript has changed, counting from zero.
     ///
     /// A front end derives expensive things from a transcript -- a run layout,

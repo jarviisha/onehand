@@ -169,6 +169,26 @@ fn facts(intake: Option<Intake>) -> Facts {
     }
 }
 
+/// **A worker whose checkout onehand is changing is waited for**, not torn
+/// down with the worktree cut for it: its prompt goes once that is over.
+#[test]
+fn a_worker_up_while_its_checkout_is_changed_waits() {
+    let mut drive = lead_on();
+    up(&mut drive);
+    let mut chat = connected();
+    chat.changing = Some("the branch is being renamed".into());
+    let mut woke = |chat: &Chat| {
+        shown(&drive.handle(Input::Woke {
+            uid: 7,
+            chat: Some(chat),
+            lead_here: true,
+        }))
+    };
+    assert!(woke(&chat).is_empty());
+    chat.changing = None;
+    assert_eq!(woke(&chat), [r#"Begin 7 Some("go")"#]);
+}
+
 /// A worker comes up: its first prompt goes, then the relation is written
 /// and the open answered with what it runs with.
 #[test]
@@ -2489,6 +2509,25 @@ fn a_queued_turn_kept_from_a_looser_agent_says_why() {
     assert!(
         fx.iter()
             .any(|e| e.contains("Bypass") && e.starts_with("Note")),
+        "{fx:?}"
+    );
+}
+
+/// So is one that came as onehand was changing the worker's checkout, so its
+/// lead knows to send it again.
+#[test]
+fn a_turn_met_by_a_change_of_the_checkout_says_why() {
+    use crate::chat::drive::Refusal;
+    use crate::chat::SubmitBlock;
+    let mut drive = lead_on();
+    let chat = busy_worker(&mut drive);
+    queue(&mut drive, &chat, 2, When::Queue);
+    said_over(&mut drive, 7, "c7", 1, true);
+    let why = Refusal::Blocked(SubmitBlock::Waiting("Wait a moment: renaming".into()));
+    let went = Some((Intake::Refused(why), 1));
+    let fx = shown(&turn_sent(&mut drive, 7, 2, went));
+    assert!(
+        fx.iter().any(|e| e.contains("Wait a moment: renaming")),
         "{fx:?}"
     );
 }

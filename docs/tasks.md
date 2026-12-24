@@ -202,7 +202,7 @@ A task holds its runs, a run its step visits: `Task` in `crates/core/src/task.rs
 
 ### The life of a task
 
-Code: `crates/app/src/task/place.rs`, `crates/core/src/task/tasks.rs`, `crates/core/src/task/tasks/place.rs`, `crates/core/src/task/queue.rs`
+Code: `crates/app/src/task/place.rs`, `crates/app/src/checkouts.rs`, `crates/core/src/task/tasks.rs`, `crates/core/src/task/queue.rs`
 
 ```mermaid
 stateDiagram-v2
@@ -226,25 +226,28 @@ stateDiagram-v2
 queue**, Resume and Retry included; *Queued* finding the place free moves straight on, unseen.
 **Stop on a queued row calls off that start only**: a resume or retry goes back to *Ended*, its
 earlier run untouched; a task that never ran a step goes to *Finished*, stopped by a person, with no
-empty run. A task that ended but still holds its place has nothing to stop and offers no *Stop*.
+empty run. An ended task holding its place offers no *Stop*.
 
 **Queued, Running and Waiting hold the place; Ended and Finished do not.** A run gives its place up
-only once its agent's turn is over (or its agent or session goes, or thirty seconds pass) and its
+only once its agent's turn is over (or its agent or session goes, or 30 seconds pass) and its
 command's process group has exited, never when Stop is pressed. **A place is the checkout git
 sees**: the repository's canonical top level, symlinks resolved, or a folder's own canonical path
-outside git, so two projects in one checkout share it. Every task holds its place, a check
-included; a plain session holds none. A task whose window or folder is gone when its turn comes
-stays interrupted, and the place passes on.
+outside git, so two projects in one checkout share it. A check holds one too, a plain session
+none. A task whose window or folder is gone when its turn comes stays interrupted, and the
+place passes on.
+
+**onehand changes no checkout somebody works in**: *Rename branch…* is refused while a task holds
+the place or a session's agent works there; until it is done tasks queue for it and its sessions
+send no prompt.
 
 **A task waiting for room still holds its place.** It sits under *Running* (*Waiting for room at
 <step>*, in its row and its session's notes), its budget paused, and goes on first in, first out
 when room frees ([workflows.md](workflows.md#the-engine)).
 
 **After a restart nothing starts by itself**: a running or queued task comes back interrupted,
-under *Needs attention*, waiting for Resume. A board's page offers *Resume all* while one of its
-tasks is cut off: each resumes, oldest started first, as team places free, after runs waiting to
-come back and before new starts; one resumed by hand meanwhile is skipped. Pressed again, it adds
-only what is not queued yet, and refuses when all are.
+for Resume. A board's page offers *Resume all* while one of its tasks is cut off: each resumes,
+oldest first, as team places free, after runs waiting to come back and before new starts; one
+resumed by hand is skipped. Pressed again, it adds what is not queued yet, and refuses when all are.
 
 ### Retry and Resume
 
@@ -296,30 +299,29 @@ check command, the timeout (*no limit* for `none`) and the workflow's version; o
 otherwise for says what they say, in the warning ink, and that *Retry with current settings* runs
 it. Enter retries as *Retry* does.
 
-**Retry with current settings** is a second action, never a change to *Retry*, which means only "as
-the last run was". It runs **the task's own workflow, by id, at the version on offer now**, with the
-rest from where a new task takes it: the first agent configured, the workflow's own timeout and
-mode, the project's check command. Its dialog says first what changes (*Agent: Codex → Claude
+**Retry with current settings** is a second action beside *Retry*, which means "as the last run
+was". It runs **the task's own workflow, by id, at the version on offer**, with the rest
+from where a new task takes it: the first agent configured, the workflow's own timeout and
+mode, the project's check command. Its dialog says what changes (*Agent: Codex → Claude
 Code*, a line each, or *Nothing differs from the last run's configuration.*), where it starts and
 why, and what its preflight (judged as a new start, validation included) found. A workflow whose
-id is no longer on offer, or no longer validates, blocks. A timed-out run is offered it as a way out when the
-timeout it would run with now differs.
+id is no longer on offer, or no longer validates, blocks. A timed-out run
+is offered it when the timeout it would run with now differs.
 
 **Where it starts is the earlier of** the carry-over start for the version it runs and **the first
 command step before it whose command changes** (its own, or the check command when it names none).
 Not the last: in `Implement → Verify (project check) → Package (own command) → Push`, a changed
-project check starts at Verify, since starting at Package would push work the new check never ran
-on. A changed agent, mode or timeout moves no start. On changed work the start is held as for
-*Retry*.
+project check starts at Verify, since Package would push work the new check never ran
+on. A changed agent, mode or timeout moves no start. On changed work it is held as for *Retry*.
 
 **The dialog has a step menu**, *From …*, listing the first step up to where the retry would start,
-defaulting to that start, or to the first step when the last run got to the end. The description
+defaulting to that start, or the first step when the last run got to the end. The description
 says where the pick starts, why, and how many answers it carries; only steps before it carry.
 
 **Retry with current text** is offered on an issue that reads otherwise than the brief of the task
 holding it, once that task is not at work (the issue's facts line and row say *Changed since its
 task started*): a new run from the first step on what the issue reads now, the issue taken for it
-whatever its state. The task is named by that text from then on.
+whatever its state. The task is named by that text since.
 
 ## On disk
 

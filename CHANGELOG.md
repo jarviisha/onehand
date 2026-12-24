@@ -633,6 +633,9 @@ minor bump may break any of them.
 
 ### Fixed
 
+- *Rename branch…* is refused while an agent or a task works in that checkout, naming it, where it
+  used to change the branch under them. While a branch is being renamed, a prompt to a session there
+  stays in the composer, and a task waits for its place.
 - *Finish work* finds the pull request of an issue renamed since its worktree was cut, or worked on a
   branch of any name: the worktree keeps which issue its branch was cut for, and *Rename branch…*
   keeps that with it. A branch that only reads like the issue's title is no longer linked by itself:

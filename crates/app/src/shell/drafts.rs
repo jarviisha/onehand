@@ -9,6 +9,9 @@ use onehand_core::workspace::{self};
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
+/// What *Rename branch* does to its checkout, as whoever meets it is told.
+const RENAMING: &str = "the branch is being renamed";
+
 /// A worktree being set up: which project is being split, where its second
 /// checkout goes, and how the last attempt went.
 ///
@@ -342,18 +345,14 @@ impl Shell {
         cx.notify();
 
         cx.spawn(async move |shell, cx| {
-            let done = {
+            let rename = {
                 let (root, name) = (root.clone(), name.clone());
-                cx.background_executor()
-                    .spawn(async move { branch::rename_branch_blocking(&root, &name) })
-                    .await
+                move || branch::rename_branch_blocking(&root, &name)
             };
             // Kept whatever became of the window it was asked in.
-            if let Ok(was) = &done {
-                gpui::AsyncApp::update(cx, |cx| {
-                    crate::projects::branch_renamed(&root, was, &name, cx)
-                });
-            }
+            let keep =
+                |was: &String, cx: &mut App| crate::projects::branch_renamed(&root, was, &name, cx);
+            let done = crate::checkouts::change(&root, RENAMING, rename, keep, cx).await;
             shell
                 .update_in(cx, |shell: &mut Self, window, cx| {
                     match done {
