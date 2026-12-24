@@ -133,7 +133,7 @@ impl ChatPane {
         let busy = self
             .page_drafts
             .get(root)
-            .and_then(|kept| kept.busy.clone());
+            .and_then(|kept| Some(kept.busy.clone()?.said));
         let (show_at, read_at, drop_at) =
             (root.to_path_buf(), root.to_path_buf(), root.to_path_buf());
         Some(
@@ -233,7 +233,7 @@ impl ChatPane {
 
     /// What `root`'s page says is under way.
     pub(crate) fn page_says(&self, root: &Path) -> Option<String> {
-        self.page_drafts.get(root)?.busy.clone()
+        Some(self.page_drafts.get(root)?.busy.clone()?.said)
     }
 }
 

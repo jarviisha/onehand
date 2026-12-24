@@ -91,6 +91,60 @@ pub fn head_blocking(dir: &Path) -> Result<String, String> {
     read_blocking(dir, &["rev-parse", "HEAD"])
 }
 
+/// The branches the repository at `root` keeps of its remotes, each with its
+/// remote, the latest commit first; its own branches, with none, when it
+/// keeps no remote's. Blocking.
+pub fn branches_blocking(root: &Path) -> Result<Vec<(Option<String>, String)>, String> {
+    let list = |under: &str| {
+        // A ref standing for another, as `origin/HEAD`, says which.
+        let format = "--format=%(symref)%09%(refname)";
+        let sort = "--sort=-committerdate";
+        read_blocking(root, &["for-each-ref", sort, format, under])
+    };
+    let remotes = read_blocking(root, &["remote"])?;
+    let of_remotes: Vec<_> = (list("refs/remotes")?.lines())
+        // The first line lost its leading tab to the trim.
+        .map(|line| line.strip_prefix('\t').unwrap_or(line))
+        .filter(|line| !line.contains('\t'))
+        .filter_map(|line| {
+            let name = line.strip_prefix("refs/remotes/")?;
+            // A remote's name may hold a `/` of its own.
+            (remotes.lines())
+                .filter_map(|remote| Some((remote, name.strip_prefix(remote)?.strip_prefix('/')?)))
+                .max_by_key(|(remote, _)| remote.len())
+                .map(|(remote, branch)| (Some(remote.to_string()), branch.to_string()))
+        })
+        .collect();
+    if !of_remotes.is_empty() {
+        return Ok(of_remotes);
+    }
+    Ok((list("refs/heads")?.lines())
+        .filter_map(|line| line.trim_start().strip_prefix("refs/heads/"))
+        .map(|branch| (None, branch.to_string()))
+        .collect())
+}
+
+/// The commit `name` stands for at `root`: its name, its short name, and when
+/// it was made, in seconds since the epoch. Blocking.
+pub(crate) fn commit_blocking(root: &Path, name: &str) -> Result<(String, String, u64), String> {
+    let commit = format!("{name}^{{commit}}");
+    let said = "--format=%H %h %ct";
+    let said = read_blocking(
+        root,
+        &["log", "-1", "--no-show-signature", said, &commit, "--"],
+    )?;
+    let mut said = said.split(' ');
+    let read = (
+        said.next(),
+        said.next(),
+        said.next().and_then(|at| at.parse().ok()),
+    );
+    match read {
+        (Some(commit), Some(short), Some(made)) => Ok((commit.into(), short.into(), made)),
+        (_, _, _) => Err(format!("git named no commit for {name}")),
+    }
+}
+
 /// How many commits the checkout at `dir` has that `base` does not — what a run
 /// with no pull request to open left behind.
 pub fn commits_since_blocking(dir: &Path, base: &str) -> Result<u64, String> {
@@ -166,14 +220,19 @@ pub fn branch_commits_blocking(
 /// for the same reason -- "a branch named x already exists" and "cannot rename
 /// a detached HEAD" are sentences worth showing, and nothing here could write
 /// them better.
-pub fn rename_branch_blocking(root: &Path, name: &str) -> Result<(), String> {
+///
+/// Answers the name it had, read here and handed to git, so the branch renamed
+/// is the one named whatever was checked out when it was last looked at.
+pub fn rename_branch_blocking(root: &Path, name: &str) -> Result<String, String> {
     validate_branch(name).map_err(str::to_string)?;
-    let out = output_within(act(root).args(["branch", "-m", name]), LOCAL_LIMIT)
-        .map_err(|err| format!("git branch {err}"))?;
+    let from = current_branch_blocking(root).ok();
+    let mut rename = act(root);
+    rename.args(["branch", "-m"]).args(&from).arg(name);
+    let out = output_within(&mut rename, LOCAL_LIMIT).map_err(|err| format!("git branch {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));
     }
-    Ok(())
+    Ok(from.unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -311,7 +370,7 @@ mod tests {
         git(&repo, &["add", "a.txt"]);
         git(&repo, &["commit", "-qm", "one"]);
 
-        rename_branch_blocking(&repo, "trunk").unwrap();
+        assert_eq!(rename_branch_blocking(&repo, "trunk").unwrap(), "main");
         assert_eq!(head(&repo), "trunk");
 
         // A name the branch rule refuses never reaches git.

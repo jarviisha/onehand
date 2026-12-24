@@ -339,7 +339,7 @@ fn cut_short(
         // Still while the agent is owed the conversation: it would go
         // without it.
         let waits = session.read(cx).chat().carrying_on_waits();
-        let why = waits.then(|| onehand_core::chat::SubmitBlock::HandoffOwed.hint());
+        let why = waits.map(|why| why.hint());
         let session = session.clone();
         crate::controls::action("continue-after-limit")
             .secondary()

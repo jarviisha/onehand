@@ -266,7 +266,7 @@ impl Pressed {
             finished: doing.finished.clone(),
             stands_on: doing.stands_on().map(|pull| pull.url.clone()),
             found: match doing.work.pull.as_ref().and_then(|on| on.looked.as_ref()) {
-                Some(Lookup::Several(found)) => found.clone(),
+                Some(Lookup::Offered(found)) => found.clone(),
                 Some(Lookup::None | Lookup::One(_) | Lookup::Failed(_)) | None => Vec::new(),
             },
             // The one it stands on before the one its task's run kept, which

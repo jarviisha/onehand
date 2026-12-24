@@ -24,6 +24,7 @@ fn healthy() -> Facts {
         step_agents: Vec::new(),
         has_check: true,
         in_git: true,
+        no_base: false,
         forge: Some(Forge {
             name: "GitHub".into(),
             account: Some(Ok("me".into())),
@@ -236,12 +237,18 @@ fn plain() -> Facts {
 }
 
 #[test]
-fn a_new_run_on_a_worktree_says_head_and_one_outside_git_blocks() {
-    let facts = plain();
-    let base = found(Kind::NewRun, &facts, About::Base).unwrap();
-    assert!(base.text.contains("`HEAD`"));
+fn a_new_run_on_a_worktree_blocks_with_no_base_and_outside_git() {
+    assert_eq!(found(Kind::NewRun, &plain(), About::Base), None);
+    let no_base = Facts {
+        no_base: true,
+        ..plain()
+    };
+    assert!(found(Kind::NewRun, &no_base, About::Base).unwrap().blocks);
+    // A retry works on the branch it has.
+    assert_eq!(found(Kind::Retry, &no_base, About::Base), None);
     let outside = Facts {
         in_git: false,
+        no_base: true,
         ..plain()
     };
     assert!(found(Kind::NewRun, &outside, About::Place).unwrap().blocks);

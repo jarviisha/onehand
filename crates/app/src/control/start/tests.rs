@@ -249,3 +249,57 @@ fn a_start_refused_after_the_take_gives_the_issue_back(cx: &mut TestAppContext) 
     until(cx, |_| taken() && holder(&file).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Off screen a run on a worktree starts from the project's base, never the
+/// branch its folder stands on, and with none it is refused.
+#[gpui::test]
+fn a_start_off_screen_is_cut_from_the_projects_base(cx: &mut TestAppContext) {
+    use crate::shell::rig;
+    use onehand_core::project::{Project, ProjectId};
+    let dir = folder("off-base");
+    let (handle, shell, cx) = shell(cx, dir.join("tasks"), vec![rig::nowhere()]);
+    let (main, _) = rig::repo_with_worktree(&dir);
+    rig::git(&main, &["checkout", "-q", "-b", "feat/x"]);
+    rig::git(&main, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    let project = Project::new(ProjectId::mint(915_020), None, main.clone());
+    rig::keep_projects(handle, &shell, vec![project.clone()], cx);
+    let start = |cx: &mut gpui::VisualTestContext| {
+        let mut given = starting(main.clone(), Origin::Tool);
+        given.template = crate::dialogs::tests::on_a_worktree();
+        let shell = shell.clone();
+        let window = handle;
+        let task =
+            cx.update(|_, cx| cx.spawn(async move |cx| start_task(window, shell, given, cx).await));
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if task.is_ready() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        cx.foreground_executor().block_test(task)
+    };
+    let (_, placed) = start(cx).unwrap();
+    assert!(
+        matches!(&placed, Placed::Refused(why) if why.contains("No base branch")),
+        "{placed:?}"
+    );
+    cx.update(|_, cx| {
+        let base = onehand_core::base::Base {
+            remote: None,
+            branch: "main".into(),
+        };
+        crate::projects::set_base(&main, Some(base), cx)
+    });
+    let _ = start(cx).unwrap();
+    let cut = cx.update(|_, cx| crate::projects::of(&main, cx).unwrap().worktrees.pop());
+    let cut = cut.expect("its worktree recorded");
+    assert_eq!(cut.from.as_deref(), Some("main"));
+    let head = onehand_core::git::branch::head_blocking(&cut.path).unwrap();
+    assert_eq!(cut.start.as_deref(), Some(head.as_str()));
+    assert_ne!(
+        head,
+        onehand_core::git::branch::head_blocking(&main).unwrap()
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

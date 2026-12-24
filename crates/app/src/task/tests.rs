@@ -80,6 +80,7 @@ fn setup(dir: &Path) -> Setup {
         plan: None,
         mode: None,
         forge: None,
+        into: None,
     }
 }
 
