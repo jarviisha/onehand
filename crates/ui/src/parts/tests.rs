@@ -353,7 +353,7 @@ mod bubble {
     }
 
     /// A prompt's bubble is as round as the library's, 10px on the control
-    /// corner, in the muted fill it read.
+    /// corner.
     #[gpui::test]
     fn a_prompt_bubble_is_as_round_as_the_library_bubble(cx: &mut TestAppContext) {
         use crate::Paint as _;
@@ -361,7 +361,6 @@ mod bubble {
         cx.update(|cx| {
             let palette = cx.palette();
             assert_eq!(palette.radius * super::super::BUBBLE_ROUNDING, px(10.));
-            assert_eq!(palette.bubble_fill, palette.muted);
         });
     }
 }

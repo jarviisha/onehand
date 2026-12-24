@@ -9,7 +9,7 @@ use crate::chat::session::ChatSession;
 use crate::tokens::LEADING;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, ClickEvent, Entity, HighlightStyle, IntoElement, ParentElement,
+    App, ClickEvent, Entity, HighlightStyle, Hsla, IntoElement, ParentElement,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
 };
 use onehand_core::chat::{Md, Reply, Thought, TranscriptItemId, TurnAnswer};
@@ -40,12 +40,13 @@ pub(super) fn agent(
         .filter(|t| t.is_last && !t.is_active)
         .map(|t| (t.reply, t.closing_line()))
         .filter(|(reply, closing)| *reply != Reply::None || closing.is_some());
+    let ink = words_ink(target, turn.as_ref().is_some_and(|t| t.progress), cx);
 
     div()
         .v_flex()
         .gap_2()
         .w_full()
-        .child(md_view(session, md, window, cx))
+        .child(md_view(session, md, ink, window, cx))
         // **Always drawn, not waiting for the pointer**: a control that
         // appears under it is one nobody finds who was not already reaching
         // for it, and a footer that appears pushes the conversation down by
@@ -62,7 +63,20 @@ pub(super) fn agent(
         }))
 }
 
-/// The parsed markdown for `md`.
+/// The ink of the agent's words: its answer and its latest stand out, and what
+/// it said on the way steps back in place once work follows. A subagent's float
+/// holds one errand's record, and reads evenly.
+pub(super) fn words_ink(target: TranscriptItemId, progress: bool, cx: &App) -> Hsla {
+    let palette = cx.palette();
+    match (target, progress) {
+        (TranscriptItemId::InCard { .. }, _) => palette.foreground,
+        (_, true) => palette.muted_foreground,
+        (_, false) => palette.said,
+    }
+}
+
+/// The parsed markdown for `md`, its words in `ink`; code and tables keep the
+/// content's.
 ///
 /// Falls back to the raw source rather than rendering nothing: a block the
 /// cache has not seen is a bug, but a *silent* one would be a transcript with
@@ -70,12 +84,16 @@ pub(super) fn agent(
 pub(super) fn md_view(
     session: &Entity<ChatSession>,
     md: &Md,
+    ink: Hsla,
     window: &Window,
     cx: &App,
 ) -> impl IntoElement + use<> {
     match session.read(cx).md_view(md) {
         Some(state) => onehand_ui::markdown_view(state)
             .selectable(true)
+            // On the view itself, which sets an ink of its own over one it
+            // would inherit.
+            .text_color(ink)
             .style(prose_style(window, cx))
             // **The language, beside the copy**, in the one corner the
             // renderer opens on a block.
@@ -133,7 +151,10 @@ pub(super) fn md_view(
                     )
             })
             .into_any_element(),
-        None => div().child(md.source.clone()).into_any_element(),
+        None => div()
+            .text_color(ink)
+            .child(md.source.clone())
+            .into_any_element(),
     }
 }
 
@@ -173,6 +194,7 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> MarkdownStyle {
                 .p(CODE_BLOCK_PAD)
                 .rounded(cx.palette().radius_lg)
                 .bg(cx.palette().muted)
+                .text_color(cx.palette().foreground)
                 .border_0()
                 .text_size(crate::tokens::CODE_TEXT)
                 .line_height(relative(LEADING)),
@@ -183,6 +205,7 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> MarkdownStyle {
         // pixels short and its widest text breaks ("8 / nhân"). Set, it is
         // measured at the rem size it is drawn at.
         .table_cell(StyleRefinement::default().py_1p5().px_3())
+        .table_ink(cx.palette().foreground)
 }
 
 // ── thought — the agent's reasoning, a block of its own ─────────────────────
@@ -227,8 +250,13 @@ pub(super) fn thought(
                 .text_size(TEXT_SM)
                 // What the agent did, a step under what it said: the
                 // middle ink, readable at length.
-                .text_color(crate::theme::meta_ink(cx))
-                .child(md_view(session, &th.md, window, cx)),
+                .child(md_view(
+                    session,
+                    &th.md,
+                    crate::theme::meta_ink(cx),
+                    window,
+                    cx,
+                )),
         )
     })
 }

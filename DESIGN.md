@@ -132,10 +132,15 @@ The regions, and nothing else; what each holds, in what order, and where it lead
 
 Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `crates/app/src/chat/viewport.rs`, `crates/core/src/chat/model.rs`, `crates/core/src/chat/steps.rs`
 
-- **Two sides.** The user's prompt is a `PromptBubble` at the right edge, cut at ten
-  lines under a fade with *Show all N lines*. Everything the agent produces starts on one shared
-  left axis. Nothing else is right-aligned. *Fork from here* opens a new session holding the
-  transcript up to that prompt; the original stays and files are not rolled back.
+- **Two sides.** The user's prompt is a `PromptBubble` at the right edge, the time it was sent
+  over it where that is known (its date too on another day), cut at ten lines under a fade with
+  *Show all N lines*. Everything the agent produces starts on one shared left axis. Nothing else is
+  right-aligned. *Fork from here* opens a new session holding the transcript up to that prompt; the
+  original stays and files are not rolled back.
+- **What was said stands out** ([`T-04`](#t-04-neutral-text-takes-one-of-four-inks-by-role)): prompts, answers and the agent's latest words
+  in `said`. Its words turn muted in place, at once, when work follows them, and not for a turn
+  being over; an adapter's own warning is muted throughout. Code and tables keep the content ink,
+  as does what a subagent says in its float.
 - **A centred reading column**, narrowed on small panels; what is wider scrolls inside its well.
   The scrollbar runs on the panel's edge down to the composer.
 - **One turn, many blocks**: prose, thoughts, plans, activity clusters (tools only), commands,
@@ -264,14 +269,15 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - Then: its fill alone says so ([`T-23`](#t-23-the-chosen-item-stands-on-the-selected-grey)); its weight stays its kind's.
 - Checked by: look.
 
-#### T-04 Neutral text takes one of three inks, by role
+#### T-04 Neutral text takes one of four inks, by role
 
 - When: text stands on a neutral surface (reading surface, dock, rail, floating surface, well).
 - Then: `foreground` for content and the current location; `theme::meta_ink` for a detail beside
   a name on its line (folder, number, kind); `muted_foreground`, still readable, for labels,
-  counts, hints, placeholders and a row's second line. No fourth neutral ink ([`K-03`](docs/ui-patterns.md#k-03-each-part-of-a-row-a-box-or-a-strip-takes-its-ink) says which
-  part takes which).
-- Checked by: tests `the_inks_read_on_every_neutral_surface`,
+  counts, hints, placeholders and a row's second line ([`K-03`](docs/ui-patterns.md#k-03-each-part-of-a-row-a-box-or-a-strip-takes-its-ink) says which part takes
+  which). A conversation has one more, `said`, a step over content: a prompt, an answer or the
+  words standing where one would, and the agent's latest words. No fifth.
+- Checked by: tests `the_inks_read_on_every_neutral_surface`, `what_was_said_stands_over_the_content`,
   `the_middle_ink_reads_and_stays_between_the_two_it_divides`; review.
 
 #### T-05 Text on a fill takes the ink paired with that fill
@@ -283,8 +289,9 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 
 #### T-06 Text that carries meaning takes its semantic ink
 
-- When: text says a state, is a link, names what runs, or is code in prose.
-- Then: `status_ink()`, `link`, `info`, `hue_ink` respectively.
+- When: text says a state, names what runs, is code in prose, or is a link.
+- Then: `status_ink()`, `info`, `hue_ink` respectively; a link the ink of the words round it,
+  underlined.
 - Checked by: test `status_ink_is_readable_on_every_surface_it_lands_on`; review.
 
 #### T-07 A quieter ink is a mixed step, never an alpha
@@ -414,11 +421,12 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | `background` / `foreground` | every region's box and its text |
 | `sidebar` | the window's fill: title bar, rail, gaps between boxes |
 | `muted` / `muted_foreground` | quiet fills (every well), meta text |
+| `bubble_fill` / `said` | a prompt's bubble; what was said in a conversation |
 | `border` | every hairline: a region's box, a settings group |
 | `input` | a field's edge, a box's on a page |
 | `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
 | `accent` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
-| `link` | a link, in the prose ink, underlined |
+| `link` | a link button's words; a link in prose takes the ink round it |
 | `info` | what runs |
 | `list_hover` | hover on a pickable row (on the rail `sidebar_accent`); a whole drop target (an empty board column, the Backlog, Done) |
 | `primary` | the single primary action in a view |

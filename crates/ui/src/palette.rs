@@ -23,6 +23,9 @@ pub struct Palette {
     pub dark: bool,
     pub background: Hsla,
     pub foreground: Hsla,
+    /// What was said in a conversation and is there to be read first: a
+    /// prompt, an answer, the agent's latest words. A step over `foreground`.
+    pub said: Hsla,
     pub muted: Hsla,
     pub muted_foreground: Hsla,
     pub border: Hsla,

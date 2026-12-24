@@ -256,7 +256,8 @@ struct Frame {
     inks: Inks,
     muted: gpui::Hsla,
     border: gpui::Hsla,
-    /// The task check's ink over the link fill.
+    /// A finished task's box, and the check's ink on it.
+    done: gpui::Hsla,
     check: gpui::Hsla,
     body: Pixels,
     /// The body's line height, a task box's cell.
@@ -538,7 +539,7 @@ impl Frame {
                     .border(TASK_EDGE)
                     .border_color(self.muted);
                 if done {
-                    tick = tick.bg(self.inks.link).border_color(self.inks.link).child(
+                    tick = tick.bg(self.done).border_color(self.done).child(
                         crate::icon::glyph(crate::Icon::Check)
                             .at(TASK_CHECK)
                             .text_color(self.check),
@@ -603,13 +604,13 @@ impl RenderOnce for View {
                         doc: self.doc.clone(),
                         style: Rc::new(self.style.clone()),
                         inks: Inks {
-                            link: palette.link,
                             inline_code,
                             mono: palette.mono_font_family.clone(),
                         },
                         muted: palette.muted_foreground,
                         border: palette.border,
                         check: palette.background,
+                        done: palette.foreground,
                         body,
                         line_height: text.line_height_in_pixels(rem),
                         rem,

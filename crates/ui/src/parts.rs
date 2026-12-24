@@ -192,7 +192,7 @@ impl RenderOnce for Waiting {
     }
 }
 
-/// The bubble a person's prompt is drawn in: a muted, well-rounded surface,
+/// The bubble a person's prompt is drawn in: a grey, well-rounded surface,
 /// its words at `text_size` and no wider than `max_w`.
 #[derive(IntoElement)]
 pub struct PromptBubble {
@@ -245,7 +245,7 @@ impl RenderOnce for PromptBubble {
             .py_2()
             .line_height(gpui::relative(1.625))
             .bg(palette.bubble_fill)
-            .text_color(palette.foreground)
+            .text_color(palette.said)
             .max_w(self.max_w)
             .text_size(self.text_size)
             .children(self.children);

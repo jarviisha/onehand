@@ -73,7 +73,8 @@ pub fn status_hue(base: Hsla, foreground: Hsla) -> Hsla {
 ///
 /// (The run of a name a query matched is *not* one of these. It has nowhere
 /// above full strength to go, so it is carried by weight instead — which is
-/// why four roles fit in three inks.)
+/// why four roles fit in three inks. The palette's `said` is a step above, and
+/// is a conversation's alone.)
 ///
 /// Derived rather than named as a ramp step: both palettes get it from values
 /// they already hold, so there is no second ramp to keep in step by hand and no
