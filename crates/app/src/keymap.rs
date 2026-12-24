@@ -416,6 +416,29 @@ mod tests {
     fn defaults_dispatch_by_context() {
         validate(&Overrides::new()).unwrap();
         let map = Keymap::new(bindings(&Overrides::new()));
+        // The conversation scrolls where nothing in it has the key itself.
+        use crate::chat::transcript::{PermissionDeny, QuestionUp, Scroll, ToComposer};
+        let scroll = Scroll {
+            to: onehand_ui::Travel::Up,
+        };
+        for (key, within, action) in [
+            ("up", vec![], Some(scroll.name())),
+            ("escape", vec![], Some(ToComposer.name())),
+            ("up", vec!["SubagentFloat"], Some(scroll.name())),
+            ("up", vec!["QuestionCard"], Some(QuestionUp.name())),
+            (
+                "escape",
+                vec!["PermissionCard"],
+                Some(PermissionDeny.name()),
+            ),
+            ("up", vec!["Input"], None),
+            ("home", vec!["PopupMenu"], None),
+            ("down", vec!["PopoverContent"], None),
+        ] {
+            let contexts: Vec<_> = ["Shell", "Chat"].into_iter().chain(within).collect();
+            let found = action_at(&map, key, &contexts);
+            assert_eq!(found.as_deref(), action, "{key} in {contexts:?}");
+        }
         assert_eq!(
             action_at(&map, "ctrl-shift-j", &["Shell", "Terminal"]),
             Some(ToggleWorkbenchVisibility.name().into())

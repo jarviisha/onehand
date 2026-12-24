@@ -1,7 +1,7 @@
 use super::fold_key;
 use super::metrics::{
     CLUSTER_INSET, CLUSTER_INSET_END, CLUSTER_INSET_END_NARROW, CLUSTER_INSET_NARROW, COUNTS_W,
-    FOLD_INDENT, TEXT_SM,
+    FOLD_INDENT, TEXT_SM, TIGHT_GAP,
 };
 use super::parts::{
     ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
@@ -66,6 +66,7 @@ pub fn cluster(
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
+    focus: &gpui::FocusHandle,
     held: Option<Held>,
     cx: &App,
 ) -> gpui::AnyElement {
@@ -84,7 +85,7 @@ pub fn cluster(
             .child(onehand_ui::capped(key, held.rows, held.ceiling))
     });
     fold_box()
-        .child(cluster_line(plan, open, on_click, id, cx))
+        .child(cluster_line(plan, open, on_click, id, focus, cx))
         .children(body)
         .into_any_element()
 }
@@ -105,6 +106,7 @@ fn cluster_line(
     open: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     id: gpui::ElementId,
+    focus: &gpui::FocusHandle,
     cx: &App,
 ) -> gpui::AnyElement {
     let summary = &plan.summary;
@@ -114,8 +116,22 @@ fn cluster_line(
     // Beside the step in hand, what settled keeps its place and the running
     // words give way.
     let beside = words.in_hand.is_some() && !words.settled.is_empty();
+    let ring = cx.palette().ring;
     fold_line(id, open, cx)
         .debug_selector(|| "cluster-line".into())
+        // Enter and Space press it, as they press any control.
+        .track_focus(focus)
+        // The ring stands clear of the words, which stay where they are.
+        .mx(rems(-TIGHT_GAP.0))
+        .px(TIGHT_GAP)
+        .rounded(cx.palette().radius)
+        .focus_visible(move |line| {
+            line.shadow(vec![
+                gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring)
+                    .spread_radius(crate::tokens::BARE_RING_W)
+                    .inset(),
+            ])
+        })
         .on_click(move |event, window, cx| on_click(event, window, cx))
         .children(
             words.in_hand.map(|step| {

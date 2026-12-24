@@ -4,8 +4,8 @@ use crate::chat::transcript;
 use crate::chat::viewport::{self, RunKind};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Context, Entity, IntoElement, ListState, ParentElement, Rems, Styled, Window, div,
-    relative, rems,
+    App, Context, Entity, InteractiveElement as _, IntoElement, ListState, ParentElement, Rems,
+    Styled, Window, div, relative, rems,
 };
 use onehand_core::chat::{ChatItem, Link, TranscriptItemId, TurnActivity};
 use onehand_ui::Layout;
@@ -222,6 +222,25 @@ impl ChatPane {
         cx.notify();
     }
 
+    /// A key has scrolled the `float`, or the conversation or a box in it.
+    pub(super) fn note_travel(&mut self, float: bool) {
+        self.travelled = Some(super::Travelled {
+            float,
+            drawn: false,
+        });
+    }
+
+    /// Scroll the conversation where a key says; whether one is on screen.
+    pub(super) fn travel(&mut self, to: onehand_ui::Travel, line: gpui::Pixels) -> bool {
+        if !self.composer_drawn {
+            return false;
+        }
+        self.note_travel(false);
+        self.active_conversation_mut()
+            .map(|conv| conv.viewport.travel(to, line))
+            .is_some()
+    }
+
     /// Draw run `ix`. Called by the list, after `render` has returned.
     /// `window` is here for one thing the renderer cannot get any other way:
     /// the rem size in force for this subtree, which is what per-panel zoom
@@ -359,6 +378,9 @@ impl ChatPane {
         let anchor = run.members[0];
         let this = self.handle.clone();
         let folded = session.clone();
+        let pane = self.handle.clone();
+        let focus = session.read(cx).cluster_focus(anchor, cx);
+        let line_h = key_line(window);
 
         // **Nothing under the line is built while it is closed.** A cluster is
         // every step between two paragraphs, which in a long turn is dozens —
@@ -371,21 +393,20 @@ impl ChatPane {
             let inner = room.clone().within(transcript::Within::Cluster);
             let steps =
                 viewport::StepRows::of_cluster(strip, |anchor| read.section_is_open(anchor));
-            transcript::Held {
-                rows: read.cluster_scroll(anchor, strip.going).show_at(
-                    &steps.places,
-                    steps.end,
-                    |ix| {
-                        let (_, part) = steps.rows[ix];
-                        self.step_element(strip, part, session, &inner, window, cx)
-                    },
-                ),
+            let scroll = read.cluster_scroll(anchor, strip.going);
+            let held = transcript::Held {
+                rows: scroll.show_at(&steps.places, steps.end, |ix| {
+                    let (_, part) = steps.rows[ix];
+                    self.step_element(strip, part, session, &inner, window, cx)
+                }),
                 ceiling: room.ceiling(window.rem_size()),
                 narrow: room.narrow,
-            }
+            };
+            (held, scroll)
         });
+        let (held, scroll) = held.unzip();
 
-        transcript::cluster(
+        let cluster = transcript::cluster(
             strip,
             open,
             move |_, _, cx: &mut App| {
@@ -399,10 +420,25 @@ impl ChatPane {
                 let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
             },
             ("activity", transcript::fold_key(anchor)).into(),
+            &focus,
             held,
             cx,
-        )
-        .into_any_element()
+        );
+        match scroll {
+            // At its end the key goes on to the conversation.
+            Some(scroll) => div()
+                .on_action(move |key: &transcript::Scroll, window, cx| {
+                    match scroll.travel(key.to, line_h, window) {
+                        true => {
+                            let _ = pane.update(cx, |pane: &mut Self, _| pane.note_travel(false));
+                        }
+                        false => cx.propagate(),
+                    }
+                })
+                .child(cluster)
+                .into_any_element(),
+            None => cluster,
+        }
     }
 
     /// One row under an opened cluster's line, where its cluster is `strip`:
@@ -455,6 +491,11 @@ impl ChatPane {
             cx,
         )
     }
+}
+
+/// How far a line's key scrolls: a row, at the rem size `window` has now.
+pub(super) fn key_line(window: &Window) -> gpui::Pixels {
+    crate::tokens::ROW_H.to_pixels(window.rem_size())
 }
 
 /// The transcript's item at `at`, as its row in a box of steps.

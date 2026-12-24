@@ -509,6 +509,10 @@ minor bump may break any of them.
   opens at the end of work still going. It stays open between two steps, closing once the agent
   writes on or stops. A touchpad's scroll stays in
   the box or the conversation it began in. A step opened inside shows ten lines, *Open* the rest.
+- The conversation scrolls from the keyboard: the arrows, `Page Up` and `Page Down`, `Home` and `End`
+  while the caret is outside the composer, and `Escape` goes back to it. `Tab` reaches the line of a
+  stretch of work, where `Enter` opens or closes it and the same keys scroll its box first, as they
+  scroll a subagent's float while it holds the keyboard. All seven can be rebound.
 - A prompt longer than ten lines is cut under a fade, with *Show all N lines* beneath it to read it whole.
 - Pages open under breadcrumbs, a row's actions sit behind a `⋯` that a right-click opens too,
   Settings groups stand in boxes, the Issues list has a table head, and a task's runs and a

@@ -596,6 +596,19 @@ impl Chat {
                 .is_some_and(|after| !after.iter().any(|it| matches!(it, ChatItem::User(_))))
     }
 
+    /// Whether the item at `target` belongs to what the agent is doing now:
+    /// the turn running, or the cycle it is writing by itself.
+    pub fn worked_on_now(&self, target: TranscriptItemId) -> bool {
+        let of_its_own = || match target {
+            TranscriptItemId::Live(idx) => self
+                .items
+                .get(idx + 1..)
+                .is_some_and(|after| !after.iter().any(super::cycle::starts)),
+            TranscriptItemId::History(_) | TranscriptItemId::InCard { .. } => false,
+        };
+        self.in_running_turn(target) || (self.writing_by_itself() && of_its_own())
+    }
+
     /// Where the cycle holding the item at `idx` of `items` runs from and to,
     /// its prompt or its [`Woke`](super::Woke) left out.
     fn cycle_around(items: &[ChatItem], idx: usize) -> std::ops::Range<usize> {

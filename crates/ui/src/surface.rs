@@ -321,7 +321,7 @@ fn pinned_fade(angle: f32, cx: &App) -> gpui::Div {
 }
 
 pub use capped::{Capped, capped};
-pub use rows::{RowScroll, Rows};
+pub use rows::{RowScroll, Rows, Travel};
 
 mod bar;
 mod capped;

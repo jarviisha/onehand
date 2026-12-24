@@ -439,6 +439,74 @@ pub const COMMANDS: &[Command] = &[
         "Question card"
     ),
     command!(
+        "scroll_up",
+        "Scroll up",
+        ["up"],
+        crate::chat::transcript::Scroll {
+            to: onehand_ui::Travel::Up
+        },
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
+        "scroll_down",
+        "Scroll down",
+        ["down"],
+        crate::chat::transcript::Scroll {
+            to: onehand_ui::Travel::Down
+        },
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
+        "scroll_page_up",
+        "Scroll up a page",
+        ["pageup"],
+        crate::chat::transcript::Scroll {
+            to: onehand_ui::Travel::PageUp
+        },
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
+        "scroll_page_down",
+        "Scroll down a page",
+        ["pagedown"],
+        crate::chat::transcript::Scroll {
+            to: onehand_ui::Travel::PageDown
+        },
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
+        "scroll_start",
+        "Go to the start",
+        ["home"],
+        crate::chat::transcript::Scroll {
+            to: onehand_ui::Travel::Start
+        },
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
+        "scroll_end",
+        "Go to the end",
+        ["end"],
+        crate::chat::transcript::Scroll {
+            to: onehand_ui::Travel::End
+        },
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
+        "to_composer",
+        "Go back to the composer",
+        ["escape"],
+        crate::chat::transcript::ToComposer,
+        "Chat && !Dialog && !PopupMenu && !PopoverContent && !Input",
+        "Conversation, the caret outside the composer"
+    ),
+    command!(
         "question_alt_1",
         "Choice 1, from anywhere in the conversation",
         ["alt-1"],

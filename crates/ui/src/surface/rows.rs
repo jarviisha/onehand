@@ -17,8 +17,8 @@ use crate::button::{Quiet as _, action};
 use crate::{Layout as _, Short as _};
 use gpui::{
     AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Point, ScrollHandle, Size, Stateful, StatefulInteractiveElement as _, Styled as _, canvas, div,
-    px,
+    Point, ScrollHandle, Size, Stateful, StatefulInteractiveElement as _, Styled as _, Window,
+    canvas, div, px,
 };
 use onehand_core::cut::{Cut, Noun};
 use std::cell::RefCell;
@@ -75,6 +75,36 @@ struct State {
 enum End {
     Start,
     Newest,
+}
+
+/// Where a key takes what scrolls.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Travel {
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    Start,
+    End,
+}
+
+impl Travel {
+    /// How far down it goes in a view `page` tall whose lines are `line`
+    /// apart, a line of the last page kept in sight; none to an end.
+    pub fn distance(self, page: Pixels, line: Pixels) -> Option<Pixels> {
+        let page = (page - line).max(line);
+        match self {
+            Self::Up => Some(-line),
+            Self::Down => Some(line),
+            Self::PageUp => Some(-page),
+            Self::PageDown => Some(page),
+            Self::Start | Self::End => None,
+        }
+    }
+
+    fn is_down(self) -> bool {
+        matches!(self, Self::Down | Self::PageDown | Self::End)
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -349,6 +379,46 @@ impl RowScroll {
         state.follows = true;
         // What the reader scrolled before the press is no longer theirs.
         state.stood = self.handle.offset();
+    }
+
+    /// Goes where a key says, by lines `line` apart; whether there was
+    /// anywhere to go.
+    pub fn travel(&self, to: Travel, line: Pixels, window: &mut Window) -> bool {
+        let (cut_start, cut_newest) = {
+            let state = self.state.borrow();
+            let laid = state.laid.as_ref();
+            (
+                laid.is_some_and(|laid| laid.cut_start),
+                laid.is_some_and(|laid| laid.cut_newest),
+            )
+        };
+        let room = match to.is_down() {
+            true => self.more_below() || cut_newest,
+            false => self.more_above() || cut_start,
+        };
+        if !room {
+            return false;
+        }
+        // A page overlaps the last by a line more than elsewhere: a row at an
+        // edge is faded there, and has to be read whole once.
+        match to.distance(self.handle.bounds().size.height - line, line) {
+            Some(by) => {
+                let mut offset = self.handle.offset();
+                offset.y -= by;
+                self.handle.set_offset(offset);
+            }
+            None if to == Travel::End => self.to_end(),
+            None => {
+                let mut state = self.state.borrow_mut();
+                state.follows = false;
+                state.first = 0;
+                state.reading = None;
+                state.stood = Point::default();
+                self.handle.set_offset(state.stood);
+            }
+        }
+        window.refresh();
+        true
     }
 
     /// Takes in `laid`, just laid out, and puts right a row `hold` did not

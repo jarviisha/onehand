@@ -137,8 +137,8 @@ pub use selection::{InSelectionScope, SelectionScope};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{
-    Bar, Capped, RowScroll, Rows, Scrolled, Scrolls, afloat, capped, card_box, dock_surface,
-    end_fade, foot_fade, region, scroll_mask, scroll_mask_sideways, scrollbar,
+    Bar, Capped, RowScroll, Rows, Scrolled, Scrolls, Travel, afloat, capped, card_box,
+    dock_surface, end_fade, foot_fade, region, scroll_mask, scroll_mask_sideways, scrollbar,
     scrollbar_horizontal, top_fade, well,
 };
 pub use tabs::{

@@ -108,6 +108,16 @@ fn key_label(action: &dyn gpui::Action, cx: &App) -> Option<gpui::AnyElement> {
 pub struct QuestionPick {
     pub index: usize,
 }
+/// Scroll what holds the keyboard in the conversation: an opened cluster's
+/// box or a subagent's float, and past its end the conversation.
+#[derive(Clone, PartialEq, Debug, gpui::Action)]
+#[action(namespace = transcript, no_json)]
+pub struct Scroll {
+    pub to: onehand_ui::Travel,
+}
+
+gpui::actions!(transcript, [ToComposer]);
+
 pub(in crate::chat) use image_view::open as show_image;
 use metrics::LINE_H;
 pub(in crate::chat) use metrics::{
@@ -606,6 +616,8 @@ fn live_index(target: TranscriptItemId) -> Option<usize> {
     }
 }
 
+#[cfg(test)]
+mod key_tests;
 #[cfg(test)]
 mod strain_tests;
 #[cfg(test)]

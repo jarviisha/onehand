@@ -252,7 +252,7 @@ impl Chat {
     }
 
     /// Whether it is writing now, as against only expected to.
-    pub(super) fn writing_by_itself(&self) -> bool {
+    pub fn writing_by_itself(&self) -> bool {
         self.own_cycle == OwnCycle::Writing
     }
 
