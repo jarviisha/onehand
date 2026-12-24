@@ -347,9 +347,12 @@ impl FieldState {
         cx.propagate();
     }
 
+    /// With none of its own words selected, the key is the window's: what is
+    /// selected there may have lost the keyboard to this field.
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(words) = self.copyable() {
-            cx.write_to_clipboard(ClipboardItem::new_string(words));
+        match self.copyable() {
+            Some(words) => cx.write_to_clipboard(ClipboardItem::new_string(words)),
+            None => cx.propagate(),
         }
     }
 

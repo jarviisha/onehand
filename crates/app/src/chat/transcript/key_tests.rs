@@ -413,3 +413,83 @@ fn the_keys_scroll_the_float_that_holds_them(cx: &mut TestAppContext) {
     );
     assert!(in_composer(&shell, cx));
 }
+
+/// Words selected in the float and scrolled away, further than it draws, are
+/// still what Copy takes, and the float still holds the keys.
+#[gpui::test]
+fn words_selected_in_the_float_are_copied_from_afar(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("copy-float", cx);
+    cx.update(|_, cx| crate::keymap::init(cx));
+    say(&shell, "go", cx);
+    events
+        .try_send(AcpEvent::SubagentSpawned {
+            id: "c1".into(),
+            name: "Explore".into(),
+            task: "look around".into(),
+        })
+        .unwrap();
+    let (mut child, mut said) = futures::channel::mpsc::channel(300);
+    child
+        .try_send(AcpEvent::AgentChunk {
+            text: "Pineapples grow here".into(),
+            message: None,
+        })
+        .unwrap();
+    for i in 0..120 {
+        step(i, ToolStatus::Completed, &mut child);
+    }
+    while let Ok(event) = said.try_recv() {
+        let event = Box::new(event);
+        let child = "c1".into();
+        events.try_send(AcpEvent::InChild { child, event }).unwrap();
+        cx.run_until_parked();
+    }
+    let session = cx.update(|_, cx| {
+        let uid = shell.read(cx).active_session_uid().expect("a session");
+        crate::windows::session(uid, cx).expect("live")
+    });
+    let key = session.read_with(cx, |session, _| session.chat().turn_subagents()[0].0);
+    session.update(cx, |_, cx| {
+        cx.emit(crate::chat::session::ChatEvent::OpenSubagent(key));
+    });
+    cx.run_until_parked();
+    press("home", cx);
+    let words = bounds(cx, "agent-words");
+    let y = words.top() + px(8.);
+    let (from, to) = (
+        gpui::point(words.left() + px(1.), y),
+        words.right() - px(1.),
+    );
+    let left = gpui::MouseButton::Left;
+    cx.simulate_mouse_down(from, left, Default::default());
+    cx.simulate_mouse_move(gpui::point(to, y), left, Default::default());
+    cx.simulate_mouse_up(gpui::point(to, y), left, Default::default());
+    cx.run_until_parked();
+    let float = bounds(cx, "subagent-float");
+    cx.simulate_event(gpui::ScrollWheelEvent {
+        position: float.center(),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-1500.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("agent-words").is_none(), "far from it");
+    assert!(!in_composer(&shell, cx));
+    press("ctrl-c", cx);
+    let copied = |cx: &mut VisualTestContext| cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied(cx).as_deref(), Some("Pineapples grow here"));
+    let at = |cx: &mut VisualTestContext| {
+        session.read_with(cx, |session, _| session.card_scroll(key, true).offset().y)
+    };
+    let read = at(cx);
+    press("up", cx);
+    assert!(at(cx) > read, "the keys are the float's");
+
+    // With the caret in the composer, which has nothing of its own selected.
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into()));
+    let pane = crate::shell::rig::pane(&shell, cx);
+    cx.update(|window, cx| pane.update(cx, |pane, cx| pane.reclaim_focus(window, cx)));
+    cx.run_until_parked();
+    assert!(in_composer(&shell, cx));
+    press("ctrl-c", cx);
+    assert_eq!(copied(cx).as_deref(), Some("Pineapples grow here"));
+}

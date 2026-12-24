@@ -111,16 +111,15 @@ fn items(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> usize {
     with_session(shell, cx, |session| session.chat().items.len())
 }
 
-/// Scrolls by the wheel at `x` across, from the end up to the start and back
-/// down, timing each frame.
-fn scrolled(name: &str, x: f32, y: f32, cx: &mut VisualTestContext) {
+/// Scrolls by the wheel over `over`, a notch `by` a frame, turned round every
+/// `leg` frames, timing each.
+fn scrolled(name: &str, over: (f32, f32), by: f32, leg: usize, cx: &mut VisualTestContext) {
     let mut times = Vec::with_capacity(FRAMES);
     for n in 0..WARM + FRAMES {
-        let up = n % FRAMES < FRAMES / 2;
-        let delta = if up { STEP } else { -STEP };
+        let delta = if n / leg % 2 == 0 { by } else { -by };
         let at = Instant::now();
         cx.simulate_event(gpui::ScrollWheelEvent {
-            position: point(px(x), px(y)),
+            position: point(px(over.0), px(over.1)),
             delta: gpui::ScrollDelta::Pixels(point(px(0.), px(delta))),
             touch_phase: match n % 40 {
                 0 => gpui::TouchPhase::Started,
@@ -166,7 +165,7 @@ fn a_long_conversation() {
         turn(12, &shell, &mut events, cx);
     }
     println!("timing long: {} items", items(&shell, cx));
-    scrolled("long", MARGIN, 300., cx);
+    scrolled("long", (MARGIN, 300.), STEP, FRAMES / 2, cx);
     println!("timing long memory: {} MB", memory());
 
     // Fifty chunks a second for a minute, into the latest words.
@@ -213,10 +212,19 @@ fn one_open_block() {
             session.toggle_item(TranscriptItemId::Live(first.index() + n * 20), false);
         }
     });
-    scrolled("mixed, inside the block", 560., 330., cx);
-    scrolled("mixed, the conversation", MARGIN, 330., cx);
+    // It opens at its start, and is crossed in fewer frames than a leg of the
+    // conversation's.
+    scrolled("mixed, inside the block", (560., 330.), -STEP, 80, cx);
+    let whole = FRAMES / 2;
+    scrolled("mixed, the conversation", (MARGIN, 330.), STEP, whole, cx);
 
     say(&shell, "Run it", cx);
+    for i in 0..199 {
+        step(900_000 + i, ToolStatus::Completed, &mut events);
+        if i % 40 == 39 {
+            cx.run_until_parked();
+        }
+    }
     step(999_999, ToolStatus::InProgress, &mut events);
     cx.run_until_parked();
     let mut times = Vec::new();
@@ -252,5 +260,5 @@ fn several_open_blocks() {
             session.set_activity_open(first, true);
         }
     });
-    scrolled("several", MARGIN, 330., cx);
+    scrolled("several", (MARGIN, 330.), STEP, FRAMES / 2, cx);
 }

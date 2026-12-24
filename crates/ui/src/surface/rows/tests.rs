@@ -25,6 +25,8 @@ struct Page {
     caps: bool,
     tall: Pixels,
     wide: Pixels,
+    /// A row that is taller than it was, or shorter.
+    changed: Option<(usize, Pixels)>,
     /// How many presses a row took.
     pressed: Rc<Cell<usize>>,
 }
@@ -33,9 +35,13 @@ impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.scroll.show_at(&self.places, self.end, |ix| {
             let place = self.places[ix];
+            let height = match self.changed {
+                Some((row, height)) if row == place => height,
+                _ => height(place) * (300. / f32::from(self.wide)),
+            };
             div()
                 .debug_selector(move || format!("row-{place}"))
-                .h(height(place))
+                .h(height)
                 .on_mouse_down(MouseButton::Left, {
                     let pressed = self.pressed.clone();
                     move |_, _, _| pressed.set(pressed.get() + 1)
@@ -67,6 +73,7 @@ fn open(cx: &mut TestAppContext, total: usize, follows: bool, caps: bool) -> Dra
             caps,
             tall: px(200.),
             wide: px(300.),
+            changed: None,
             pressed: Rc::default(),
         });
         page = Some(made.clone());
@@ -437,7 +444,7 @@ fn only_the_rows_about_to_be_seen_are_built(cx: &mut TestAppContext) {
             drawn.notch(by);
             drawn.total(500);
             let built = drawn.built();
-            assert!((5..=30).contains(&built), "{caps} {by}: {built} built");
+            assert!((5..=45).contains(&built), "{caps} {by}: {built} built");
             let (row, _) = drawn.top();
             for in_sight in row..row + 4 {
                 assert!(drawn.row(in_sight).is_some(), "{in_sight} is in sight");
@@ -449,10 +456,76 @@ fn only_the_rows_about_to_be_seen_are_built(cx: &mut TestAppContext) {
         });
         drawn.cx.run_until_parked();
         drawn.total(500);
-        assert!(drawn.built() <= 30);
-        let fit = drawn
-            .page
-            .read_with(drawn.cx, |page, _| page.scroll.state.borrow().fit);
-        assert!(fit.0 <= px(180.), "{fit:?}");
+        assert!(drawn.built() <= 45);
+        // Narrower, each row is taller, those standing empty with the rest.
+        let (stand, real) = drawn.page.read_with(drawn.cx, |page, _| {
+            let state = page.scroll.state.borrow();
+            let laid = state.laid.as_ref().expect("drawn");
+            let at = (0..DRAWN).find(|at| !laid.built.contains(at)).unwrap();
+            let row = page.scroll.handle.bounds_for_item(laid.child(at)).unwrap();
+            (
+                row.size.height,
+                height(laid.places[at]) * (300. / 180.) + px(8.),
+            )
+        });
+        assert!((stand - real).abs() < px(1.), "{stand:?} {real:?}");
     }
+}
+
+/// Whatever changes height in the frame that decides which rows to build, no
+/// row left standing empty is in sight once it has settled: a stretch opened
+/// again in a box one line tall, a tall row closed over the ones after it or
+/// scrolled into, and a box that grew.
+#[gpui::test]
+fn no_row_in_sight_stands_empty(cx: &mut TestAppContext) {
+    fn check(drawn: &mut Drawn, what: &str) {
+        let in_sight: Vec<usize> = drawn.page.read_with(drawn.cx, |page, _| {
+            let state = page.scroll.state.borrow();
+            let laid = state.laid.as_ref().expect("drawn");
+            let handle = &page.scroll.handle;
+            let (view, offset) = (handle.bounds(), handle.offset().y);
+            let places = laid.places.iter().enumerate();
+            places
+                .filter(|(at, _)| {
+                    let row = handle.bounds_for_item(laid.child(*at)).expect("laid out");
+                    row.bottom() + offset > view.top() && row.top() + offset < view.bottom()
+                })
+                .map(|(_, place)| *place)
+                .collect()
+        });
+        assert!(!in_sight.is_empty());
+        for row in in_sight {
+            assert!(drawn.row(row).is_some(), "{what}: {row} stands empty");
+        }
+    }
+    let change = |drawn: &mut Drawn, change: &dyn Fn(&mut Page)| {
+        drawn.page.update(drawn.cx, |page, cx| {
+            change(page);
+            cx.notify();
+        });
+        drawn.cx.run_until_parked();
+    };
+
+    let mut drawn = open(cx, 1, false, false);
+    change(&mut drawn, &|page| page.tall = px(700.));
+    drawn.cx.simulate_resize(size(px(400.), px(800.)));
+    for rows in [30, 1, 30] {
+        drawn.total(rows);
+        check(&mut drawn, "opened again");
+    }
+
+    let mut drawn = open(cx, 100, false, false);
+    change(&mut drawn, &|page| page.changed = Some((3, px(1300.))));
+    for scrolled in [0., -1000.] {
+        drawn.notch(scrolled);
+        change(&mut drawn, &|page| page.changed = None);
+        check(&mut drawn, "closed");
+        change(&mut drawn, &|page| page.changed = Some((3, px(1300.))));
+    }
+
+    let mut drawn = open(cx, 100, false, false);
+    drawn.notch(-300.);
+    drawn.cx.simulate_resize(size(px(400.), px(1600.)));
+    change(&mut drawn, &|page| page.tall = px(1500.));
+    check(&mut drawn, "grown");
 }

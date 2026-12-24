@@ -564,15 +564,15 @@ impl Viewport {
         };
         // Turn by turn, the last always anew: it is the one written into, and
         // what opens by itself in it is decided by its being the last.
-        let mut before = std::mem::take(&mut self.turns).into_iter().peekable();
+        let mut before = std::mem::take(&mut self.turns).into_iter();
         let turns = turns_of(&addressed);
         let last = turns.len().saturating_sub(1);
         let mut plan: Vec<Rc<RunPlan>> = Vec::new();
         for (at, turn) in turns.into_iter().enumerate() {
             let turn = &addressed[turn];
-            let from = marked(turn, folds);
+            let from = (at < last).then(|| marked(turn, folds));
             let was = before.next();
-            let planned = match was.filter(|was| at < last && was.from == Some(from)) {
+            let planned = match was.filter(|was| from.is_some() && was.from == from) {
                 Some(was) => was,
                 None => {
                     let newest = at == last;
@@ -582,7 +582,7 @@ impl Viewport {
                         false => closing(chat, turn, newest, &turn_open),
                     });
                     Planned {
-                        from: (!newest).then_some(from),
+                        from,
                         runs: runs.into_iter().map(Rc::new).collect(),
                     }
                 }

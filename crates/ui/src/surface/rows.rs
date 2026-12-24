@@ -38,6 +38,11 @@ const STEP: usize = DRAWN / 2;
 /// How near an edge counts as at it: measures round apart by a fraction of a
 /// pixel, and an offset of `-0` is under one of `0`.
 const SLACK: Pixels = px(0.5);
+/// The least a row is: what one line of words takes.
+const LINE: Rems = rems(1.25);
+/// How tall a box of rows may stand that is low now, near enough: a cluster's
+/// ceiling.
+const GROWS_TO: Rems = rems(25.);
 /// How far apart the rows stand.
 const ROW_GAP: Rems = rems(0.5);
 /// What the list holds, in its controls' words.
@@ -236,6 +241,15 @@ impl RowScroll {
         let drawn = first..total.min(first + DRAWN);
         let stand = self.standing(&places[drawn.clone()], hold);
         let mut built = Vec::new();
+        let returning = |place: usize| {
+            let state = self.state.borrow();
+            let laid = state.laid.as_ref()?;
+            let at = laid.places.binary_search(&place).ok()?;
+            match laid.built.binary_search(&at) {
+                Ok(_) => None,
+                Err(_) => state.heights.get(&place).copied(),
+            }
+        };
         let elements = drawn
             .clone()
             .zip(stand)
@@ -244,7 +258,13 @@ impl RowScroll {
                 Some(height) => div().h(height).into_any_element(),
                 None => {
                     built.push(at);
-                    row(ix).into_any_element()
+                    let row = row(ix);
+                    match returning(places[ix]) {
+                        // At least as tall as it was, for the frame in which
+                        // it finds out how tall it is.
+                        Some(height) => div().min_h(height).child(row).into_any_element(),
+                        None => row.into_any_element(),
+                    }
                 }
             })
             .collect();
@@ -278,26 +298,37 @@ impl RowScroll {
     /// For each of the rows at `places`, the height it stands empty at, or
     /// none where it has to be built: about to be seen, or never measured.
     ///
-    /// A view's height past either edge counts as about to be: a row that
-    /// changed out of sight is measured again before it comes into it.
+    /// Half a view past either edge counts as about to be: a row that changed
+    /// out of sight is measured again before it comes into it. And no row is
+    /// taken for taller than a line, nor the box for lower than it can grow:
+    /// either may change in the very frame this is asked for, a tall row
+    /// closing or a low box opening, and what it uncovers has to be there.
     fn standing(&self, places: &[usize], hold: Option<Hold>) -> Vec<Option<Pixels>> {
         let state = self.state.borrow();
         let height = |at: usize| state.heights.get(&places[at]).copied();
         let mut stand: Vec<Option<Pixels>> = (0..places.len()).map(height).collect();
-        let view = self.handle.bounds().size.height;
+        let rem = state.fit.1;
+        let line = LINE.to_pixels(rem);
+        let view = self
+            .handle
+            .bounds()
+            .size
+            .height
+            .max(GROWS_TO.to_pixels(rem));
+        let past = view / 2.;
         // The row at an edge of the view, and how much of the rows from it on
         // is to be built each way.
         let (from, up, down) = match (state.follows, hold) {
-            (true, _) => (places.len(), view * 2., px(0.)),
-            (false, Some(hold)) => (hold.row, view - hold.past, view * 2. + hold.past),
-            (false, None) => (0, px(0.), view * 2. - self.handle.offset().y),
+            (true, _) => (places.len(), view + past, px(0.)),
+            (false, Some(hold)) => (hold.row, past, view + past),
+            (false, None) => (0, px(0.), view + past - self.handle.offset().y),
         };
         let mut build = |rows: &mut dyn Iterator<Item = usize>, mut left: Pixels| {
             for at in rows {
                 if left < px(0.) {
                     break;
                 }
-                left -= stand[at].take().unwrap_or(px(0.));
+                left -= stand[at].take().unwrap_or(px(0.)).min(line);
             }
         };
         build(&mut (0..from).rev(), up);
@@ -507,10 +538,25 @@ impl RowScroll {
             wrong |= laid.built.len() < laid.places.len();
         }
         let gap = ROW_GAP.to_pixels(rem);
+        // What stands empty in sight all the same is built in the next frame:
+        // the rows around it are measured now.
+        let sight = self.handle.bounds();
+        let mut built = laid.built.iter().peekable();
+        wrong |= (0..laid.places.len()).any(|at| {
+            let empty = built.next_if(|built| **built == at).is_none();
+            empty
+                && self
+                    .handle
+                    .bounds_for_item(laid.child(at))
+                    .is_some_and(|row| {
+                        row.top() + offset.y < sight.bottom()
+                            && row.bottom() + offset.y > sight.top()
+                    })
+        });
         for &at in &laid.built {
-            let child = laid.child(at);
-            if let Some(row) = self.handle.bounds_for_item(child) {
-                let gap = if child == 0 { px(0.) } else { gap };
+            if let Some(row) = self.handle.bounds_for_item(laid.child(at)) {
+                let first = at == 0 && !laid.cut_start;
+                let gap = if first { px(0.) } else { gap };
                 state.heights.insert(laid.places[at], row.size.height - gap);
             }
         }
