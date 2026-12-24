@@ -8,6 +8,7 @@
 //! that starts a process is `*_blocking` and never belongs on a UI loop.
 
 pub mod branch;
+pub(crate) mod compare;
 pub mod remote;
 pub mod repo;
 pub mod run;

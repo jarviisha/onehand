@@ -18,7 +18,11 @@ pub(super) fn diff_text(t: &ToolItem) -> Vec<String> {
                 ToolContent::Diff { path, .. } if several => Some(format!("+++ {path}")),
                 _ => None,
             };
-            Some(named.into_iter().chain(rows_text(rows, fresh)))
+            Some(
+                named
+                    .into_iter()
+                    .chain(onehand_core::diff::lines_of(rows, fresh)),
+            )
         })
         .flatten()
         .collect()
@@ -41,20 +45,6 @@ pub(super) fn all_fresh(t: &ToolItem) -> bool {
         .iter()
         .filter(|content| matches!(content, ToolContent::Diff { .. }))
         .all(|content| matches!(content, ToolContent::Diff { old: None, .. }))
-}
-
-/// `rows` as what Copy and *Open* hand over: the lines of a unified diff, or
-/// a new file's own lines where `fresh`, with no sign before them.
-pub(crate) fn rows_text(rows: &[DiffRow], fresh: bool) -> Vec<String> {
-    rows.iter()
-        .map(|row| match (row, fresh) {
-            (DiffRow::Added(l) | DiffRow::Context(l), true) => l.clone(),
-            (DiffRow::Context(l), false) => format!(" {l}"),
-            (DiffRow::Added(l), false) => format!("+{l}"),
-            (DiffRow::Removed(l), _) => format!("-{l}"),
-            (DiffRow::Skipped(n), _) => format!("@@ {n} unchanged lines @@"),
-        })
-        .collect()
 }
 
 /// Every edit the step made, one diff after another, in one box.

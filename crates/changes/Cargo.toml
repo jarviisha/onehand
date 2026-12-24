@@ -1,0 +1,19 @@
+[package]
+name = "onehand-changes"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+name = "onehand_changes"
+path = "src/lib.rs"
+
+[dependencies]
+onehand-workbench = { path = "../workbench" }
+onehand-ui = { path = "../ui" }
+onehand-core = { path = "../core" }
+gpui.workspace = true
+
+[dev-dependencies]
+# `TestAppContext`, to drive the view the way the panel does.
+gpui = { workspace = true, features = ["test-support"] }

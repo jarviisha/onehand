@@ -28,6 +28,11 @@ _Avoid_: clone, copy
 **Base branch**:
 The branch a new branch starts from: `origin`'s default unless one is chosen.
 
+**Changes**:
+The files of a checkout that differ now from its last commit (*Uncommitted*) or from where its work
+left the base branch, whoever changed them, and the Workbench mode showing them.
+_Avoid_: diff view, source control
+
 **Session**:
 One conversation with one agent on one project, carried over the Agent Client Protocol. A run
 works in one, or in one more for each step that names an agent of its own.

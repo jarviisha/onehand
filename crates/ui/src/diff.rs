@@ -4,92 +4,116 @@
 use crate::{Layout as _, Paint as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, App, Div, IntoElement as _, ParentElement as _, Styled as _, div};
-use onehand_core::diff::Row as DiffRow;
+use onehand_core::diff::{Row as DiffRow, numbers};
 
-/// One diff, a row per line: a muted line number, the sign, and the text,
-/// added and removed lines on a fill of their state's hue.
+/// What a line longer than its box does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LongLine {
+    /// It runs on, for a box that scrolls sideways.
+    RunsOn,
+    /// It wraps under its own start, for a box read down in a narrow dock,
+    /// and is cut past [`WRAPPED_MOST`].
+    Wraps,
+}
+
+/// The characters of a line that wraps which are drawn: a file written on one
+/// line would else be laid out whole as a single row.
+const WRAPPED_MOST: usize = 2000;
+
+/// `line` as it is drawn where it wraps.
+fn wrapped(line: &str) -> String {
+    match line.char_indices().nth(WRAPPED_MOST) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line.to_string(),
+    }
+}
+
+/// One diff, a row per line, as [`diff_row`] draws each.
 ///
-/// The number is the line's in the file as it is now, so a removed line has
-/// none and a skipped run moves the count on by what it skipped.
+/// `budget` is the lines still to draw, less what this drew: several files
+/// share one.
+pub fn diff_rows(hunks: &[DiffRow], budget: &mut usize, fresh: bool, cx: &App) -> Vec<AnyElement> {
+    let drawn: Vec<AnyElement> = hunks
+        .iter()
+        .zip(numbers(hunks))
+        .take(*budget)
+        .map(|(line, number)| diff_row(line, number, fresh, LongLine::RunsOn, cx))
+        .collect();
+    *budget -= drawn.len();
+    drawn
+}
+
+/// One line of a diff: a muted line number, the sign, and the text, an added
+/// or removed line on a fill of its state's hue.
+///
+/// `number` is the line's in the file as it is now, so a removed line has
+/// none ([`numbers`]).
 ///
 /// `fresh` is a file the edit brought into being: its content, numbered, with
 /// no fill and no sign, since every line of it is new and marking each one
 /// says nothing.
 ///
-/// `budget` is the lines still to draw, less what this drew: several files
-/// share one. The box they lie in sets their face, and the size of all but a
-/// skipped run's line.
-pub fn diff_rows(hunks: &[DiffRow], budget: &mut usize, fresh: bool, cx: &App) -> Vec<AnyElement> {
+/// The box it lies in sets its face, and the size of all but a skipped run's
+/// line.
+pub fn diff_row(
+    line: &DiffRow,
+    number: Option<usize>,
+    fresh: bool,
+    long: LongLine,
+    cx: &App,
+) -> AnyElement {
     let status = crate::status_ink(cx);
     let muted = cx.palette().muted_foreground;
     // A changed line's wash: its hue mixed into the well it lies in, one solid
     // step rather than the hue thinned over whatever is under it.
     let wash = |base| crate::tint_over(base, cx.palette().muted, cx.palette().foreground).fill;
-    let (added, removed) = (wash(cx.palette().green), wash(cx.palette().red));
-    let mut out = Vec::new();
-    let mut number = 1usize;
-    for line in hunks {
-        if *budget == 0 {
-            break;
-        }
-        *budget -= 1;
-        let (sign, ink, text) = match line {
-            // A skipped run is a line of its own in meta text: nothing opens
-            // it, so it says how much is behind it and takes no fill.
-            DiffRow::Skipped(count) => {
-                out.push(
-                    div()
-                        .px_3()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(format!("{count} unchanged lines"))
-                        .into_any_element(),
-                );
-                number += count;
-                continue;
-            }
-            DiffRow::Added(l) if fresh => (" ", None, l),
-            DiffRow::Added(l) => ("+", Some((status.success, added)), l),
-            DiffRow::Removed(l) => ("−", Some((status.danger, removed)), l),
-            DiffRow::Context(l) => (" ", None, l),
-        };
-        let shown = (!matches!(line, DiffRow::Removed(_))).then(|| {
-            number += 1;
-            (number - 1).to_string()
-        });
-        out.push(
-            div()
-                .h_flex()
+    let (sign, ink, text) = match line {
+        // A skipped run is a line of its own in meta text: nothing opens
+        // it, so it says how much is behind it and takes no fill.
+        DiffRow::Skipped(count) => {
+            return div()
                 .px_3()
-                .when_some(ink, |row, (_, fill)| row.bg(fill))
-                .child(
-                    div()
-                        .w_12()
-                        .flex_none()
-                        .pr_3()
-                        .text_right()
-                        .text_color(muted)
-                        .child(shown.unwrap_or_default()),
-                )
-                .when(!fresh, |row| {
-                    row.child(
-                        div()
-                            .w_4()
-                            .flex_none()
-                            .text_color(ink.map_or(muted, |(ink, _)| ink))
-                            .child(sign),
-                    )
-                })
-                .child(
-                    div()
-                        .whitespace_nowrap()
-                        .text_color(cx.palette().foreground)
-                        .child(text.clone()),
-                )
-                .into_any_element(),
-        );
-    }
-    out
+                .text_xs()
+                .text_color(muted)
+                .child(DiffRow::skipped_said(*count))
+                .into_any_element();
+        }
+        DiffRow::Added(l) if fresh => (" ", None, l),
+        DiffRow::Added(l) => ("+", Some((status.success, wash(cx.palette().green))), l),
+        DiffRow::Removed(l) => ("−", Some((status.danger, wash(cx.palette().red))), l),
+        DiffRow::Context(l) => (" ", None, l),
+    };
+    let text = div()
+        .text_color(cx.palette().foreground)
+        .map(|words| match long {
+            LongLine::RunsOn => words.whitespace_nowrap().child(text.clone()),
+            LongLine::Wraps => words.flex_1().min_w_0().child(wrapped(text)),
+        });
+    div()
+        .h_flex()
+        .when(long == LongLine::Wraps, |row| row.items_start())
+        .px_3()
+        .when_some(ink, |row, (_, fill)| row.bg(fill))
+        .child(
+            div()
+                .w_12()
+                .flex_none()
+                .pr_3()
+                .text_right()
+                .text_color(muted)
+                .child(number.map(|n| n.to_string()).unwrap_or_default()),
+        )
+        .when(!fresh, |row| {
+            row.child(
+                div()
+                    .w_4()
+                    .flex_none()
+                    .text_color(ink.map_or(muted, |(ink, _)| ink))
+                    .child(sign),
+            )
+        })
+        .child(text)
+        .into_any_element()
 }
 
 /// The lines a change added and removed, mono and each side in the ink it

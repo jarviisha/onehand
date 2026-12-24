@@ -518,7 +518,7 @@ Code: `crates/app/src/terminal/host.rs`, `crates/core/src/host/client/terms.rs`,
 
 ## What a host project does not do
 
-- **Markdown, Neovim, Issues and Plugins** are not in its Workbench.
+- **Changes, Markdown, Neovim, Issues and Plugins** are not in its Workbench.
 - **Worktrees and the check command:** *New worktree…* and *Run check* absent; not in Settings'
   *Projects*.
 - **The Tasks, Issues, Workflows and Schedules pages** leave it out; starting a workflow warns,

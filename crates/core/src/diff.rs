@@ -39,6 +39,43 @@ pub enum Row {
     Skipped(usize),
 }
 
+impl Row {
+    /// What stands for a run of `count` unchanged lines: *12 unchanged lines*.
+    pub fn skipped_said(count: usize) -> String {
+        const LINES: crate::cut::Noun = crate::cut::Noun::new("unchanged line", "unchanged lines");
+        LINES.counted(count)
+    }
+}
+
+/// The number of each of `rows` in the file as it is now: none for a removed
+/// line, nor for a skipped run, which moves the count on by what it skipped.
+pub fn numbers(rows: &[Row]) -> impl Iterator<Item = Option<usize>> + '_ {
+    rows.iter().scan(1, |next, row| {
+        let here = *next;
+        let (shown, step) = match row {
+            Row::Context(_) | Row::Added(_) => (Some(here), 1),
+            Row::Removed(_) => (None, 0),
+            Row::Skipped(count) => (None, *count),
+        };
+        *next += step;
+        Some(shown)
+    })
+}
+
+/// `rows` as they are copied: the lines of a unified diff, or a new file's
+/// own lines where `fresh`, with no sign before them.
+pub fn lines_of(rows: &[Row], fresh: bool) -> Vec<String> {
+    rows.iter()
+        .map(|row| match (row, fresh) {
+            (Row::Added(l) | Row::Context(l), true) => l.clone(),
+            (Row::Context(l), false) => format!(" {l}"),
+            (Row::Added(l), false) => format!("+{l}"),
+            (Row::Removed(l), _) => format!("-{l}"),
+            (Row::Skipped(n), _) => format!("@@ {} @@", Row::skipped_said(*n)),
+        })
+        .collect()
+}
+
 /// Diff `old` against `new`, line by line, with [`CONTEXT`] lines of context
 /// and a [`Row::Skipped`] marker standing in for each elided run.
 ///
@@ -188,6 +225,32 @@ fn with_context(script: &[Line<'_>]) -> Vec<Row> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What is copied of a new file is its own lines; of a changed one, the
+    /// diff's.
+    #[test]
+    fn a_new_file_is_copied_as_its_content() {
+        let new = [Row::Added("fn main() {}".into()), Row::Added("".into())];
+        assert_eq!(lines_of(&new, true), ["fn main() {}", ""]);
+        assert_eq!(lines_of(&new, false), ["+fn main() {}", "+"]);
+        let one = [Row::Skipped(1), Row::Removed("a".into())];
+        assert_eq!(lines_of(&one, false), ["@@ 1 unchanged line @@", "-a"]);
+    }
+
+    /// A line is numbered as it stands in the file now: a removed one has no
+    /// number, and a skipped run moves the count on.
+    #[test]
+    fn lines_are_numbered_as_the_file_has_them_now() {
+        let rows = [
+            Row::Context("a".into()),
+            Row::Removed("b".into()),
+            Row::Added("c".into()),
+            Row::Skipped(10),
+            Row::Context("d".into()),
+        ];
+        let numbers: Vec<_> = numbers(&rows).collect();
+        assert_eq!(numbers, [Some(1), None, Some(2), None, Some(13)]);
+    }
 
     /// **The table is bounded by its size, not by the length of one side.**
     /// Three thousand lines a side was nine million cells, built on the UI
