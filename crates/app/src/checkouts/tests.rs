@@ -97,6 +97,36 @@ fn a_branch_is_not_renamed_under_a_working_agent(cx: &mut TestAppContext) {
     assert_eq!(send(uid, cx), Intake::Sent);
 }
 
+/// **Nor under a first prompt still waiting for its agent**, which would
+/// then go to work on what the change made of the checkout.
+#[gpui::test]
+fn a_first_prompt_on_its_way_keeps_the_checkout(cx: &mut TestAppContext) {
+    let (main, _, shell, cx) = up("rename-starting", cx);
+    let mut events = rig::canned(cx);
+    let uid = cx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            let opened = shell.open_off_screen(main.clone(), nowhere(), Vec::new(), cx);
+            opened.expect("a session").0
+        })
+    });
+    let held = cx.update(|_, cx| {
+        let session = crate::windows::session(uid, cx).expect("live");
+        session.update(cx, |session, cx| {
+            session.prompt_when_up("first", &[], Origin::Person, cx)
+        })
+    });
+    assert_eq!(held, Intake::Held);
+    let said = rename(&shell, "trunk", cx).expect("a refusal");
+    assert!(said.contains("is still working here"), "{said}");
+    assert_eq!(branch(&main), "main");
+    // It went, and its turn ended: nobody is there any more.
+    let _requests = crate::chat::session::tests::carrier::up(&mut events);
+    cx.run_until_parked();
+    turn(&mut events);
+    cx.run_until_parked();
+    assert_eq!(rename(&shell, "trunk", cx), None);
+}
+
 /// git's refusal lets the checkout go as well, its words on the form.
 #[gpui::test]
 fn a_rename_git_refuses_lets_the_checkout_go(cx: &mut TestAppContext) {

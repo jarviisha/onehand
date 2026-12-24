@@ -306,7 +306,7 @@ impl ProjectsDrive {
                 continue;
             };
             let before = project.worktrees.clone();
-            let there = |w: &&mut Worktree| w.path.starts_with(&made.top);
+            let there = |w: &&mut Worktree| made.folders.contains(&w.path);
             for worktree in project.worktrees.iter_mut().filter(there) {
                 worktree.branch = made.branch.clone();
                 worktree.issue = None;
