@@ -5,7 +5,6 @@
 //! the conversation behind it still scrolls and takes presses, and the float
 //! reads the pane it stands in, not the window, for how much of it to take.
 
-use super::runs::item_element;
 use super::{ChatPane, FLOAT_BESIDE, FLOAT_W, SIDE_MARGIN_NARROW};
 use crate::chat::session::ChatSession;
 use crate::chat::transcript;
@@ -32,6 +31,8 @@ pub(super) struct Float {
     pub(super) stack: Vec<u64>,
     /// Whether the task is shown whole rather than cut at two lines.
     pub(super) task_open: bool,
+    /// Whether the keyboard was somewhere in it as it was last drawn.
+    pub(super) held_keys: bool,
 }
 
 /// How much of the pane's height the float takes at most, so the
@@ -59,6 +60,7 @@ impl ChatPane {
                     uid,
                     stack: vec![key],
                     task_open: false,
+                    held_keys: false,
                 })
             }
         }
@@ -133,6 +135,11 @@ impl ChatPane {
             self.float_focus.clone().focus(window, cx);
         }
         let room = room.within(transcript::Within::Float);
+        session.read(cx).chat().card(key)?;
+        let held_keys = self.float_focus.contains_focused(window, cx);
+        if let Some(float) = self.float.as_mut() {
+            float.held_keys = held_keys;
+        }
         let read = session.read(cx);
         let chat = read.chat();
         let card = chat.card(key)?;
@@ -152,12 +159,7 @@ impl ChatPane {
         let task = card.task.clone();
         let name = card.name.clone();
 
-        let runs = viewport::card_runs(
-            chat,
-            key,
-            |anchor, default| read.activity_is_open(anchor, default),
-            |target, default| read.item_is_open(target, default),
-        );
+        let runs = viewport::card_runs(chat, key, read);
         let steps = viewport::StepRows::of_card(key, card.items.len(), &runs, |anchor| {
             read.section_is_open(anchor)
         });
@@ -167,30 +169,7 @@ impl ChatPane {
         );
         let line_h = super::runs::key_line(window) * self.zoom.factor();
         let rows = scroll.show_at(&steps.places, steps.end, |ix| {
-            let (run, part) = steps.rows[ix];
-            let run = &runs[run];
-            match (&run.strip, part) {
-                (Some(strip), viewport::RowPart::Run) => {
-                    self.cluster_element(run, strip, session, &room, window, cx)
-                }
-                (Some(strip), part) => div()
-                    .w_full()
-                    .min_w_0()
-                    .pl(transcript::FOLD_INDENT)
-                    .child(self.step_element(strip, part, session, &room, window, cx))
-                    .into_any_element(),
-                (None, _) => div()
-                    .v_flex()
-                    .gap_1()
-                    .w_full()
-                    .min_w_0()
-                    .children(
-                        run.members
-                            .iter()
-                            .map(|at| item_element(*at, session, &room, window, cx)),
-                    )
-                    .into_any_element(),
-            }
+            self.row_element(&steps, &runs, ix, session, &room, window, cx)
         });
 
         let icon = |id: &'static str, icon: Icon, name: &'static str| {

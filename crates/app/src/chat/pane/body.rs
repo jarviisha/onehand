@@ -295,6 +295,10 @@ impl ChatPane {
         // Cleared here and set only on the one path that mounts a composer, so
         // every early return below leaves it false without having to say so.
         self.composer_drawn = false;
+        // Nor the float: keys given to one not drawn are nobody's.
+        if let Some(float) = self.float.as_mut() {
+            float.held_keys = false;
+        }
         // Opening and the connect after it are one wait in one place, so the
         // line never shows for a wait that ends at once and never blinks out
         // between the two. Asked on every path the pane is drawn by, so a
@@ -414,15 +418,15 @@ impl ChatPane {
         // The two edges a newly asked question is held between: the list's own
         // top padding below, which is where it comes to rest, and the composer
         // above whatever is left of the panel.
-        let room = viewport::TopRoom {
-            head: LIST_HEAD.to_pixels(window.rem_size()),
-            floor,
-        };
+        // At the zoom the list draws it with, which is not in force here.
+        let head = LIST_HEAD.to_pixels(window.rem_size()) * self.zoom.factor();
+        let room = viewport::TopRoom { head, floor };
 
         // History and live items are two collections, and a fold or a
         // permission answer has to reach the right one -- hence the typed id
         // rather than a render position.
-        let Some(list_state) = self.reproject(room, cx) else {
+        let gap = transcript::TIGHT_GAP.to_pixels(window.rem_size()) * self.zoom.factor();
+        let Some(list_state) = self.reproject(room, gap, cx) else {
             return self.project_home(window, cx);
         };
         // Asked after the layout, because holding a question at the top is what
@@ -461,10 +465,9 @@ impl ChatPane {
         let tail_pad = viewport::paintable_pad(
             tail_room + self.cards_h.get(),
             list_state.viewport_bounds().size.height,
-            LIST_HEAD.to_pixels(window.rem_size()),
+            head,
         );
         let covered = (floor - cut).max(px(0.)) + self.cards_h.get();
-        let head = LIST_HEAD.to_pixels(window.rem_size()) * self.zoom.factor();
         if let Some(conv) = self.active_conversation_mut() {
             conv.viewport.drawn_with(head + tail_pad, covered);
         }
@@ -498,6 +501,9 @@ impl ChatPane {
         // the list has measured itself, which is not a narrow panel.
         let list_w = list_state.viewport_bounds().size.width;
         let narrow = list_w > px(0.) && list_w < NARROW_PANEL.to_pixels(window.rem_size());
+        if list_w > px(0.) {
+            self.width = Some(gpui::rems(list_w / window.rem_size()));
+        }
         let room = transcript::Room::new(well, narrow);
         // The stack's own width, the panel less the overlay's gutters and
         // capped at its column, is what the strip under the card splits by.

@@ -331,6 +331,9 @@ pub struct ChatPane {
     /// is silent: focus handed to an input that is not on screen leaves the
     /// window with nothing focused at all.
     composer_drawn: bool,
+    /// How wide the conversation was last drawn, which decides what its header
+    /// has room for.
+    width: Option<Rems>,
     /// When the turn on screen started, and the ticker keeping its clock true.
     ///
     /// **Stamped here because the model does not carry it.** A turn's start is
@@ -439,6 +442,7 @@ impl ChatPane {
                 composer_h: Default::default(),
                 cards_h: Default::default(),
                 composer_drawn: false,
+                width: None,
                 turn_began: None,
                 ticker: None,
             }
@@ -494,6 +498,20 @@ impl ChatPane {
         conv.viewport.top()
     }
 
+    /// The item the view of the conversation starts in, for a test.
+    #[cfg(test)]
+    pub(crate) fn conversation_item(&self) -> Option<onehand_core::chat::TranscriptItemId> {
+        self.active_conversation()?.viewport.item_at_top()
+    }
+
+    /// The room over the first row and the height the list knows that row by,
+    /// for a test.
+    #[cfg(test)]
+    pub(crate) fn conversation_first_row(&self) -> (gpui::Pixels, gpui::Pixels) {
+        let conv = self.active_conversation().expect("a conversation");
+        conv.viewport.first_row()
+    }
+
     /// Whether the caret is in the composer, for a test.
     #[cfg(test)]
     pub(crate) fn composer_focused(&self, window: &Window, cx: &gpui::App) -> bool {
@@ -529,11 +547,15 @@ impl ChatPane {
         cx.notify();
     }
 
-    /// The keyboard was on something that is no longer drawn. Scrolled away
-    /// by a key, the next key goes on scrolling the same thing, the float or
-    /// the conversation; anything else is [`Self::reclaim_focus`]'s.
+    /// The keyboard was on something that is no longer drawn. In the float,
+    /// which draws only what is about to be seen of it, that leaves the float
+    /// holding it. Scrolled away by a key, the next key goes on scrolling the
+    /// same thing, the float or the conversation; anything else is
+    /// [`Self::reclaim_focus`]'s.
     pub fn catch_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let in_float = self.float.as_ref().is_some_and(|float| float.held_keys);
         let next = match self.travelled.take() {
+            None if in_float => &self.float_focus,
             None => {
                 self.reclaim_focus(window, cx);
                 return;

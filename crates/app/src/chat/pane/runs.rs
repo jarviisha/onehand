@@ -11,6 +11,12 @@ use onehand_core::chat::{ChatItem, Link, TranscriptItemId, TurnActivity};
 use onehand_ui::Layout;
 
 impl ChatPane {
+    /// How long the turn `chat` runs has taken, for the session on screen.
+    fn turn_secs(&self, chat: &onehand_core::chat::Chat) -> Option<u64> {
+        (self.active == Some(chat.uid) && chat.busy)
+            .then(|| self.turn_began.map_or(0, |began| began.elapsed().as_secs()))
+    }
+
     /// The line under a live turn: its clock, how many steps run, and what
     /// the agent says it is doing where it says so.
     ///
@@ -31,8 +37,7 @@ impl ChatPane {
         let waiting = activity.is_some_and(TurnActivity::waits_on_person);
         // The clock is kept for the session on screen; a worker's turn shows
         // its words without one.
-        let elapsed = (self.active == Some(chat.uid))
-            .then(|| self.turn_began.map_or(0, |began| began.elapsed().as_secs()));
+        let elapsed = self.turn_secs(chat);
 
         // **Only what is actually there.** A separator standing between a thing
         // and nothing is punctuation for a clause that was never written.
@@ -175,8 +180,16 @@ impl ChatPane {
     /// One call, because the two have to agree: the list's item count is the
     /// plan's length, and a list told about a different number of runs than the
     /// plan holds draws blanks or drops the tail.
-    pub(super) fn reproject(&mut self, room: viewport::TopRoom, cx: &App) -> Option<ListState> {
-        self.reproject_for(self.active?, room, cx)
+    ///
+    /// `gap` is what stands between a block's line and its box, at the zoom the
+    /// list draws them with.
+    pub(super) fn reproject(
+        &mut self,
+        room: viewport::TopRoom,
+        gap: gpui::Pixels,
+        cx: &App,
+    ) -> Option<ListState> {
+        self.reproject_for(self.active?, room, gap, cx)
     }
 
     /// [`Self::reproject`] for session `uid`, on screen or not.
@@ -184,19 +197,21 @@ impl ChatPane {
         &mut self,
         uid: u64,
         room: viewport::TopRoom,
+        gap: gpui::Pixels,
         cx: &App,
     ) -> Option<ListState> {
         let session = self.conversations.get(&uid)?.session()?.clone();
         let session = session.read(cx);
         let handle = self.handle.clone();
         let conv = self.conversations.get_mut(&uid)?;
-        conv.viewport.replan(
-            session.chat(),
-            session.folds(),
-            |anchor, default| session.activity_is_open(anchor, default),
-            |target, default| session.item_is_open(target, default),
-            |anchor, default| session.turn_is_open(anchor, default),
-        );
+        let view = crate::state::Shared::global(cx).settings.transcript;
+        conv.viewport
+            .replan(session.chat(), view, session.folds(), session);
+        // Its box was last laid out open, which is the height it loses.
+        if let Some((anchor, first)) = conv.viewport.take_folded() {
+            let lost = session.block_scroll(anchor, false).height() + gap;
+            conv.viewport.closed_by_itself(first, lost);
+        }
         let state = conv.viewport.list_state(session.chat().busy, room);
         // Asked for once the state exists, and only then: the list is what
         // knows it has been scrolled, and the pane is what draws the control
@@ -286,15 +301,26 @@ impl ChatPane {
         // The run layout already classified every run's cadence, so the space
         // above this one is decided by the pair it forms with the run before it
         // rather than by this run's opinion of itself.
-        let lead = lead_gap(
-            conv.and_then(|conv| conv.viewport.kind_before(ix)),
-            plan.head_kind(),
-        );
+        let lead = match (ix, conv) {
+            (0, Some(conv)) => rems(conv.viewport.lift() / window.rem_size()),
+            _ => lead_gap(
+                conv.and_then(|conv| conv.viewport.kind_before(ix)),
+                plan.head_kind(),
+            ),
+        };
         let margin = match room.narrow {
             true => SIDE_MARGIN_NARROW,
             false => SIDE_MARGIN,
         };
 
+        if let Some(block) = &plan.block {
+            let block = self.block_element(plan, block, session, &room, window, cx);
+            return column(lead, margin, vec![block]).into_any_element();
+        }
+        let room = transcript::Room {
+            timed: plan.under_block,
+            ..room
+        };
         let Some(strip) = plan.strip.clone() else {
             // The run the layout appends while a turn is live carries no
             // transcript item, because what it reports is the turn rather than
@@ -378,9 +404,7 @@ impl ChatPane {
         let anchor = run.members[0];
         let this = self.handle.clone();
         let folded = session.clone();
-        let pane = self.handle.clone();
         let focus = session.read(cx).cluster_focus(anchor, cx);
-        let line_h = key_line(window);
 
         // **Nothing under the line is built while it is closed.** A cluster is
         // every step between two paragraphs, which in a long turn is dozens —
@@ -424,20 +448,132 @@ impl ChatPane {
             held,
             cx,
         );
-        match scroll {
-            // At its end the key goes on to the conversation.
-            Some(scroll) => div()
-                .on_action(move |key: &transcript::Scroll, window, cx| {
-                    match scroll.travel(key.to, line_h, window) {
-                        true => {
-                            let _ = pane.update(cx, |pane: &mut Self, _| pane.note_travel(false));
-                        }
-                        false => cx.propagate(),
+        self.scrolled_by_key(cluster, scroll, window)
+    }
+
+    /// `body` with the keys scrolling the box in it, if it is open; at its end
+    /// a key goes on to the conversation.
+    fn scrolled_by_key(
+        &self,
+        body: gpui::AnyElement,
+        scroll: Option<onehand_ui::RowScroll>,
+        window: &Window,
+    ) -> gpui::AnyElement {
+        let Some(scroll) = scroll else {
+            return body;
+        };
+        let (pane, line_h) = (self.handle.clone(), key_line(window));
+        div()
+            .on_action(move |key: &transcript::Scroll, window, cx| {
+                match scroll.travel(key.to, line_h, window) {
+                    true => {
+                        let _ = pane.update(cx, |pane: &mut Self, _| pane.note_travel(false));
                     }
-                })
-                .child(cluster)
+                    false => cx.propagate(),
+                }
+            })
+            .child(body)
+            .into_any_element()
+    }
+
+    /// A cycle's work: its line, and while it is open every row of it in one
+    /// box. A cluster in it is a line whose steps are the box's own rows, as
+    /// in a subagent's float: a wheel passes one box on its way to the
+    /// conversation, never two.
+    fn block_element(
+        &self,
+        run: &viewport::RunPlan,
+        block: &viewport::BlockPlan,
+        session: &Entity<ChatSession>,
+        room: &transcript::Room,
+        window: &Window,
+        cx: &App,
+    ) -> gpui::AnyElement {
+        let (open, anchor) = (run.open, block.anchor);
+        let read = session.read(cx);
+        let held = open.then(|| {
+            let inner = transcript::Room {
+                timed: true,
+                ..room.clone().within(transcript::Within::Cluster)
+            };
+            let steps = viewport::StepRows::of_block(block, &run.members, |anchor| {
+                read.section_is_open(anchor)
+            });
+            let scroll = read.block_scroll(anchor, block.going);
+            let held = transcript::Held {
+                rows: scroll.show_at(&steps.places, steps.end, |ix| {
+                    self.row_element(&steps, &block.runs, ix, session, &inner, window, cx)
+                }),
+                ceiling: room.ceiling(window.rem_size()),
+                narrow: room.narrow,
+            };
+            (held, scroll)
+        });
+        let (held, scroll) = held.unzip();
+        let words = match block.going {
+            true => match self.turn_secs(read.chat()) {
+                Some(secs) => format!("Working for {}", onehand_core::duration(secs)),
+                None => "Working".to_string(),
+            },
+            false => block.summary.line(),
+        };
+        let (this, folded) = (self.handle.clone(), session.clone());
+        let body = transcript::block(
+            words,
+            open,
+            move |_, _, cx: &mut App| {
+                folded.update(cx, |session, cx| {
+                    session.set_block_open(anchor, !open);
+                    cx.notify();
+                });
+                let _ = this.update(cx, |_: &mut Self, cx| cx.notify());
+            },
+            // It says it whole at work, and changes every second.
+            !block.going,
+            ("block", transcript::fold_key(anchor)).into(),
+            &read.block_focus(anchor, cx),
+            held,
+            cx,
+        );
+        self.scrolled_by_key(body, scroll, window)
+    }
+
+    /// Row `ix` of a box that holds whole `runs`: a cluster's line, a step
+    /// under it, or an item by itself.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn row_element(
+        &self,
+        steps: &viewport::StepRows,
+        runs: &[viewport::RunPlan],
+        ix: usize,
+        session: &Entity<ChatSession>,
+        room: &transcript::Room,
+        window: &Window,
+        cx: &App,
+    ) -> gpui::AnyElement {
+        let (run, part) = steps.rows[ix];
+        let run = &runs[run];
+        match (&run.strip, part) {
+            (Some(strip), viewport::RowPart::Run) => {
+                self.cluster_element(run, strip, session, room, window, cx)
+            }
+            (Some(strip), part) => div()
+                .w_full()
+                .min_w_0()
+                .pl(transcript::FOLD_INDENT)
+                .child(self.step_element(strip, part, session, room, window, cx))
                 .into_any_element(),
-            None => cluster,
+            (None, _) => div()
+                .v_flex()
+                .gap_1()
+                .w_full()
+                .min_w_0()
+                .children(
+                    run.members
+                        .iter()
+                        .map(|at| item_element(*at, session, room, window, cx)),
+                )
+                .into_any_element(),
         }
     }
 

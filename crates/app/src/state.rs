@@ -108,6 +108,7 @@ impl Shared {
         let mut settings =
             onehand_core::config::drive::SettingsDrive::new(cfg.agents, cfg.appearance, cfg.hosts);
         settings.know_reduce_motion(cfg.reduce_motion);
+        settings.know_transcript(cfg.transcript);
         settings.know_facts(onehand_core::config::FactsFile::load_from(&facts_path));
         Self {
             settings,

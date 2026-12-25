@@ -3,12 +3,38 @@
 //!
 //! **View state, kept here and nowhere in core.** What opens by itself (a
 //! step running or one that just failed, a thought still being written) is
-//! the model's to say; what the reader opened or closed on top of that is
-//! this side's, keyed by position, and forgotten when the transcript is
-//! numbered afresh.
+//! the model's to say, and for a block of work the layout's; what the reader
+//! opened or closed on top of that is this side's, keyed by position, and
+//! forgotten when the transcript is numbered afresh.
 
 use super::ChatSession;
 use onehand_core::chat::TranscriptItemId;
+
+impl crate::chat::viewport::Opened for ChatSession {
+    fn cluster(&self, anchor: TranscriptItemId, itself: bool) -> bool {
+        self.activity_is_open(anchor, itself)
+    }
+
+    fn item(&self, at: TranscriptItemId, itself: bool) -> bool {
+        self.item_is_open(at, itself)
+    }
+
+    fn turn(&self, anchor: TranscriptItemId, itself: bool) -> bool {
+        self.turn_is_open(anchor, itself)
+    }
+
+    /// Closing by itself, it stays open for a reader who is in it: who
+    /// scrolled up from its end, or opened something it holds. Asked of the box
+    /// once, as it closes: what is pressed elsewhere later opens nothing.
+    fn block(&self, anchor: TranscriptItemId, itself: bool) -> bool {
+        let mut chosen = self.block_open.borrow_mut();
+        let scroll = self.block_scroll.borrow();
+        if let Some(scroll) = scroll.get(&anchor).filter(|_| !itself) {
+            chosen.entry(anchor).or_insert_with(|| scroll.is_left());
+        }
+        chosen.get(&anchor).copied().unwrap_or(itself)
+    }
+}
 
 impl ChatSession {
     /// How many times a fold was toggled, for a layout built from the folds.
@@ -94,12 +120,13 @@ impl ChatSession {
     /// Something was opened or closed at `target`: the box holding it does
     /// not run on to its new end, past what the reader pressed.
     ///
-    /// In a card that is the float. In the conversation it is the cluster
-    /// that starts nearest before it: a cluster is every step between two
-    /// paragraphs, so only what is no step (a thought) stands after one and
-    /// outside it.
+    /// In a card that is the float. In the conversation it is the block of its
+    /// cycle, or, each step shown on its own, the cluster that starts nearest
+    /// before it: a cluster is every step between two paragraphs, so only what
+    /// is no step (a thought) stands after one and outside it.
     fn stay_by(&self, target: TranscriptItemId) {
-        use TranscriptItemId::{History, InCard, Live};
+        use TranscriptItemId::InCard;
+        self.stay_by_block(target);
         let held = self.row_scroll.borrow();
         let nearest = match target {
             InCard { card, .. } => held.get(&float_box(card)),
@@ -112,17 +139,30 @@ impl ChatSession {
             }
             _ => held
                 .iter()
-                .filter(|(anchor, _)| {
-                    anchor.index() <= target.index()
-                        && matches!(
-                            (anchor, target),
-                            (History(_), History(_)) | (Live(_), Live(_))
-                        )
-                })
+                .filter(|(anchor, _)| is_before(anchor, target))
                 .max_by_key(|(anchor, _)| anchor.index())
                 .map(|(_, scroll)| scroll),
         };
         if let Some(scroll) = nearest {
+            scroll.stay();
+        }
+    }
+
+    /// The same for the block of `target`'s cycle, which holds all of its work,
+    /// thoughts among it.
+    fn stay_by_block(&self, target: TranscriptItemId) {
+        let blocks = self.block_scroll.borrow();
+        let block = blocks
+            .iter()
+            .filter(|(anchor, _)| is_before(anchor, target))
+            .max_by_key(|(anchor, _)| anchor.index());
+        // The nearest one drawn, which can be an earlier cycle's.
+        if let Some((anchor, scroll)) = block
+            && self
+                .chat
+                .cycle_began(target)
+                .is_none_or(|began| began == *anchor)
+        {
             scroll.stay();
         }
     }
@@ -155,9 +195,37 @@ impl ChatSession {
             // Opened again, its box starts afresh.
             _ => {
                 self.row_scroll.borrow_mut().remove(&anchor);
+                self.stay_by_block(anchor);
             }
         }
         self.fold_changed();
+    }
+
+    /// Hold the block of work of the cycle `anchor` began open or closed. Its
+    /// box starts afresh.
+    pub fn set_block_open(&mut self, anchor: TranscriptItemId, open: bool) {
+        self.block_open.borrow_mut().insert(anchor, open);
+        self.block_scroll.borrow_mut().remove(&anchor);
+        self.fold_changed();
+    }
+
+    /// Where the box of the block of the cycle `anchor` began is scrolled to,
+    /// made as a cluster's is.
+    pub fn block_scroll(&self, anchor: TranscriptItemId, going: bool) -> onehand_ui::RowScroll {
+        self.block_scroll
+            .borrow_mut()
+            .entry(anchor)
+            .or_insert_with(|| onehand_ui::RowScroll::new(going))
+            .clone()
+    }
+
+    /// What that block's line takes the keyboard with.
+    pub fn block_focus(&self, anchor: TranscriptItemId, cx: &gpui::App) -> gpui::FocusHandle {
+        self.block_focus
+            .borrow_mut()
+            .entry(anchor)
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
     }
 
     /// Whether the section anchored at `anchor` is showing its steps.
@@ -255,6 +323,9 @@ impl ChatSession {
         self.out_open.clear();
         self.row_scroll.borrow_mut().clear();
         self.line_focus.borrow_mut().clear();
+        self.block_open.borrow_mut().clear();
+        self.block_scroll.borrow_mut().clear();
+        self.block_focus.borrow_mut().clear();
         self.fold_changed();
     }
 }
@@ -263,4 +334,14 @@ impl ChatSession {
 /// place, which no cluster in it uses, since none there has a box.
 fn float_box(card: u64) -> TranscriptItemId {
     TranscriptItemId::InCard { card, index: 0 }
+}
+
+/// Whether `anchor` is `target` or stands before it, in the same list.
+fn is_before(anchor: &TranscriptItemId, target: TranscriptItemId) -> bool {
+    use TranscriptItemId::{History, Live};
+    anchor.index() <= target.index()
+        && matches!(
+            (anchor, target),
+            (History(_), History(_)) | (Live(_), Live(_))
+        )
 }

@@ -707,7 +707,11 @@ impl Chat {
     }
 
     /// How `target`'s cycle, at `cycle` in its list, ended.
-    fn cycle_end(&self, target: TranscriptItemId, cycle: &std::ops::Range<usize>) -> End {
+    pub(super) fn cycle_end(
+        &self,
+        target: TranscriptItemId,
+        cycle: &std::ops::Range<usize>,
+    ) -> End {
         // A subagent's card says how it ended itself.
         if let TranscriptItemId::InCard { card, .. } = target {
             return match self.card(card).map(|card| card.state) {

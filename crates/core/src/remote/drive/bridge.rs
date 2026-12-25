@@ -26,6 +26,7 @@ impl RemoteDrive {
             }
             Value::Appearance(_)
             | Value::ReduceMotion(_)
+            | Value::Transcript(_)
             | Value::Outside(_)
             | Value::Agents
             | Value::Hosts => Vec::new(),

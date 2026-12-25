@@ -25,7 +25,7 @@ mod switch;
 mod turn;
 pub use apply::{ApplyOutcome, Away, UserAsk};
 pub use background::{BackgroundItem, Level, Meter};
-pub use cycle::Woke;
+pub use cycle::{CycleParts, CycleState, CycleSummary, LastTest, Woke};
 pub use fork::{fork_seed, ForkPoint, ForkSeed};
 pub(crate) use items::line_change_counts;
 pub use items::{

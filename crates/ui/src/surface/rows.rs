@@ -7,6 +7,11 @@
 //! windows, so the row at the reader's top edge is still there and keeps its
 //! place, whatever the ones put in above it turn out to measure.
 //!
+//! Of those only the ones about to be seen are built; the rest stand as empty
+//! boxes of the height they last had, so a frame costs what is in sight and
+//! not what the window holds. A row never drawn is built once to learn its
+//! height, and all are again where the box has another width or zoom.
+//!
 //! **A row is known by its place, never by its count from the start.** Rows
 //! come and go in the middle of a list as stretches of it open and close by
 //! themselves, and the one being read is held to through all of it, back to
@@ -17,11 +22,12 @@ use crate::button::{Quiet as _, action};
 use crate::{Layout as _, Short as _};
 use gpui::{
     AnyElement, App, Bounds, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Point, ScrollHandle, Size, Stateful, StatefulInteractiveElement as _, Styled as _, Window,
-    canvas, div, px,
+    Point, Rems, ScrollHandle, Size, Stateful, StatefulInteractiveElement as _, Styled as _,
+    Window, canvas, div, px, rems,
 };
 use onehand_core::cut::{Cut, Noun};
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -32,6 +38,13 @@ const STEP: usize = DRAWN / 2;
 /// How near an edge counts as at it: measures round apart by a fraction of a
 /// pixel, and an offset of `-0` is under one of `0`.
 const SLACK: Pixels = px(0.5);
+/// The least a row is: what one line of words takes.
+const LINE: Rems = rems(1.25);
+/// How tall a box of rows may stand that is low now, near enough: a cluster's
+/// ceiling.
+const GROWS_TO: Rems = rems(25.);
+/// How far apart the rows stand.
+const ROW_GAP: Rems = rems(0.5);
 /// What the list holds, in its controls' words.
 const ROWS: Noun = Noun::new("row", "rows");
 
@@ -48,6 +61,8 @@ pub struct RowScroll {
 struct State {
     /// Kept at its end as rows arrive.
     follows: bool,
+    /// Opened that way.
+    followed: bool,
     /// The place of the first row drawn.
     first: usize,
     /// Where the list ended when the reader last had its end in sight; none
@@ -68,6 +83,11 @@ struct State {
     thumb: Thumb,
     /// Where the bar last put it.
     barred: Option<Point<Pixels>>,
+    /// How tall each row was when it was last built, by its place, the gap
+    /// over it left out.
+    heights: HashMap<usize, Pixels>,
+    /// The box's width and the rem size those heights were read at.
+    fit: (Pixels, Pixels),
 }
 
 /// An end of the list.
@@ -147,6 +167,10 @@ struct Laid {
     /// Whether the reader's row stood where they left it: not while it is out
     /// of the list, or while too little is left under it.
     held: bool,
+    /// Which of the rows were built rather than left standing empty.
+    built: Vec<usize>,
+    /// The places of the first and last rows in sight, if any was.
+    sight: Option<(usize, usize)>,
 }
 
 impl Laid {
@@ -167,6 +191,19 @@ fn moved(first: usize, total: usize, end: End) -> usize {
     }
 }
 
+impl State {
+    /// The height the row at `place` last had, where it stood empty in the
+    /// last frame.
+    fn returning(&self, place: usize) -> Option<Pixels> {
+        let laid = self.laid.as_ref()?;
+        let at = laid.places.binary_search(&place).ok()?;
+        match laid.built.binary_search(&at) {
+            Ok(_) => None,
+            Err(_) => self.heights.get(&place).copied(),
+        }
+    }
+}
+
 impl RowScroll {
     /// A box just opened: at the end of rows still arriving where it
     /// `follows` them, else at its start.
@@ -175,6 +212,7 @@ impl RowScroll {
             handle: ScrollHandle::new(),
             state: Rc::new(RefCell::new(State {
                 follows,
+                followed: follows,
                 ..State::default()
             })),
         }
@@ -193,9 +231,21 @@ impl RowScroll {
         }
     }
 
+    /// Whether the reader left the end it was opened to follow, by scrolling
+    /// up from it or by opening a row.
+    pub fn is_left(&self) -> bool {
+        let state = self.state.borrow();
+        state.followed && !state.follows
+    }
+
     /// How far it is scrolled, as a scroll handle says it.
     pub fn offset(&self) -> Point<Pixels> {
         self.handle.offset()
+    }
+
+    /// How tall the box last stood.
+    pub fn height(&self) -> Pixels {
+        self.handle.bounds().size.height
     }
 
     /// The rows this frame draws of `total` that only ever grow at their end,
@@ -214,11 +264,32 @@ impl RowScroll {
         &self,
         places: &[usize],
         end: usize,
-        row: impl FnMut(usize) -> E,
+        mut row: impl FnMut(usize) -> E,
     ) -> Rows {
         let (first, hold) = self.settle(places, end);
         let total = places.len();
         let drawn = first..total.min(first + DRAWN);
+        let stand = self.standing(&places[drawn.clone()], hold);
+        let mut built = Vec::new();
+        let elements = drawn
+            .clone()
+            .zip(stand)
+            .enumerate()
+            .map(|(at, (ix, stands))| match stands {
+                Some(height) => div().h(height).into_any_element(),
+                None => {
+                    built.push(at);
+                    let row = row(ix);
+                    let returning = self.state.borrow().returning(places[ix]);
+                    match returning {
+                        // At least as tall as it was, for the frame in which
+                        // it finds out how tall it is.
+                        Some(height) => div().min_h(height).child(row).into_any_element(),
+                        None => row.into_any_element(),
+                    }
+                }
+            })
+            .collect();
         // Read before any row is built: a row may reach for this too.
         let (follows, seen) = {
             let state = self.state.borrow();
@@ -226,11 +297,7 @@ impl RowScroll {
         };
         Rows {
             scroll: self.clone(),
-            elements: drawn
-                .clone()
-                .map(row)
-                .map(IntoElement::into_any_element)
-                .collect(),
+            elements,
             laid: Laid {
                 places: places[drawn.clone()].to_vec(),
                 end,
@@ -238,6 +305,8 @@ impl RowScroll {
                 cut_newest: drawn.end < total,
                 mark: None,
                 held: false,
+                built,
+                sight: None,
             },
             hold,
             fresh: match !follows && self.more_below() {
@@ -247,6 +316,54 @@ impl RowScroll {
             drawn,
             total,
         }
+    }
+
+    /// For each of the rows at `places`, the height it stands empty at, or
+    /// none where it has to be built: about to be seen, or never measured.
+    ///
+    /// Half a view past either edge counts as about to be: a row that changed
+    /// out of sight is measured again before it comes into it. And no row is
+    /// taken for taller than a line, nor the box for lower than it can grow:
+    /// either may change in the very frame this is asked for, a tall row
+    /// closing or a low box opening, and what it uncovers has to be there.
+    /// Where the box then has no room to put a row where it is wanted, what is
+    /// in sight is not what was counted on: what last was is always built.
+    fn standing(&self, places: &[usize], hold: Option<Hold>) -> Vec<Option<Pixels>> {
+        let state = self.state.borrow();
+        let height = |at: usize| state.heights.get(&places[at]).copied();
+        let mut stand: Vec<Option<Pixels>> = (0..places.len()).map(height).collect();
+        let rem = state.fit.1;
+        let line = LINE.to_pixels(rem);
+        let view = self
+            .handle
+            .bounds()
+            .size
+            .height
+            .max(GROWS_TO.to_pixels(rem));
+        let past = view / 2.;
+        // The row at an edge of the view, and how much of the rows from it on
+        // is to be built each way.
+        let (from, up, down) = match (state.follows, hold) {
+            (true, _) => (places.len(), view + past, px(0.)),
+            (false, Some(hold)) => (hold.row, past, view + past),
+            (false, None) => (0, px(0.), view + past - self.handle.offset().y),
+        };
+        let mut build = |rows: &mut dyn Iterator<Item = usize>, mut left: Pixels| {
+            for at in rows {
+                if left < px(0.) {
+                    break;
+                }
+                left -= stand[at].take().unwrap_or(px(0.)).min(line);
+            }
+        };
+        build(&mut (0..from).rev(), up);
+        build(&mut (from..places.len()), down);
+        if let Some((first, last)) = state.laid.as_ref().and_then(|laid| laid.sight) {
+            let from = places.partition_point(|place| *place < first);
+            let to = places.partition_point(|place| *place <= last);
+            stand[from..to].fill(None);
+        }
+        stand
     }
 
     /// The first row to draw, and the one to hold in place.
@@ -424,7 +541,7 @@ impl RowScroll {
     /// Takes in `laid`, just laid out, and puts right a row `hold` did not
     /// find where it was put: the box itself moved in this frame, or a row
     /// over it grew. Whether it had to.
-    fn take_in(&self, mut laid: Laid, hold: Option<Hold>) -> bool {
+    fn take_in(&self, mut laid: Laid, hold: Option<Hold>, rem: Pixels) -> bool {
         let mut offset = self.handle.offset();
         let mut wrong = false;
         laid.held = hold.is_none();
@@ -443,6 +560,38 @@ impl RowScroll {
             laid.held = (to - wanted).abs() <= SLACK;
         }
         let mut state = self.state.borrow_mut();
+        let fit = (self.handle.bounds().size.width, rem);
+        if state.fit != fit {
+            state.fit = fit;
+            state.heights.clear();
+            // What stood empty stood at a height of another width.
+            wrong |= laid.built.len() < laid.places.len();
+        }
+        let gap = ROW_GAP.to_pixels(rem);
+        // What stands empty in sight all the same is built in the next frame,
+        // and what only just came back is drawn no taller than it is.
+        let view = self.handle.bounds();
+        let mut in_sight = (0..laid.places.len()).filter(|at| {
+            let row = self.handle.bounds_for_item(laid.child(*at));
+            row.is_some_and(|row| {
+                row.top() + offset.y < view.bottom() && row.bottom() + offset.y > view.top()
+            })
+        });
+        let first = in_sight.next();
+        let last = in_sight.next_back().or(first);
+        laid.sight = first.zip(last).map(|(first, last)| {
+            wrong |= (first..=last).any(|at| {
+                laid.built.binary_search(&at).is_err() || state.returning(laid.places[at]).is_some()
+            });
+            (laid.places[first], laid.places[last])
+        });
+        for &at in &laid.built {
+            if let Some(row) = self.handle.bounds_for_item(laid.child(at)) {
+                let first = at == 0 && !laid.cut_start;
+                let gap = if first { px(0.) } else { gap };
+                state.heights.insert(laid.places[at], row.size.height - gap);
+            }
+        }
         laid.held &= state.reading.is_none_or(|reading| {
             hold.is_some_and(|hold| laid.places.get(hold.row) == Some(&reading.place))
         });
@@ -589,7 +738,7 @@ impl Rows {
                 let row = div().w_full().min_w_0().child(row);
                 match i {
                     0 => row,
-                    _ => row.pt_2(),
+                    _ => row.pt(ROW_GAP),
                 }
                 .into_any_element()
             })
@@ -617,7 +766,7 @@ impl Rows {
             let scroll = scroll.clone();
             canvas(
                 move |_, window, cx| {
-                    if scroll.take_in(laid, hold) || scroll.edges() != edges {
+                    if scroll.take_in(laid, hold, window.rem_size()) || scroll.edges() != edges {
                         // After this frame: a refresh asked for mid-draw is
                         // dropped.
                         window.defer(cx, |window, _| window.refresh());

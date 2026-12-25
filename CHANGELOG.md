@@ -511,6 +511,11 @@ minor bump may break any of them.
 - A prompt stands on a stronger grey with the time it was sent over it. The agent's answer and its
   latest words are the brightest text in the transcript, and what it says on the way turns quieter as
   soon as it goes on working. A thought opened to be read takes the quiet ink it was meant to.
+- A conversation is read in one of two views, switched in its header, in Settings ▸ Appearance or
+  with `Ctrl+T`. *Compact*, the new default, keeps all the work of a turn in one block that is open
+  while the agent works and closes to a line as its answer comes in (*Worked for 3m 12s · edited 2
+  files*), the answer staying where it is. *Detailed* shows every step in the order it happened, as
+  before. `onehand.toml` keeps the choice as `transcript`.
 - An opened stretch of work stands no taller than half the pane: its steps scroll inside it, fading
   at the edge where more lies past, with a scrollbar only while the pointer is over it. It follows
   the work while you are at its end and stays put once you scroll up, counting what is new at its
@@ -522,6 +527,10 @@ minor bump may break any of them.
   while the caret is outside the composer, and `Escape` goes back to it. `Tab` reaches the line of a
   stretch of work, where `Enter` opens or closes it and the same keys scroll its box first, as they
   scroll a subagent's float while it holds the keyboard. All seven can be rebound.
+- A long conversation stays quick with its work open: a frame builds only the steps about to be
+  seen, and new words lay out only the turn they are in.
+- `Ctrl+C` in the composer, or in any field with nothing of its own selected, copies what is selected
+  in the window.
 - A prompt longer than ten lines is cut under a fade, with *Show all N lines* beneath it to read it whole.
 - Pages open under breadcrumbs, a row's actions sit behind a `⋯` that a right-click opens too,
   Settings groups stand in boxes, the Issues list has a table head, and a task's runs and a
