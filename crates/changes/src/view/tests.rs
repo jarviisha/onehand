@@ -10,6 +10,7 @@ use gpui::{
 use onehand_core::base::StartFrom;
 use onehand_core::changes::{Comparison, FILES_SHOWN};
 use onehand_core::diff::Row;
+use onehand_core::git::start::{Began, Start, stood_blocking};
 use onehand_ui::Layout as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -94,7 +95,13 @@ fn mounted<'a>(
     cx.update(onehand_ui::init);
     cx.executor().allow_parking();
     let base_of: crate::BaseOf = Rc::new(|_, _| StartFrom::Default);
-    let view = cx.update(|cx| ChangesView::new(Rc::new(|_, _, _| {}), base_of, cx));
+    // A session begun as the test does.
+    let began = Began::At(Start {
+        at: onehand_core::Now::read().secs,
+        stood: stood_blocking(root),
+    });
+    let session_of: crate::SessionOf = Rc::new(move |_, _| Some(began.clone()));
+    let view = cx.update(|cx| ChangesView::new(Rc::new(|_, _, _| {}), base_of, session_of, cx));
     view.update(cx, |view, cx| view.set_root(root, cx));
     let held = view.clone();
     let (panel, cx) = cx.add_window_view(move |_, _| Panel {
@@ -460,6 +467,37 @@ fn another_comparison_keeps_the_summarys_place(cx: &mut TestAppContext) {
     draw(&view, cx);
     assert_eq!(bounds("changes-scope", cx), before);
     assert_eq!(files(&view, cx).len(), 1);
+}
+
+/// Since the session started: what was committed too, and what the comparison
+/// counts in that its name does not say, under a scope that stays in place.
+#[gpui::test]
+fn since_the_session_started_says_what_it_counts_in(cx: &mut TestAppContext) {
+    let repo = repository("session", &[("a.txt", "one\n")]);
+    let (view, panel, cx) = mounted(cx, &repo);
+    let scope = bounds("changes-scope", cx);
+    assert!(cx.debug_bounds("changes-caveat").is_none());
+    write(&repo, "a.txt", "two\n");
+    git(&repo, &["commit", "-qam", "two"]);
+    view.update(cx, |view, cx| view.compare(Comparison::Session, cx));
+    draw(&view, cx);
+    assert_eq!(files(&view, cx).len(), 1);
+    assert_eq!(bounds("changes-scope", cx), scope);
+    assert!(bounds("changes-caveat", cx).top() >= scope.bottom());
+    // Whole at the narrowest the dock gets, wrapped over the first row.
+    for (wide, zoom) in [(384., 1.), (384., 1.5), (900., 1.5)] {
+        panel.update(cx, |panel, cx| {
+            (panel.wide, panel.zoom) = (wide, zoom);
+            cx.notify();
+        });
+        draw(&view, cx);
+        let caveat = bounds("changes-caveat", cx);
+        assert!(caveat.right() <= px(wide), "{wide} {zoom}");
+        assert!(
+            caveat.bottom() <= bounds("changes-file-a.txt", cx).top(),
+            "{wide} {zoom}"
+        );
+    }
 }
 
 /// At the narrowest the dock gets and wide, at 100% and 150%, with short, long and unbroken

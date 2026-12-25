@@ -199,6 +199,12 @@ pub struct Chat {
     /// its stop reason. Holds until the next prompt goes out.
     pub cancelled: bool,
     pub(crate) resumed: bool,
+    /// Whether the conversation was sent its first prompt, and what is known
+    /// of when: what its checkout is compared from.
+    began: crate::git::start::Began,
+    /// Its first prompt just went, and where its checkout stands is still to
+    /// be asked for.
+    begins: bool,
 
     // ── composer sources ──
     /// Agent-advertised slash commands for `/` completion.

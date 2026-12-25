@@ -857,6 +857,21 @@ impl ChatSession {
                 Effect::Disconnect => self.let_go_of_adapter(),
                 Effect::Connect { spec, opening } => self.reconnect(&spec, opening, cx),
                 Effect::CommitSwitch(write) => self.commit_switch(write, cx),
+                Effect::ReadStart => {
+                    let root = self.chat.root.clone();
+                    cx.spawn(async move |session, cx| {
+                        let stood = cx
+                            .background_executor()
+                            .spawn(async move { onehand_core::git::start::stood_blocking(&root) })
+                            .await;
+                        let _ = session.update(cx, |session: &mut Self, cx| {
+                            let fx = session.chat.handle(Input::Stood(stood), Now::read());
+                            session.carry(fx, cx);
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                }
                 Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
                 | Effect::PromptAgain
@@ -892,6 +907,7 @@ impl ChatSession {
                 | Effect::Request(_)
                 | Effect::SaveTitle { .. }
                 | Effect::Look(_)
+                | Effect::ReadStart
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
                 | Effect::Tell { .. }
@@ -942,6 +958,7 @@ impl ChatSession {
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
+                | Effect::ReadStart
                 | Effect::Unsent(_)
                 | Effect::Tell { .. }
                 | Effect::Disconnect
@@ -990,6 +1007,7 @@ impl ChatSession {
                 | Effect::Look(_)
                 | Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
+                | Effect::ReadStart
                 | Effect::Unsent(_)
                 | Effect::PromptAgain
                 | Effect::Disconnect

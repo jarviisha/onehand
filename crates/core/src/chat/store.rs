@@ -34,6 +34,7 @@
 use crate::chat::model::ChatItem;
 use crate::config::config_dir;
 pub(crate) use crate::fnv1a;
+use crate::git::start::{Began, Start};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -150,6 +151,11 @@ struct Meta {
     /// before its own session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     handoff_owed: bool,
+    /// Its first prompt, and where its checkout stood then. Absent from a
+    /// build that kept none, which is not "none yet": a fork holds the
+    /// prompts of the conversation it was cut from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    began: Option<Began>,
 }
 
 /// The selector state a conversation was last using.
@@ -226,6 +232,7 @@ pub struct ConversationSnapshot {
     pub current_id: Option<String>,
     pub(crate) switched: Option<crate::chat::model::SwitchNote>,
     pub(crate) handoff_owed: bool,
+    pub(crate) began: Began,
     pub title: Option<String>,
     pub updated: u64,
     pub(crate) prefs: Prefs,
@@ -278,6 +285,8 @@ pub(crate) struct MetaWrite {
     pub current_id: Option<String>,
     pub(crate) switched: Option<crate::chat::model::SwitchNote>,
     pub(crate) handoff_owed: bool,
+    /// Nothing known leaves what is on disk.
+    pub(crate) began: Began,
     pub root: String,
     /// The project, when the chat knows it; none leaves what is on disk.
     pub project: Option<crate::project::ProjectId>,
@@ -523,6 +532,7 @@ fn read(dir: &Path, cap: usize) -> Option<ConversationSnapshot> {
         current_id: Some(meta.current_id.unwrap_or_else(|| meta.session_id.clone())),
         switched: meta.switched,
         handoff_owed: meta.handoff_owed,
+        began: meta.began.unwrap_or_else(|| began(&parsed)),
         session_id: meta.session_id,
         title: meta.title,
         updated: meta.updated,
@@ -537,6 +547,20 @@ fn read(dir: &Path, cap: usize) -> Option<ConversationSnapshot> {
         complete: !bounded && !skipped,
         rewrite: false,
     })
+}
+
+/// When a conversation nobody kept that of began: as its first prompt, in
+/// `lines`, says.
+fn began(lines: &[Line]) -> Began {
+    let first = lines.iter().find_map(|line| match line {
+        Line::User { sent_at, .. } => Some(*sent_at),
+        _ => None,
+    });
+    match first {
+        Some(Some(at)) => Began::At(Start { at, stood: None }),
+        Some(None) => Began::Unknown,
+        None => Began::NotYet,
+    }
 }
 
 #[cfg(test)]

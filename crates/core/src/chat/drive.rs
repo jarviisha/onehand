@@ -32,6 +32,7 @@ use super::model::{Away, Chat, Link, Permissions, QueuedPrompt, SubmitBlock, Use
 use super::store::PendingWrite;
 use crate::acp::{AcpEvent, AcpRequest};
 use crate::attachment::StagedAttachment;
+use crate::git::start::Stood;
 use crate::workspace::HostName;
 use crate::Now;
 use std::time::Duration;
@@ -211,6 +212,12 @@ pub enum Effect {
     /// read it, and report [`Input::HandoffWritten`] with `token`. A late
     /// answer is **dropped**: a newer send writes it again.
     WriteHandoff { token: u64 },
+    /// Read where the session's checkout stands
+    /// ([`crate::git::start::stood_blocking`]), its first prompt going now,
+    /// and report [`Input::Stood`]. The prompt waits on nothing. A late
+    /// answer is **dropped** once the agent has used a tool: it may have
+    /// committed by then.
+    ReadStart,
     /// What the prompt waited on is done (the code is up, the hand-off
     /// written): send the person's prompt again, from where it waits.
     PromptAgain,
@@ -303,6 +310,9 @@ pub enum Input {
         token: u64,
         result: Result<std::path::PathBuf, String>,
     },
+    /// Where the checkout stood for [`Effect::ReadStart`]; none outside a
+    /// repository, or where git did not say.
+    Stood(Option<Stood>),
 }
 
 /// Whether a batch of events may take another.
@@ -373,6 +383,9 @@ pub struct SessionDrive {
     meta_held: bool,
     /// A fallback's divider is in a save not answered yet.
     divider_saving: bool,
+    /// Where the checkout stood at the first prompt is being read, and the
+    /// agent has used no tool since.
+    standing: bool,
 }
 
 /// **Closing honours the saves still on their way.** The model writes what is
@@ -415,6 +428,7 @@ impl SessionDrive {
             title_held: None,
             meta_held: false,
             divider_saving: false,
+            standing: false,
         }
     }
 
@@ -743,6 +757,11 @@ impl SessionDrive {
 
     /// `fx`, then what the model queued for the agent meanwhile.
     pub(crate) fn sent(&mut self, mut fx: Vec<Effect>) -> Vec<Effect> {
+        if self.chat.take_begins() {
+            self.standing = true;
+            // Ahead of the prompt it is read for.
+            fx.push(Effect::ReadStart);
+        }
         fx.extend(self.chat.take_requests().into_iter().map(Effect::Request));
         fx
     }
@@ -756,6 +775,7 @@ impl SessionDrive {
         }
         let fresh = matches!(event, AcpEvent::Connected { resumed: false, .. });
         let forking = self.chat.opens_as_fork();
+        self.standing &= !matches!(event, AcpEvent::ToolCall(_) | AcpEvent::ToolUpdate(_));
         let outcome = self.chat.apply(event);
         let mut fx = vec![Effect::Signal(Signal::Appended)];
         if fresh {
@@ -891,6 +911,12 @@ impl SessionDrive {
             Input::Shown => self.shown(),
             Input::SwitchCommitted { result } => self.committed(result, now),
             Input::HandoffWritten { token, result } => self.handoff_written(token, result),
+            Input::Stood(stood) => {
+                if let Some(stood) = stood.filter(|_| std::mem::take(&mut self.standing)) {
+                    self.chat.stood(stood);
+                }
+                Vec::new()
+            }
         }
     }
 

@@ -7,6 +7,7 @@ fn ask(root: &Path, comparison: Comparison) -> Ask {
         root: root.to_path_buf(),
         comparison,
         base: StartFrom::Default,
+        session: None,
         before: None,
         open: Vec::new(),
     }
@@ -113,6 +114,51 @@ fn work_against_the_base_holds_commits_and_loose_changes() {
     };
     assert_eq!(refusal.to_string(), "There is no copy of none here yet");
     let _ = std::fs::remove_dir_all(main.parent().unwrap());
+}
+
+/// Work since the session's start is what it committed and what it did not,
+/// and each way there is none to show is said.
+#[test]
+fn work_since_the_session_started_holds_commits_and_loose_changes() {
+    let top = repo("chg-session", &[("kept", "1\n"), ("edited", "1\n")]);
+    let mut asked = ask(&top, Comparison::Session);
+    let refused = |asked: &Ask| match read(asked) {
+        Err(Miss::Refused(why)) => why,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(refused(&asked), Refusal::NoSession);
+    asked.session = Some(Began::NotYet);
+    assert_eq!(refused(&asked), Refusal::NotStarted);
+    asked.session = Some(Began::Unknown);
+    assert_eq!(refused(&asked), Refusal::StartUnknown);
+
+    let start = |at| start::Start {
+        at,
+        stood: start::stood_blocking(&top),
+    };
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    let began = start(now.unwrap().as_secs());
+    asked.session = Some(Began::At(began));
+    write(&top, "committed", "1\n");
+    git(&top, &["add", "."]);
+    git(&top, &["commit", "-qm", "two"]);
+    write(&top, "edited", "2\n");
+    write(&top, "loose", "1\n");
+    let listing = listed(&asked);
+    assert_eq!(listing.totals.files, 3);
+    assert_eq!(file(&listing, "committed").change, FileChange::Added);
+    assert_eq!(file(&listing, "edited").change, FileChange::Modified);
+    assert_eq!(file(&listing, "loose").change, FileChange::Untracked);
+
+    // Where it is compared from is found again only for another commit.
+    std::fs::remove_file(top.join(".git/logs/HEAD")).unwrap();
+    asked.before = Some(listing);
+    write(&top, "loose", "1\n2\n");
+    assert_eq!(listed(&asked).totals.files, 3);
+    let unlogged = "core.logAllRefUpdates=false";
+    git(&top, &["-c", unlogged, "commit", "-qam", "three"]);
+    assert_eq!(refused(&asked), Refusal::NoLog);
+    let _ = std::fs::remove_dir_all(&top);
 }
 
 /// A project in a folder of its repository is shown the whole checkout, and

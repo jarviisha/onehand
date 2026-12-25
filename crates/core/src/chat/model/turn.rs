@@ -5,6 +5,7 @@ use super::items::{
 use super::{Chat, LastSaid, Link, Replay, Reply, SubagentState};
 use crate::acp::{AcpRequest, Attachment, ElicitOutcome, ToolStatus};
 use crate::attachment::{AttachmentDelivery, AttachmentSnapshot, StagedAttachment};
+use crate::git::start::{Began, Start, Stood};
 
 /// Why a composed prompt cannot be sent right now.
 ///
@@ -482,6 +483,14 @@ impl Chat {
             return false;
         }
         self.request(request);
+        // On a host it is the host's copy the agent works in.
+        if self.began == Began::NotYet && !self.host_answers {
+            self.began = Began::At(Start {
+                at: self.wall(),
+                stood: None,
+            });
+            self.begins = true;
+        }
         // Typed here and now, whatever a replay before it said of its own times.
         self.begin_turn(
             text.to_string(),
@@ -493,6 +502,27 @@ impl Chat {
             self.wall(),
         );
         true
+    }
+
+    /// Whether the conversation was sent its first prompt, and what is known
+    /// of when.
+    pub fn began(&self) -> &Began {
+        match self.host_answers {
+            true => &Began::OnHost,
+            false => &self.began,
+        }
+    }
+
+    /// Whether the first prompt went since last asked.
+    pub(crate) fn take_begins(&mut self) -> bool {
+        std::mem::take(&mut self.begins)
+    }
+
+    /// The checkout stood at `stood` as the first prompt went.
+    pub(crate) fn stood(&mut self, stood: Stood) {
+        if let Began::At(start) = &mut self.began {
+            start.stood = Some(stood);
+        }
     }
 
     /// Send onehand's own `text` to the agent as a note: a prompt, drawn as a

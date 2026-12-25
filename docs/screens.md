@@ -179,11 +179,11 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The Editor names only the file open now, no tab per file; its name drops down the project's tree,
   headed by *Close file*, the one way to close a file. There is no list of open files: either tree
   reaches them.
-- Changes: what the checkout differs by, *Uncommitted* or *Against <base>*, the pick kept for the
-  window; *Collapse all*; *Refresh*. Under them *N files · +a −b* (*at least* while some are not
-  counted) and whose changes: the whole checkout's, whoever made them. Then a row a file, by path
-  (200, then how many more), each opening its lines beneath; an open one's path opens it in the
-  Editor, and *Copy* takes its diff.
+- Changes: what the checkout differs by, *Uncommitted*, *Against <base>* or *Since the session
+  started*, the pick kept for the window; *Collapse all*; *Refresh*. Under them *N files · +a −b*
+  (*at least* while some are not counted) and whose changes: the whole checkout's, whoever made
+  them. Then a row a file, by path (200, then how many more), each opening its lines beneath; an
+  open one's path opens it in the Editor, and *Copy* takes its diff.
 - It reads only while it shows: at once as it comes to show, a turn ends or the window comes
   forward, then every 2 seconds, slower where a read is slow or the window is behind. What comes in
   is shut and moves nothing being read; the file scrolled through keeps its header at the top; one

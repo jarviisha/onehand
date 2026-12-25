@@ -18,6 +18,7 @@ use crate::base::{Base, StartFrom};
 use crate::cut::Noun;
 use crate::diff::Row;
 use crate::git::compare::{self, Contents, Differs, Letter, Said, Stamp, Status};
+use crate::git::start::{self, Began, Since};
 use crate::git::status::FileChange;
 use crate::git::{branch, remote, repo};
 use std::collections::{BTreeMap, HashMap};
@@ -49,16 +50,20 @@ pub enum Comparison {
     Uncommitted,
     /// Where the work left the project's base branch.
     Base,
+    /// Where the checkout stood as the session on screen was sent its first
+    /// prompt.
+    Session,
 }
 
 impl Comparison {
-    pub const ALL: [Self; 2] = [Self::Uncommitted, Self::Base];
+    pub const ALL: [Self; 3] = [Self::Uncommitted, Self::Base, Self::Session];
 
     /// Its name, `base` being the base branch's, where it is known.
     pub fn name(self, base: Option<&str>) -> String {
         match self {
             Self::Uncommitted => "Uncommitted".to_string(),
             Self::Base => format!("Against {}", base.unwrap_or("the base branch")),
+            Self::Session => "Since the session started".to_string(),
         }
     }
 
@@ -67,6 +72,16 @@ impl Comparison {
         match self {
             Self::Uncommitted => "No uncommitted changes".to_string(),
             Self::Base => format!("No changes against {}", base.unwrap_or("the base branch")),
+            Self::Session => "No changes since the session started".to_string(),
+        }
+    }
+
+    /// What it counts in that its name does not say.
+    pub fn caveat(self) -> Option<&'static str> {
+        match self {
+            Self::Uncommitted | Self::Base => None,
+            // Only the commit is kept of then, never the files.
+            Self::Session => Some("Includes changes that were uncommitted when it started"),
         }
     }
 }
@@ -82,6 +97,22 @@ pub enum Refusal {
     BaseNotHere(String),
     /// The base branch shares no commit with what is checked out.
     NothingShared(String),
+    /// No session is on screen.
+    NoSession,
+    /// The session on screen was sent nothing yet.
+    NotStarted,
+    /// Nobody kept when it was.
+    StartUnknown,
+    /// Its agent works in a copy on a host.
+    OnHost,
+    /// It started in another checkout.
+    OtherCheckout,
+    /// What is checked out does not build on the commit it started from.
+    StartGone,
+    /// Some of what was committed since was not committed here.
+    Elsewhere,
+    /// git's log does not go back to its start.
+    NoLog,
 }
 
 impl std::fmt::Display for Refusal {
@@ -91,6 +122,18 @@ impl std::fmt::Display for Refusal {
             Self::NoBase => f.write_str(crate::base::NO_BASE),
             Self::BaseNotHere(name) => write!(f, "There is no copy of {name} here yet"),
             Self::NothingShared(name) => write!(f, "No commit is shared with {name}"),
+            Self::NoSession => f.write_str("No session is on screen"),
+            Self::NotStarted => f.write_str("The session was sent nothing yet"),
+            Self::StartUnknown => f.write_str("When the session started was not kept"),
+            Self::OnHost => f.write_str("The session works in its host's copy"),
+            Self::OtherCheckout => f.write_str("The session started in another checkout"),
+            Self::StartGone => f.write_str(
+                "What is checked out does not build on the commit the session started from",
+            ),
+            Self::Elsewhere => f.write_str("This checkout now holds commits made elsewhere"),
+            Self::NoLog => {
+                f.write_str("Git's log of this checkout does not go back to the session's start")
+            }
         }
     }
 }
@@ -323,6 +366,8 @@ pub struct Listing {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Seen {
     from: String,
+    /// The commit checked out, which `from` was found for.
+    head: Option<String>,
     status: Vec<u8>,
     /// Of every file the status or the list names: one the list alone names
     /// moved while it was made, or differs from a base and not from `HEAD`.
@@ -370,6 +415,8 @@ pub struct Ask {
     pub(crate) comparison: Comparison,
     /// Where the project's new work starts.
     pub(crate) base: StartFrom,
+    /// When the session on screen began; none with none on screen.
+    pub(crate) session: Option<Began>,
     /// What the last read of this found, if anything is kept of it.
     pub(crate) before: Option<Arc<Listing>>,
     /// The files whose lines are shown, those on screen first, each with
@@ -460,6 +507,7 @@ fn read(ask: &Ask) -> Result<Reading, Miss> {
                 totals,
                 seen: Seen {
                     from: from.clone(),
+                    head: status.head,
                     status: status.raw,
                     stamps,
                     settled,
@@ -547,6 +595,30 @@ fn from_blocking(ask: &Ask, place: &Place, status: &Status) -> Result<String, Mi
                     Err(_) => refused(Refusal::BaseNotHere(base.to_string())),
                 },
             }
+        }
+        Comparison::Session => {
+            // It moves only with the commit checked out.
+            let before = ask.before.as_ref().map(|before| &before.seen);
+            if let Some(seen) = before.filter(|seen| seen.head == status.head) {
+                return Ok(seen.from.clone());
+            }
+            let why = match &ask.session {
+                None => Refusal::NoSession,
+                Some(Began::NotYet) => Refusal::NotStarted,
+                Some(Began::Unknown) => Refusal::StartUnknown,
+                Some(Began::OnHost) => Refusal::OnHost,
+                Some(Began::At(at)) => {
+                    match start::since_blocking(&place.top, at, status.head.as_deref())? {
+                        Since::From(Some(from)) => return Ok(from),
+                        Since::From(None) => return Ok(compare::empty_tree_blocking(&place.top)?),
+                        Since::OtherCheckout => Refusal::OtherCheckout,
+                        Since::Gone => Refusal::StartGone,
+                        Since::Elsewhere => Refusal::Elsewhere,
+                        Since::NoLog => Refusal::NoLog,
+                    }
+                }
+            };
+            Err(Miss::Refused(why))
         }
     }
 }

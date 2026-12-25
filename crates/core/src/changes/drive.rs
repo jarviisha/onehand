@@ -19,6 +19,7 @@
 
 use super::{Ask, Comparison, Listing, Miss, Reading, Refusal, Text};
 use crate::base::StartFrom;
+use crate::git::start::Began;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -79,6 +80,8 @@ pub struct ChangesDrive {
     root: Option<PathBuf>,
     /// Where the project's new work starts, as last told.
     base: StartFrom,
+    /// When the session on screen began, as last told.
+    session: Option<Began>,
     comparison: Comparison,
     listing: Option<Arc<Listing>>,
     /// The default branch of `origin`, as the last listing knew it: kept
@@ -108,6 +111,7 @@ impl Default for ChangesDrive {
         Self {
             root: None,
             base: StartFrom::Default,
+            session: None,
             comparison: Comparison::default(),
             listing: None,
             default: None,
@@ -240,17 +244,26 @@ impl ChangesDrive {
     }
 
     /// The view is drawn: `front` says whether its window is in front,
-    /// `base` where the project's new work starts, `open` the files whose
-    /// lines it shows, those on screen first. A read is made if one is due.
+    /// `base` where the project's new work starts, `session` when the session
+    /// on screen began, `open` the files whose lines it shows, those on
+    /// screen first. A read is made if one is due.
     #[must_use = "its effects are to be carried"]
-    pub fn drawn(&mut self, front: bool, base: StartFrom, open: Vec<PathBuf>) -> Vec<Effect> {
+    pub fn drawn(
+        &mut self,
+        front: bool,
+        base: StartFrom,
+        session: Option<Began>,
+        open: Vec<PathBuf>,
+    ) -> Vec<Effect> {
         self.front = front;
-        if self.base != base {
-            self.base = base;
-            match self.comparison {
-                Comparison::Base => self.ask_anew(),
-                Comparison::Uncommitted => {}
-            }
+        let moved = match self.comparison {
+            Comparison::Uncommitted => false,
+            Comparison::Base => self.base != base,
+            Comparison::Session => self.session != session,
+        };
+        (self.base, self.session) = (base, session);
+        if moved {
+            self.ask_anew();
         }
         // One just opened is read now rather than at the clock.
         self.due |= open.iter().any(|path| !self.open.contains(path));
@@ -276,6 +289,7 @@ impl ChangesDrive {
             root,
             comparison: self.comparison,
             base: self.base.clone(),
+            session: self.session.clone(),
             before: self.listing.clone().filter(|_| !self.afresh),
             open: self
                 .open

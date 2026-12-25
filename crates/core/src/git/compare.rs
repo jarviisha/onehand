@@ -34,7 +34,7 @@ pub(crate) const EXECUTABLE: u32 = 0o100_755;
 
 /// `git` at `top` for a read that starts nothing it can do without and
 /// takes a path as it is spelt.
-fn steady(top: &Path) -> Command {
+pub(super) fn steady(top: &Path) -> Command {
     let mut cmd = look(top);
     cmd.env("GIT_LITERAL_PATHSPECS", "1")
         .env("GIT_NO_LAZY_FETCH", "1")

@@ -8,6 +8,7 @@
 //! Reading takes no lock and needs none of this.
 
 use super::{now_secs, Meta, MetaWrite, PendingWrite, FORMAT};
+use crate::git::start::Began;
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -214,6 +215,13 @@ fn write_meta(dir: &Path, meta: &MetaWrite, stale: bool) -> std::io::Result<()> 
         current_id: meta.current_id.clone(),
         switched: meta.switched.clone(),
         handoff_owed: meta.handoff_owed,
+        began: match &meta.began {
+            Began::At(_) => None,
+            Began::NotYet | Began::Unknown | Began::OnHost => {
+                existing.as_ref().and_then(|m| m.began.clone())
+            }
+        }
+        .or_else(|| Some(meta.began.clone())),
     };
     let text = serde_json::to_string_pretty(&out).map_err(std::io::Error::other)?;
     crate::config::write_atomic(&path, &text)

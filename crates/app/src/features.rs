@@ -42,7 +42,12 @@ pub fn workbench_modes(
         Box::new(onehand_editor::Mode::new(ask.clone(), cx)),
         // Beside the files it lists: what somebody reads after a turn, and
         // opens in the Editor from.
-        Box::new(onehand_changes::Mode::new(ask.clone(), base_of(), cx)),
+        Box::new(onehand_changes::Mode::new(
+            ask.clone(),
+            base_of(),
+            session_of(),
+            cx,
+        )),
         Box::new(onehand_markdown::Mode::new(ask.clone(), cx)),
         Box::new(onehand_issues::Mode::new(
             connectors(),
@@ -72,6 +77,12 @@ pub fn work_of() -> onehand_issues::WorkOf {
 /// the projects this process holds.
 pub fn base_of() -> onehand_changes::BaseOf {
     std::rc::Rc::new(crate::projects::start_from)
+}
+
+/// How the Changes mode finds when the session on screen began: asked of
+/// the window it is drawn in.
+pub fn session_of() -> onehand_changes::SessionOf {
+    std::rc::Rc::new(crate::windows::shown_began)
 }
 
 /// How an Issues view finds the board of the project keeping an issues

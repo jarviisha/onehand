@@ -42,6 +42,13 @@ pub struct ForkSeed {
 impl ForkSeed {
     /// A seed with nothing in it but a name, for a test that only needs a
     /// session to be a fork.
+    pub(crate) fn of(kept: crate::chat::store::ConversationSnapshot) -> Self {
+        Self {
+            items: kept.items,
+            ..Self::named("Fork")
+        }
+    }
+
     pub(crate) fn named(title: &str) -> Self {
         Self {
             items: Vec::new(),

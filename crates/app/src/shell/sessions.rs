@@ -680,6 +680,11 @@ impl Shell {
         )
     }
 
+    /// When the session on screen began, if one is.
+    pub(crate) fn shown_began(&self, cx: &gpui::App) -> Option<onehand_core::git::start::Began> {
+        self.chat.read(cx).active_began(cx)
+    }
+
     /// Tell the Workbench when the agent on screen started. Pushed rather
     /// than asked for, from the moments it changes: arriving at a session or a
     /// project, a page taking the centre, and the pane announcing

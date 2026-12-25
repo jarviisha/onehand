@@ -18,7 +18,8 @@
 
 use crate::chat::session::ChatSession;
 use crate::shell::Shell;
-use gpui::{AnyWindowHandle, App, Entity, EntityId, Global, WeakEntity, WindowId};
+use gpui::{AnyWindowHandle, App, Entity, EntityId, Global, WeakEntity, Window, WindowId};
+use onehand_core::git::start::Began;
 use std::path::{Path, PathBuf};
 
 /// A window this process has open.
@@ -120,6 +121,14 @@ pub(crate) fn session(uid: u64, cx: &App) -> Option<Entity<ChatSession>> {
     live(cx)
         .into_iter()
         .find_map(|(_, shell)| shell.read(cx).session_entity(uid, cx))
+}
+
+/// When the session on the screen of `window` began; none with none on it.
+/// Reads its shell and its pane: never from inside an update of either.
+pub(crate) fn shown_began(window: &Window, cx: &App) -> Option<Began> {
+    let here = window.window_handle();
+    let open = all(cx).iter().find(|w| w.handle == here)?;
+    open.shell.upgrade()?.read(cx).shown_began(cx)
 }
 
 /// The window holding session `uid`, and its shell.
