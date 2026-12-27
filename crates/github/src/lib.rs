@@ -193,16 +193,19 @@ impl Connector for GitHub {
         limit: Duration,
         cancel: &AtomicBool,
     ) -> Result<(), NotPushed> {
+        let began = std::time::Instant::now();
         push_blocking(root, commit, branch, limit, cancel).or_else(|over_origin| {
-            let https = match &over_origin {
-                NotPushed::Unsent(_) | NotPushed::OutOfTime(_) => https_origin(root),
-                NotPushed::Behind(_) | NotPushed::TurnedDown(_) | NotPushed::CalledOff => None,
+            let https = match another_way(&over_origin) {
+                true => https_origin(root),
+                false => None,
             };
             let Some(url) = https else {
                 return Err(over_origin);
             };
             let to = (url.as_str(), GH_SIGN_IN);
-            push_to_blocking(root, to, commit, branch, limit, cancel)
+            // Both tries share the one limit.
+            let left = limit.saturating_sub(began.elapsed());
+            push_to_blocking(root, to, commit, branch, left, cancel)
                 .map_err(|over_https| both_ways_pushed(&over_origin, over_https))
         })
     }
@@ -494,27 +497,30 @@ fn both_ways(over_origin: &str, over_https: &str) -> String {
     format!("{over_origin}, and over HTTPS with gh's sign-in: {over_https}")
 }
 
-/// What a push came to over HTTPS, after it failed over `origin`: as it was
-/// answered there, with both ways' words where neither reached GitHub.
+/// Whether a push that did not land is worth another way in: only where
+/// GitHub was not reached. A hook here that said no would say it again.
+fn another_way(why: &NotPushed) -> bool {
+    match why {
+        NotPushed::Unreached(_) => true,
+        NotPushed::Behind(_)
+        | NotPushed::TurnedDown(_)
+        | NotPushed::Unsent(_)
+        | NotPushed::OutOfTime(_)
+        | NotPushed::CalledOff => false,
+    }
+}
+
+/// What a push came to over HTTPS, after GitHub was not reached over `origin`:
+/// as it was answered there, with both ways' words where there was no answer.
 fn both_ways_pushed(over_origin: &NotPushed, over_https: NotPushed) -> NotPushed {
+    let both = |why: String| both_ways(&over_origin.to_string(), &why);
     match over_https {
-        NotPushed::Unsent(why) => {
-            let said = both_ways(&over_origin.to_string(), &why);
-            match over_origin {
-                // The first try may still have landed.
-                NotPushed::OutOfTime(_) => NotPushed::OutOfTime(said),
-                NotPushed::Unsent(_)
-                | NotPushed::Behind(_)
-                | NotPushed::TurnedDown(_)
-                | NotPushed::CalledOff => NotPushed::Unsent(said),
-            }
-        }
-        NotPushed::OutOfTime(why) => {
-            NotPushed::OutOfTime(both_ways(&over_origin.to_string(), &why))
-        }
-        answered @ (NotPushed::Behind(_) | NotPushed::TurnedDown(_) | NotPushed::CalledOff) => {
-            answered
-        }
+        NotPushed::Unreached(why) => NotPushed::Unreached(both(why)),
+        NotPushed::OutOfTime(why) => NotPushed::OutOfTime(both(why)),
+        answered @ (NotPushed::Behind(_)
+        | NotPushed::TurnedDown(_)
+        | NotPushed::Unsent(_)
+        | NotPushed::CalledOff) => answered,
     }
 }
 
@@ -649,23 +655,26 @@ mod tests {
         );
     }
 
-    /// Where neither way reached GitHub both are said; an answer from it
-    /// stands alone, and a first try out of time may have landed.
+    /// Only GitHub not being reached is worth another way in; where neither
+    /// reached it both are said, and an answer from it stands alone.
     #[test]
-    fn a_push_tried_both_ways_says_what_it_came_to() {
-        let unsent = |why: &str| NotPushed::Unsent(why.to_string());
-        let said = both_ways_pushed(&unsent("no key"), unsent("not signed in"));
-        assert_eq!(
-            said,
-            unsent("no key, and over HTTPS with gh's sign-in: not signed in")
-        );
-        let late = NotPushed::OutOfTime("late".to_string());
-        assert!(matches!(
-            both_ways_pushed(&late, unsent("not signed in")),
-            NotPushed::OutOfTime(_)
-        ));
+    fn a_push_is_tried_over_https_only_where_github_was_not_reached() {
+        let lost = |why: &str| NotPushed::Unreached(why.to_string());
+        assert!(another_way(&lost("no key")));
+        for said in [
+            NotPushed::Behind("[rejected]".into()),
+            NotPushed::TurnedDown("[remote rejected]".into()),
+            NotPushed::Unsent("a hook said no".into()),
+            NotPushed::OutOfTime("late".into()),
+            NotPushed::CalledOff,
+        ] {
+            assert!(!another_way(&said), "{said:?}");
+        }
+        let said = both_ways_pushed(&lost("no key"), lost("not signed in"));
+        let both = "no key, and over HTTPS with gh's sign-in: not signed in";
+        assert_eq!(said, lost(both));
         let behind = NotPushed::Behind("[rejected]".to_string());
-        assert_eq!(both_ways_pushed(&unsent("no key"), behind.clone()), behind);
+        assert_eq!(both_ways_pushed(&lost("no key"), behind.clone()), behind);
     }
 
     #[test]

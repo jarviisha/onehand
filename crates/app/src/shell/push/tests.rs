@@ -59,6 +59,10 @@ fn what_the_form_shows_is_sent_by_its_button(cx: &mut TestAppContext) {
         assert_eq!(first.size.height, second.size.height, "at {wide}");
         assert!(first.right() <= px(wide), "{first:?} at {wide}");
     }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.update(|_, cx| shell.read(cx).push_form().is_some()));
+    assert_eq!(head(&origin, "feat/x"), "");
     let press = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| shell.update(cx, |shell, cx| shell.press_push(window, cx)))
     };

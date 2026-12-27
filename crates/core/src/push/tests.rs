@@ -96,14 +96,17 @@ fn a_push_called_off_is_looked_for() {
     let said = send_blocking(&wt, &shown, &[], &stopped);
     assert_eq!(
         said,
-        Sent::Failed("It was stopped, and nothing was sent".into())
+        Sent::Failed("It was stopped. origin did not have it a moment later".into())
     );
     assert_eq!(send(&wt, &shown), Sent::Landed { newer: 0 });
     let said = send_blocking(&wt, &shown, &[], &stopped);
     assert_eq!(said, Sent::Landed { newer: 0 });
     std::fs::remove_dir_all(main.with_file_name("bare.git")).unwrap();
     let said = send_blocking(&wt, &shown, &[], &stopped);
-    assert!(matches!(said, Sent::Unsure(_)), "{said:?}");
+    assert!(
+        matches!(&said, Sent::Failed(why) if why.ends_with("it may have been sent")),
+        "{said:?}"
+    );
     let _ = std::fs::remove_dir_all(main.parent().unwrap());
 }
 
@@ -126,4 +129,49 @@ fn where_it_goes_is_told_or_refused() {
     git(&main, &["remote", "remove", "origin"]);
     assert!(read(&main, &StartFrom::Default).is_err());
     let _ = std::fs::remove_dir_all(main.parent().unwrap());
+}
+
+/// Nothing but the branch goes, and one that broke off once it was there is
+/// said to have landed.
+#[cfg(unix)]
+#[test]
+fn a_push_that_broke_off_after_it_landed_has_landed() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (main, wt) = repo("push-broke");
+    commit(&wt, "one");
+    git(&wt, &["tag", "-am", "one", "v1"]);
+    git(&wt, &["config", "push.followTags", "true"]);
+    let bare = main.with_file_name("bare.git");
+    let hook = bare.join("hooks/post-receive");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\nkill -9 $PPID\n").unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(send(&wt, &plan(&wt)), Sent::Landed { newer: 0 });
+    assert_eq!(read_blocking(&bare, &["tag"]), Ok(String::new()));
+    let _ = std::fs::remove_dir_all(main.parent().unwrap());
+}
+
+/// What is read has to be where it goes, and a tag of the branch's name is
+/// not the branch.
+#[test]
+fn an_origin_pushed_to_elsewhere_is_refused() {
+    let (main, wt) = repo("push-elsewhere");
+    commit(&wt, "one");
+    git(&wt, &["tag", "w"]);
+    assert_eq!(plan(&wt).branch, "w");
+    git(
+        &wt,
+        &["remote", "set-url", "--push", "origin", "/elsewhere/r.git"],
+    );
+    assert!(read_plan_blocking(&wt, &StartFrom::Default, &[], &NEVER).is_err());
+    let _ = std::fs::remove_dir_all(main.parent().unwrap());
+}
+
+#[test]
+fn a_hooks_long_words_are_said_from_their_end() {
+    let long = format!("{}the end", "x".repeat(5000));
+    let said = end_of(&long);
+    assert_eq!(said.chars().count(), WORDS_SHOWN + 1);
+    assert!(said.starts_with('…') && said.ends_with("the end"));
+    assert_eq!(end_of("short"), "short");
 }

@@ -46,6 +46,9 @@ pub enum Input {
     },
 }
 
+/// Said where a push was refused for commits that are not there any more.
+const OVERTAKEN: &str = "origin changed while it was sent, and nothing was: push again";
+
 /// What is under way, called off when this is let go.
 #[derive(Debug, Default)]
 enum Doing {
@@ -64,6 +67,8 @@ pub struct Form {
     why: Option<String>,
     doing: Doing,
     stopping: bool,
+    /// The last push was refused for commits `origin` had by then.
+    overtaken: bool,
 }
 
 impl Form {
@@ -134,6 +139,7 @@ impl PushDrive {
             why: None,
             doing: Doing::Nothing,
             stopping: false,
+            overtaken: false,
         });
         form.read()
     }
@@ -189,8 +195,14 @@ impl PushDrive {
         match (input, &form.doing) {
             (Input::Read { stop, found }, Doing::Reading(going)) if going.0 == stop => {
                 form.doing = Doing::Nothing;
+                let overtaken = std::mem::take(&mut form.overtaken);
                 match found {
-                    Ok(plan) => form.plan = Some(plan),
+                    Ok(plan) => {
+                        // Gone again, or the form would look as if nothing
+                        // had been pressed.
+                        form.why = (overtaken && !plan.is_behind()).then(|| OVERTAKEN.to_string());
+                        form.plan = Some(plan);
+                    }
                     Err(why) => (form.plan, form.why) = (None, Some(why)),
                 }
                 Vec::new()
@@ -207,8 +219,11 @@ impl PushDrive {
                             .collect()
                     }
                     // What stands in the way is on `origin`: read it.
-                    Sent::Behind => form.read(),
-                    Sent::Failed(why) | Sent::Unsure(why) => {
+                    Sent::Behind => {
+                        form.overtaken = true;
+                        form.read()
+                    }
+                    Sent::Failed(why) => {
                         form.why = Some(why);
                         Vec::new()
                     }

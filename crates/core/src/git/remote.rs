@@ -45,8 +45,11 @@ pub enum NotPushed {
     Behind(String),
     /// It was reached, and turned the commit down by a rule of its own.
     TurnedDown(String),
-    /// It never got as far as being asked: no network, no sign-in, or a hook
-    /// here that said no.
+    /// The remote was not reached: no network, or no sign-in. Another way in
+    /// may do. A line lost midway reads the same, so it may have landed.
+    Unreached(String),
+    /// No answer for the branch, and another way in would do no better: a
+    /// hook here said no, or the remote broke off, so it may have landed.
     Unsent(String),
     /// Out of time, so it may have landed.
     OutOfTime(String),
@@ -59,6 +62,7 @@ impl std::fmt::Display for NotPushed {
         match self {
             Self::Behind(why)
             | Self::TurnedDown(why)
+            | Self::Unreached(why)
             | Self::Unsent(why)
             | Self::OutOfTime(why) => f.write_str(why),
             Self::CalledOff => f.write_str("git push was called off"),
@@ -110,7 +114,8 @@ fn push(
 ) -> Result<(), NotPushed> {
     let mut cmd = act(root);
     cmd.args(settings)
-        .args(["push", "--quiet", "--porcelain", target])
+        // The branch alone goes, whatever tags the person's settings add.
+        .args(["push", "--quiet", "--porcelain", "--no-follow-tags", target])
         .arg(format!("{commit}:refs/heads/{branch}"));
     asks_nobody(&mut cmd, root);
     let out = output_until(&mut cmd, Some(limit), cancel).map_err(|err| {
@@ -123,28 +128,61 @@ fn push(
     })?;
     match out.status.success() {
         true => Ok(()),
-        false => Err(refused(&String::from_utf8_lossy(&out.stdout), &out.stderr)),
+        false => {
+            let printed = String::from_utf8_lossy(&out.stdout);
+            let lost = out.status.code() == Some(LOST);
+            Err(refused(&printed, branch, lost, git_message(&out.stderr)))
+        }
     }
 }
 
-/// What a push that failed came to: `printed` holds a line for the branch
-/// once the remote was asked, `!`, what was asked and the answer between
-/// tabs, which git translates none of.
-fn refused(printed: &str, stderr: &[u8]) -> NotPushed {
-    let why = git_message(stderr);
-    let answer = printed
-        .lines()
-        .find_map(|line| line.strip_prefix("!\t")?.split('\t').nth(1));
+/// What git exits with when it dies, as it does on a remote it cannot reach.
+const LOST: i32 = 128;
+
+/// What a push of `branch` that failed with git's words `why` came to:
+/// `printed` holds a line for the branch once the remote answered, `!`, what
+/// was asked and the answer between tabs, which git translates none of.
+fn refused(printed: &str, branch: &str, lost: bool, why: String) -> NotPushed {
+    let asked = format!(":refs/heads/{branch}");
+    let answer = printed.lines().find_map(|line| {
+        let (what, answer) = line.strip_prefix("!\t")?.split_once('\t')?;
+        what.ends_with(&asked).then_some(answer)
+    });
     match answer {
-        None => NotPushed::Unsent(why),
-        Some(answer) => {
-            let said = format!("{answer} {why}");
-            match answer.starts_with("[rejected]") {
-                true => NotPushed::Behind(said),
-                false => NotPushed::TurnedDown(said),
-            }
+        Some(answer) if answer.starts_with("[rejected]") => {
+            NotPushed::Behind(format!("{answer} {why}"))
         }
+        Some(answer) if answer.starts_with("[remote rejected]") => {
+            NotPushed::TurnedDown(format!("{answer} {why}"))
+        }
+        Some(answer) => NotPushed::Unsent(format!("{answer} {why}")),
+        None if lost => NotPushed::Unreached(why),
+        None => NotPushed::Unsent(why),
     }
+}
+
+/// Whether what `root` pushes to `origin` goes elsewhere than what it reads
+/// there comes from: another repository, or several. Blocking.
+pub(crate) fn pushes_elsewhere_blocking(root: &Path, read: &str) -> Result<bool, String> {
+    let to = read_blocking(root, &["remote", "get-url", "--push", "--all", "origin"])?;
+    Ok(place(&to) != place(read))
+}
+
+/// The host and path an address names, however it gets there: settings that
+/// read over HTTPS and push over ssh name one repository twice.
+fn place(url: &str) -> String {
+    let (scheme, rest) = match url.split_once("://") {
+        Some((_, rest)) => (true, rest),
+        None => (false, url),
+    };
+    let host = rest.find('/').unwrap_or(rest.len());
+    let rest = rest[..host].rfind('@').map_or(rest, |at| &rest[at + 1..]);
+    let (host, path) = match rest.split_once(if scheme { '/' } else { ':' }) {
+        Some((host, path)) => (host.split(':').next().unwrap_or(host), path),
+        None => ("", rest),
+    };
+    let path = path.trim_end_matches('/').trim_end_matches(".git");
+    format!("{host}/{}", path.trim_start_matches('/')).to_lowercase()
 }
 
 /// The default branch of `root`'s `origin`: as the repository keeps it, else
@@ -342,9 +380,40 @@ mod tests {
             matches!(&said, Err(NotPushed::Unsent(why)) if why.contains("untested")),
             "{said:?}"
         );
+        // Another way in is tried only where the remote was not reached.
+        git(&main, &["remote", "set-url", "origin", "/nowhere/at/all"]);
+        std::fs::remove_file(here.join("hooks/pre-push")).unwrap();
+        let said = push(false, PUSH_LIMIT);
+        assert!(matches!(&said, Err(NotPushed::Unreached(_))), "{said:?}");
+        git(
+            &main,
+            &["remote", "set-url", "origin", bare.to_str().unwrap()],
+        );
         hook(&here, "pre-push", "sleep 30");
         let said = push(false, Duration::from_millis(300));
         assert!(matches!(&said, Err(NotPushed::OutOfTime(_))), "{said:?}");
         let _ = std::fs::remove_dir_all(main.parent().unwrap());
+    }
+
+    #[test]
+    fn one_repository_is_known_by_either_of_its_addresses() {
+        let same = place("https://github.com/o/r.git");
+        for url in [
+            "git@github.com:o/r",
+            "ssh://git@github.com:22/o/r.git/",
+            "https://token@GitHub.com/o/r",
+        ] {
+            assert_eq!(place(url), same, "{url}");
+        }
+        assert_ne!(place("git@github.com:me/r"), same);
+        assert_ne!(place("/a/o.git"), place("/a/fork.git"));
+    }
+
+    /// The branch's own answer counts, not one about something else sent.
+    #[test]
+    fn only_the_branchs_own_line_is_its_answer() {
+        let printed = "!\tv1:refs/tags/v1\t[remote rejected] (no)\n";
+        let said = refused(printed, "x", false, "why".into());
+        assert_eq!(said, NotPushed::Unsent("why".into()));
     }
 }

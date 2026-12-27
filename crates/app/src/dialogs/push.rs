@@ -36,6 +36,13 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
     Dialog::new(cx)
         .size(onehand_ui::DialogSize::Form, window)
         .close_button(false)
+        // It has no field to press from, and Enter must not put it away.
+        .on_ok(super::enter_presses(
+            cx.entity().downgrade(),
+            false,
+            Vec::new(),
+            |_, _, _| {},
+        ))
         .content(move |content, window, cx: &mut App| {
             // What refuses for something to be done about it is said; that
             // nothing is left to send, its own line says.

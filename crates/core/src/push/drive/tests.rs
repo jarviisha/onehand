@@ -95,6 +95,16 @@ fn a_branch_that_moved_meanwhile_is_read_again() {
     };
     read(&mut drive, stop(&again), Ok(behind));
     assert!(drive.press().is_empty(), "refused");
+
+    // With nothing in the way by then, it still says the last one failed.
+    let mut drive = shown(plan(1));
+    let sending = stop(&drive.press());
+    let again = drive.handle(Input::Sent {
+        stop: sending,
+        sent: Sent::Behind,
+    });
+    read(&mut drive, stop(&again), Ok(plan(1)));
+    assert_eq!(drive.form().unwrap().why(), Some(OVERTAKEN));
 }
 
 #[test]

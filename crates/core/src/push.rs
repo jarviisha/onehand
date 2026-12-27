@@ -18,7 +18,8 @@ use crate::git::remote::{self, NotPushed, PUSH_LIMIT};
 use crate::git::run::{read_blocking, without_sign_in};
 use crate::git::{branch, status};
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 pub mod drive;
 
@@ -102,10 +103,8 @@ pub enum Sent {
     Landed { newer: usize },
     /// The branch on `origin` moved on since it was read.
     Behind,
-    /// It is not there, and why.
+    /// It is not known to be there, and why.
     Failed(String),
-    /// Nobody could tell, and why.
-    Unsure(String),
 }
 
 /// What a push of the branch checked out at `folder` would do, asked of
@@ -119,6 +118,13 @@ pub fn read_plan_blocking(
 ) -> Result<Plan, String> {
     let address = remote::origin_url_blocking(folder)?
         .ok_or("This repository has no remote named origin to push to")?;
+    if remote::pushes_elsewhere_blocking(folder, &address)? {
+        return Err(
+            "origin is set to push to another address than it is read from, \
+             which only a terminal can do"
+                .to_string(),
+        );
+    }
     let branch = branch::current_branch_blocking(folder)
         .map_err(|_| "No branch is checked out here".to_string())?;
     let (commit, _, _) = branch::commit_blocking(folder, &format!("refs/heads/{branch}"))
@@ -141,8 +147,14 @@ pub fn read_plan_blocking(
     let commits = read_blocking(folder, &[&log[..], &range, &["--"]].concat())?;
     let into = match base {
         StartFrom::Branch(base) => Some(base.clone()),
-        StartFrom::Default => (remote::default_branch_blocking(folder, cancel).ok())
+        StartFrom::Default => remote::default_branch_blocking(folder, cancel)
+            .ok()
             .flatten()
+            // The forge has its own way in, as it has for the fetch.
+            .or_else(|| {
+                let forge = base::forge_for(ORIGIN, folder, connectors)?;
+                forge.default_branch_blocking(folder).ok()
+            })
             .map(Base::origin),
         // Picked for one piece of new work, never a project's own.
         StartFrom::Current | StartFrom::Kept(_) => None,
@@ -151,7 +163,8 @@ pub fn read_plan_blocking(
         address: without_sign_in(&address),
         commits: commits
             .lines()
-            .filter_map(|line| line.split_once('\t'))
+            // The last one's tab went with the trim where it says nothing.
+            .map(|line| line.split_once('\t').unwrap_or((line, "")))
             .map(|(short, subject)| Goes {
                 short: short.to_string(),
                 subject: subject.to_string(),
@@ -181,8 +194,8 @@ fn count(folder: &Path, range: &[&str]) -> Result<usize, String> {
 /// Send what `plan` shows, from the repository `folder` is in. Blocking, on
 /// the network, until `cancel` is set.
 ///
-/// **One cut off proves nothing of `origin`**, which is read again to say
-/// whether it landed.
+/// **One without an answer proves nothing of `origin`**, which is read again
+/// to say whether it landed.
 pub fn send_blocking(
     folder: &Path,
     plan: &Plan,
@@ -197,27 +210,52 @@ pub fn send_blocking(
     let landed = || Sent::Landed {
         newer: count(folder, &[&format!("refs/heads/{branch}"), "--not", commit]).unwrap_or(0),
     };
-    let why = match pushed {
+    let (why, cut) = match pushed {
         Ok(()) => return landed(),
         Err(NotPushed::Behind(_)) => return Sent::Behind,
-        Err(NotPushed::TurnedDown(why) | NotPushed::Unsent(why)) => return Sent::Failed(why),
-        Err(NotPushed::CalledOff) => "It was stopped".to_string(),
-        Err(NotPushed::OutOfTime(why)) => why,
+        Err(NotPushed::TurnedDown(why)) => return Sent::Failed(end_of(&why)),
+        // Either can be a line lost once the commits were there.
+        Err(NotPushed::Unreached(why) | NotPushed::Unsent(why)) => (end_of(&why), false),
+        Err(NotPushed::CalledOff) => ("It was stopped".to_string(), true),
+        Err(NotPushed::OutOfTime(why)) => (end_of(&why), true),
     };
-    // Called off is the push, not this look.
-    let never = AtomicBool::new(false);
+    // Called off is the push, not this look, which has a time of its own.
+    let late = std::sync::Arc::new(AtomicBool::new(false));
+    std::thread::spawn({
+        let late = late.clone();
+        move || {
+            std::thread::sleep(LOOK_LIMIT);
+            late.store(true, Ordering::SeqCst);
+        }
+    });
     let there = format!("refs/remotes/{ORIGIN}/{branch}");
-    let missing = match base::fetch_blocking((ORIGIN, branch), folder, connectors, &never) {
+    let missing = match base::fetch_blocking((ORIGIN, branch), folder, connectors, &late) {
         Ok(()) => count(folder, &[commit, "--not", &there]),
         Err(gone) if remote::is_gone(&gone) => Ok(1),
         Err(why) => Err(why),
     };
-    match missing {
-        Ok(0) => landed(),
-        Ok(_) => Sent::Failed(format!("{why}, and nothing was sent")),
-        Err(_) => Sent::Unsure(format!(
-            "{why}, and origin could not be read since: it may have been sent"
+    match (missing, cut) {
+        (Ok(0), _) => landed(),
+        (Ok(_), false) => Sent::Failed(why),
+        // What it had already handed over can still land there.
+        (Ok(_), true) => Sent::Failed(format!("{why}. origin did not have it a moment later")),
+        (Err(_), _) => Sent::Failed(format!(
+            "{why}. origin could not be read since, so it may have been sent"
         )),
+    }
+}
+
+/// How long `origin` is asked whether a push landed.
+const LOOK_LIMIT: Duration = Duration::from_secs(30);
+
+/// How much of git's words is said: a hook that ran a whole suite prints
+/// more than anybody reads here, what failed at its end.
+const WORDS_SHOWN: usize = 400;
+
+fn end_of(why: &str) -> String {
+    match why.chars().count().checked_sub(WORDS_SHOWN) {
+        None | Some(0) => why.to_string(),
+        Some(over) => format!("…{}", why.chars().skip(over).collect::<String>()),
     }
 }
 
