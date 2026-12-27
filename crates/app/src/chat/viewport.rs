@@ -11,11 +11,12 @@
 use super::transcript;
 use gpui::{App, FollowMode, ListAlignment, ListOffset, ListState, Pixels, Window, px};
 use onehand_core::chat::{
-    ActivityGroup, Chat, ChatItem, Cluster, CycleSummary, RunOutcome, TranscriptItemId,
-    cluster_summary, clusters, run_outcome,
+    ActivityGroup, Chat, ChatItem, Cluster, CycleSummary, PromptPlace, RunOutcome,
+    TranscriptItemId, cluster_summary, clusters, run_outcome,
 };
 use onehand_core::config::TranscriptView;
 
+mod marks;
 mod plan;
 use plan::*;
 pub use plan::{Opened, is_record, item};
@@ -294,6 +295,13 @@ struct Hold {
     /// measure has to leave the transcript exactly where it is instead of
     /// guessing.
     room: Option<Pixels>,
+    /// The reader went to this prompt, rather than its being just sent: it
+    /// stays at the top however much comes to stand under it, until they
+    /// scroll.
+    chosen: bool,
+    /// What stands under a chosen prompt fills the panel, so its place is no
+    /// longer the end of the conversation.
+    filled: bool,
 }
 
 /// One session's view of its transcript.
@@ -358,6 +366,8 @@ pub struct Viewport {
     /// late on a transcript that also loses rows -- a blocking card leaves the
     /// list while it waits for an answer and comes back once it has one.
     newest_prompt: Option<TranscriptItemId>,
+    /// The prompts of that layout, oldest first.
+    prompts: Vec<PromptPlace>,
     /// The block that closed by itself in the last replan, until its owner has
     /// said how much height that took: what its box is known by, and its first
     /// item.
@@ -700,6 +710,7 @@ impl Viewport {
         // question just asked: opening a conversation belongs at its end.
         let first = self.planned.is_none();
         self.planned = Some(key);
+        self.prompts = chat.prompts();
         let addressed: Vec<(TranscriptItemId, &ChatItem)> = addressed(chat).collect();
 
         // **A turn that is still going gets a row of its own, at the end.**
@@ -814,6 +825,8 @@ impl Viewport {
                     pending: true,
                     reading: false,
                     room: None,
+                    chosen: false,
+                    filled: false,
                 });
             }
         }
@@ -862,6 +875,14 @@ impl Viewport {
     /// held question, which is where the latest activity is arriving.
     pub fn holding(&self) -> bool {
         self.hold.as_ref().is_some_and(|hold| !hold.reading)
+    }
+
+    /// Whether the held row is where the latest activity is: not once a prompt
+    /// gone back to has more under it than the panel shows.
+    pub fn holding_latest(&self) -> bool {
+        self.hold
+            .as_ref()
+            .is_some_and(|hold| !hold.reading && !hold.filled)
     }
 
     /// The empty space the transcript keeps under its last run.
@@ -973,7 +994,7 @@ impl Viewport {
         // So this is not a latch. A wheel or a drag takes the position over,
         // and coming back to the question takes it back --
         // and either way the room stays exactly as it is, see [`Hold::reading`].
-        let at_rest = top.item_ix >= count
+        let at_rest = (top.item_ix >= count && !hold.filled)
             || match hold.at {
                 None => top.item_ix == run && top.offset_in_item <= AT_REST_SLACK,
                 Some(at) => {
@@ -984,6 +1005,12 @@ impl Viewport {
             };
         hold.reading = !at_rest;
         let reading = hold.reading;
+        if reading && (hold.filled || (hold.chosen && hold.room.is_none())) {
+            // Scrolled off it with more below, or before what stands under it
+            // was measured: no room is wanted, and the place is theirs.
+            self.release(&state, (top.item_ix < count).then_some(top));
+            return;
+        }
 
         // How tall the turn is: from the top of the held question to the bottom
         // of the lowest row the list has actually measured.
@@ -1007,12 +1034,20 @@ impl Viewport {
 
         let at = hold.at.unwrap_or(room.head);
         let wanted = well - at - height;
-        if wanted <= room.floor {
+        let chosen = hold.chosen && !reading;
+        if wanted <= room.floor && !chosen {
             self.release(&state, reading.then_some(top));
             return;
         }
+        // Short of a pixel over, the prompt and the end are still one place.
+        let filled = chosen && wanted < room.floor - AT_REST_SLACK;
+        if filled {
+            // The end was as good a name for its place until now.
+            state.scroll_to(start_of(run));
+        }
         if let Some(hold) = self.hold.as_mut() {
-            hold.room = Some(wanted);
+            hold.filled = filled;
+            hold.room = Some(wanted.max(room.floor));
         }
     }
 
@@ -1110,6 +1145,8 @@ impl Viewport {
                 // it closes the block, and room short of what they leave lets
                 // the words down, where room past it is never seen.
                 room: Some(view - at),
+                chosen: false,
+                filled: false,
             });
         } else if self.hold.is_some() {
             self.release(state, None);
@@ -1290,6 +1327,7 @@ impl Viewport {
                     // for a whole panel again and let the next frame, which
                     // can measure, cut it back down.
                     hold.room = None;
+                    hold.filled = false;
                 }
             }
         }
@@ -1329,7 +1367,8 @@ impl Viewport {
             state.scroll_to(tail(&state));
             return;
         }
-        let held = self.hold.as_ref().map(|hold| hold.row);
+        let held = self.hold.as_ref().filter(|hold| !hold.filled);
+        let held = held.map(|hold| hold.row);
         if let Some(run) = held.and_then(|prompt| self.run_of(prompt)) {
             state.scroll_to(ListOffset {
                 item_ix: run,

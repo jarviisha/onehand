@@ -516,6 +516,9 @@ minor bump may break any of them.
   while the agent works and closes to a line as its answer comes in (*Worked for 3m 12s · edited 2
   files*), the answer staying where it is. *Detailed* shows every step in the order it happened, as
   before. `onehand.toml` keeps the choice as `transcript`.
+- A mark for each prompt stands down the left of the conversation: a press goes to that prompt, a
+  hover says what it asked, and a failed turn's is red. `Ctrl+Shift+↑` and `Ctrl+Shift+↓` go to the
+  prompt before and after; both can be rebound.
 - An opened stretch of work stands no taller than half the pane: its steps scroll inside it, fading
   at the edge where more lies past, with a scrollbar only while the pointer is over it. It follows
   the work while you are at its end and stays put once you scroll up, counting what is new at its

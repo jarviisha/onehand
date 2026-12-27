@@ -627,6 +627,8 @@ mod closing_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]
+mod mark_tests;
+#[cfg(test)]
 mod strain_tests;
 #[cfg(test)]
 mod tests;

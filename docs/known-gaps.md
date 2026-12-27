@@ -91,15 +91,16 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **The keyboard reaches part of the transcript**: a cluster's line takes Tab, other fold
   lines and activity rows do not, and nothing does off screen, where an opened step
   forgets its scroll.
+- **A pane too short for every prompt mark does not say so**, and they take no Tab stop: a list
+  of the prompts is to hold both.
 - **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**: the removed one matched whole items and
   counted hits in undrawn blocks. A rebuild needs per-occurrence offsets through the
-  Markdown renderer, as cross-block selection does.
+  Markdown renderer.
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt
-  carry a Copy instead; a prompt is drawn as typed on purpose.
+  carry a Copy instead.
 - **A fenced code block has no header row and cannot fold on its own**, and its comment colour
-  is not retinted. The language sits in the corner box; a block past its
-  cap opens whole in a dialog.
+  is not retinted.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
 - **A subagent's answer has no ink of its own** in its float.
