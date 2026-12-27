@@ -107,6 +107,22 @@ pub const COMMANDS: &[Command] = &[
         "Outside terminal"
     ),
     command!(
+        "previous_prompt",
+        "Go to the previous prompt",
+        ["ctrl-shift-up"],
+        PreviousPrompt,
+        "Shell && !Terminal && !Dialog && !Settings",
+        "Outside terminal"
+    ),
+    command!(
+        "next_prompt",
+        "Go to the next prompt, or the latest activity",
+        ["ctrl-shift-down"],
+        NextPrompt,
+        "Shell && !Terminal && !Dialog && !Settings",
+        "Outside terminal"
+    ),
+    command!(
         "zoom_in",
         "Zoom the focused panel in",
         ["ctrl-=", "ctrl-+"],

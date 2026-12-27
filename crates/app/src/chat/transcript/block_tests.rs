@@ -282,6 +282,23 @@ fn a_switch_of_views_leaves_the_reader_where_they_were(cx: &mut TestAppContext) 
     }
 }
 
+/// The conversation's menu switches the view, there and back, from its third
+/// row.
+#[gpui::test]
+fn the_menu_switches_the_view(cx: &mut TestAppContext) {
+    let (_shell, _events, cx) = at_work("block-menu", 2, cx);
+    cx.update(|_, cx| crate::keymap::init(cx));
+    for expect in [TranscriptView::Detailed, TranscriptView::Compact] {
+        let dots = bounds(cx, "conversation-menu").center();
+        cx.simulate_click(dots, gpui::Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("down down down enter");
+        cx.run_until_parked();
+        let view = cx.update(|_, cx| crate::state::Shared::global(cx).settings.transcript);
+        assert_eq!(view, expect);
+    }
+}
+
 /// At every width and zoom the block keeps under its ceiling and inside the
 /// column, and its line and the pane's header stay one line each.
 #[gpui::test]
@@ -302,14 +319,9 @@ fn it_keeps_to_its_ceiling_and_its_line(cx: &mut TestAppContext) {
             assert!(held.size.height <= ceiling, "{what}: {held:?} {ceiling:?}");
             assert!(held.right() <= line.right(), "{what}: {held:?} {line:?}");
             assert!(line.size.height < rem * 1.5, "{what}: one line, {line:?}");
-            let header = bounds(cx, "pane-header");
-            let views = cx.debug_bounds("header-views");
-            assert_eq!(views.is_some(), w == WIDE, "{what}");
-            if let Some(views) = views {
-                assert_inside(views, header, &what);
-                assert!(views.right() <= bounds(cx, "header-close").left(), "{what}");
-                assert!(views.left() >= bounds(cx, "header-name").right(), "{what}");
-            }
+            let (header, close) = (bounds(cx, "pane-header"), bounds(cx, "header-close"));
+            assert_inside(close, header, &what);
+            assert!(bounds(cx, "header-name").right() <= close.left(), "{what}");
         }
     }
 }

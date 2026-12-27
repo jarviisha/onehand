@@ -341,6 +341,7 @@ impl ChatPane {
                     // absolutely positioned `size_full` resolves against the
                     // padding box, so a padded parent would report itself short
                     // by exactly the margin the transcript most needs to clear.
+                    .debug_selector(|| "composer".into())
                     .child(
                         gpui::canvas(
                             move |bounds, _, cx| {

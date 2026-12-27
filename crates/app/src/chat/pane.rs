@@ -38,6 +38,7 @@ pub(crate) use header::LIVE_DOT;
 pub(crate) use history::is_open;
 mod history;
 mod lead_strip;
+mod marks;
 mod offload_send;
 mod overlay;
 mod page_draft;
@@ -322,6 +323,9 @@ pub struct ChatPane {
     /// How tall the cards pinned over the composer stood last frame: the
     /// room the transcript's end is given past the composer while they show.
     cards_h: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
+    /// The box the prompts' marks stood in last frame, so a panel that
+    /// changed is drawn once more with them placed by what it is now.
+    marks_box: std::rc::Rc<std::cell::Cell<gpui::Size<gpui::Pixels>>>,
     /// Whether the last frame this pane drew had a composer in it.
     ///
     /// Recorded by the renderer rather than worked out again by whoever asks,
@@ -331,9 +335,6 @@ pub struct ChatPane {
     /// is silent: focus handed to an input that is not on screen leaves the
     /// window with nothing focused at all.
     composer_drawn: bool,
-    /// How wide the conversation was last drawn, which decides what its header
-    /// has room for.
-    width: Option<Rems>,
     /// When the turn on screen started, and the ticker keeping its clock true.
     ///
     /// **Stamped here because the model does not carry it.** A turn's start is
@@ -442,8 +443,8 @@ impl ChatPane {
                 issues: None,
                 composer_h: Default::default(),
                 cards_h: Default::default(),
+                marks_box: std::rc::Rc::default(),
                 composer_drawn: false,
-                width: None,
                 turn_began: None,
                 ticker: None,
             }

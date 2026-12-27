@@ -80,17 +80,17 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 
 Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs`, `crates/app/src/chat/pane/worker_band.rs`, `crates/core/src/chat/model/background.rs`
 
-- Left to right: the name; the dots menu; a spacer; *Compact* or *Detailed* (`Ctrl+T`; in a
-  narrow pane a row of the menu); the conversation's issue (*#42*, to the Workbench); *N in
-  background*; past conversations; *Close session*.
-- The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
-  conversation*, refused mid-turn and while a run works there; *Restart the agent* and *Switch
-  agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused
-  until the first turn ends; on a host's session *End on <host>…* after it.
+- Left to right: the name; the dots menu; a spacer; the conversation's issue (*#42*, to the
+  Workbench); *N in background*; past conversations, not on a
+  host; *Close session*.
+- The dots menu: *Rename…*, *Export as Markdown…*, *Switch to Detailed* or *Compact*
+  (`Ctrl+T`); *Resume in this session…* and *New conversation*, refused mid-turn
+  and while a run works there; *Restart the agent* and *Switch agent…*, refused while a run works
+  there, a switch on a host too; *Delete conversation*, refused until the first turn ends; on a
+  host's session *End on <host>…* after it.
 - *N in background*, only while the agent has background work: each item's name, kind and age, a
   row stopping that item and never the turn; 12, then *N more*. When one ends the transcript keeps
   *Background work finished after 2m 14s: npm test*, an error, or *interrupted*.
-- Past conversations are not offered on a host session.
 - On a worker its standing comes next: *<lead> is coordinating this worker* and
   *Back to lead* (*Its lead*, no button, while the lead is another window's); once the person has
   sent it a prompt, *You hold this worker* and *Give back to the lead* while that is offered.
@@ -101,18 +101,20 @@ Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs
 
 Code: `crates/app/src/chat/pane/greeting.rs`
 
-- The composer under the heading is as ever; the header stays. The heading names no one.
+- The heading names no one.
 - While the session connects or failed to, or a reconnect, the queue, staged files or a waiting
   card stands above the composer, the pane draws as with a transcript.
 
 ## A prompt's controls
 
-Code: `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.rs`, `crates/app/src/shell/fork.rs`, `crates/core/src/chat/model/fork.rs`
+Code: `crates/app/src/chat/pane/marks.rs`, `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.rs`, `crates/app/src/shell/fork.rs`, `crates/core/src/chat/model/fork.rs`
 
 - Under a cut prompt, always: *Show all N lines* (*Show all* for one long line), then *Show less*.
+- Each prompt's mark in the left margin, none for onehand's notes: a press, or `Ctrl+Shift+↑`/`↓`,
+  puts it at the top.
 - *Fork from here* only for an agent that says it forks; absent on the first prompt and after a turn
   that did not end on an answer whose id is kept (a tool step, an interruption, a failure).
-- A fork opens beside the original, on the rail and on screen, named *Fork: <title>*, the prompt's
+- A fork opens beside the original, named *Fork: <title>*, the prompt's
   text and attachments in its composer. One that cannot open is a toast, and its session goes.
 
 ## Subagent
@@ -155,7 +157,7 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
 - The workers' chip, pressed, lists them in the order the lead opened them; one picked shows.
 - The `/` list opens on the composer's own commands under *Composer* (*model*, *effort*,
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
-  shows at most ten rows, then how many more.
+  shows ten rows at most.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
   disk, a fresh one starts in the same session on the agent, model, effort, fast, *Plan* and
   *Permissions* it had (a worker's or a host's at *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered and `/clear`

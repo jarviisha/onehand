@@ -429,6 +429,13 @@ impl ChatPane {
         let Some(list_state) = self.reproject(room, gap, cx) else {
             return self.project_home(window, cx);
         };
+        // A jump is measured on the frame after the one that places it.
+        if self
+            .active_conversation()
+            .is_some_and(|conv| conv.viewport.landing())
+        {
+            cx.on_next_frame(window, |_, _, cx| cx.notify());
+        }
         // Asked after the layout, because holding a question at the top is what
         // decides both: the room under the last run, and whether being parked
         // above the tail is news worth a control to undo. It is not -- the
@@ -436,7 +443,7 @@ impl ChatPane {
         // answer they are waiting for is arriving in the space below.
         let holding = self
             .active_conversation()
-            .is_some_and(|conv| conv.viewport.holding());
+            .is_some_and(|conv| conv.viewport.holding_latest());
         // **Where the transcript stops being drawn: the composer's own middle.**
         // The overlay is transparent around its surfaces, so a row scrolling
         // under it stayed visible in the strip above the card, at both sides of
@@ -501,9 +508,6 @@ impl ChatPane {
         // the list has measured itself, which is not a narrow panel.
         let list_w = list_state.viewport_bounds().size.width;
         let narrow = list_w > px(0.) && list_w < NARROW_PANEL.to_pixels(window.rem_size());
-        if list_w > px(0.) {
-            self.width = Some(gpui::rems(list_w / window.rem_size()));
-        }
         let room = transcript::Room::new(well, narrow);
         // The stack's own width, the panel less the overlay's gutters and
         // capped at its column, is what the strip under the card splits by.
@@ -535,6 +539,8 @@ impl ChatPane {
         // After the overlay is built, which borrows the pane, and drawn under
         // it, so a popup from the composer is never covered.
         let float = self.subagent_float(&session, list_w, room.clone(), window, cx);
+
+        let marks = self.prompt_marks(&session, overlay_h, narrow, rem * self.zoom.factor(), cx);
 
         div()
             .size_full()
@@ -606,6 +612,7 @@ impl ChatPane {
                             gpui::linear_color_stop(cx.palette().background, 0.9),
                         ),
                     ))
+                    .child(marks)
                     // Over the transcript rather than in a row of its own: a
                     // control that appears and disappears cannot own layout, or
                     // the whole conversation shifts by its height every time the

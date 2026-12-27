@@ -85,6 +85,8 @@ gpui::actions!(
         OpenSettings,
         SaveFile,
         SwitchTranscript,
+        PreviousPrompt,
+        NextPrompt,
         ToggleTerminal,
         OpenNeovim,
         FocusComposer,

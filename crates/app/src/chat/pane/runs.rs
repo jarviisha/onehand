@@ -230,7 +230,7 @@ impl ChatPane {
     /// cannot answer where that is: while a question is held at the top, the
     /// activity is arriving in the room under it and the place to return to is
     /// the question, which only the layout knows the row of.
-    pub(super) fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::chat) fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
         if let Some(conv) = self.active_conversation_mut() {
             conv.viewport.jump_to_latest();
         }

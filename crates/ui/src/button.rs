@@ -128,8 +128,9 @@ impl Action {
         self
     }
 
-    /// Pressed only by the pointer: no tab stop, as on a toast.
-    pub(crate) fn pointer_only(mut self) -> Self {
+    /// Pressed only by the pointer: no tab stop, as on a toast, or where
+    /// a command of its own does the same.
+    pub fn pointer_only(mut self) -> Self {
         self.pointer_only = true;
         self
     }

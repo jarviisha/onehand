@@ -68,8 +68,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **Of the waiting lines that do wait, only some keep their place.** The Issues page's
   issues, status words beside rows, menu and box notes, the workflows' foot and a
   host's folders take no place until shown, so what stands under them moves.
-- **A few waiting lines share their key between windows** (a document index, the host folder
-  list): two windows on one project can restart or borrow each other's wait. A composer popup
+- **A few waiting lines share their key between windows**: two windows on one project can restart or borrow each other's wait. A composer popup
   closed while looking says so at once the next time it opens.
 
 ## Rail, transcript and composer
@@ -86,20 +85,22 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   shared by its sessions.
 - **A lost adapter is said only by the rail's mark and its own transcript** (and the worker
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
-  said nowhere: a desktop notice would repeat at each reconnection; a header mark or
-  rate-limited notice would not.
+  said nowhere: a desktop notice would repeat at each reconnection.
+- **In the narrowest pane an issue's mark and background work push *Close session* off the
+  header.**
 - **The keyboard reaches part of the transcript**: a cluster's line takes Tab, other fold
   lines and activity rows do not, and nothing does off screen, where an opened step
   forgets its scroll.
+- **A pane too short for every prompt mark does not say so**, and they take no Tab stop: a list
+  of the prompts is to hold both.
 - **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**: the removed one matched whole items and
   counted hits in undrawn blocks. A rebuild needs per-occurrence offsets through the
-  Markdown renderer, as cross-block selection does.
+  Markdown renderer.
 - **Only the agent's prose can be drag-selected.** Commands, output, diffs and the user's prompt
-  carry a Copy instead; a prompt is drawn as typed on purpose.
+  carry a Copy instead.
 - **A fenced code block has no header row and cannot fold on its own**, and its comment colour
-  is not retinted. The language sits in the corner box; a block past its
-  cap opens whole in a dialog.
+  is not retinted.
 - **`path:line:col` in agent prose is not clickable.** Only a tool card's path opens a file, with
   no line: ACP's diff carries no hunk offsets.
 - **A subagent's answer has no ink of its own** in its float.
@@ -148,7 +149,6 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   lead's `answer_question` ([control.md](control.md)). Only `open_worker` cuts a worktree, for its worker alone. The cap of four sessions an agent may open holds
   for leads too.
 - **An agent cannot mark an issue's state or leave a note through onehand's tools.**
-  `list_issues` only reads.
 - **The Plugins mode stops where Claude Code's command line does**: Claude Code only, no
   auto-update or roll-back, a scope once set cannot return to unset, plugins from managed
   settings are not listed, *Change scope* is an install plus a removal, the pending banner counts
