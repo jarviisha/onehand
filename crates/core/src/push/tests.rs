@@ -76,7 +76,7 @@ fn a_branch_that_moved_on_origin_is_never_pushed_over() {
     assert!(rewritten.is_behind());
     assert_eq!(
         rewritten.refuses().as_deref(),
-        Some("origin/w has 1 commit this branch does not. onehand never pushes over them")
+        Some("origin/w has 1 commit this branch does not, and onehand never forces a push")
     );
     let stale = Plan {
         behind: 0,

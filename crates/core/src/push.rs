@@ -70,7 +70,7 @@ impl Plan {
     pub fn refuses(&self) -> Option<String> {
         if self.behind > 0 {
             return Some(format!(
-                "origin/{} has {} this branch does not. onehand never pushes over them",
+                "origin/{} has {} this branch does not, and onehand never forces a push",
                 self.branch,
                 COMMITS.counted(self.behind)
             ));

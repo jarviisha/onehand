@@ -52,6 +52,13 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
                         .map(|plan| goes(plan, cx)),
                 )
                 .children(reading.then(|| onehand_ui::waiting_line("Reading what origin has…", cx)))
+                .children(sending.then(|| {
+                    let words = match stopping {
+                        true => "Reading whether it reached origin…",
+                        false => "Pushing to origin…",
+                    };
+                    onehand_ui::waiting_line(words, cx)
+                }))
                 .children(
                     problem
                         .filter(|_| !reading)
@@ -101,6 +108,7 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
 /// Where it goes, what goes and what stays.
 fn goes(plan: &Plan, cx: &App) -> gpui::Div {
     let muted = onehand_ui::Paint::palette(cx).muted_foreground;
+    let mono = onehand_ui::Paint::palette(cx).mono_font_family.clone();
     let rows = plan.commits.iter().enumerate().map(|(at, commit)| {
         div()
             .id(("push-commit", at))
@@ -112,6 +120,7 @@ fn goes(plan: &Plan, cx: &App) -> gpui::Div {
                 div()
                     .flex_none()
                     .text_color(muted)
+                    .font_family(mono.clone())
                     .child(commit.short.clone()),
             )
             .child(div().min_w_0().truncate().child(commit.subject.clone()))
