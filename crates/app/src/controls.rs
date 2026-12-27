@@ -14,7 +14,7 @@
 //! that way, and the pointer is given exactly once rather than at forty call
 //! sites that each have to remember.
 
-use gpui::{App, ElementId, IntoElement, SharedString};
+use gpui::{App, ElementId, IntoElement};
 use onehand_core::config::TranscriptView;
 
 mod setting_row;
@@ -82,12 +82,10 @@ pub(crate) use onehand_ui::Refuses;
 pub(crate) use onehand_ui::{put_tooltips_away, tooltip_guard};
 
 /// The two views a conversation is read in, the one in force chosen: every
-/// window's, so its header and Settings change one thing.
+/// window's, which the conversation's menu and a key switch too.
 pub(crate) fn transcript_views(
     id: &'static str,
     size: onehand_ui::ControlSize,
-    // Whether the key that switches them works where this stands.
-    keyed: bool,
     cx: &App,
 ) -> impl IntoElement + use<> {
     let current = crate::state::Shared::global(cx).settings.transcript;
@@ -96,17 +94,9 @@ pub(crate) fn transcript_views(
             .into_iter()
             .enumerate()
             .map(|(i, view)| {
-                let segment = onehand_ui::segment((id, i), view.label(), view == current, size, cx);
-                let about = SharedString::from(view.about());
-                match keyed {
-                    true => segment.tooltip_with_action(
-                        about,
-                        &crate::shell::SwitchTranscript,
-                        Some("Shell"),
-                    ),
-                    false => segment.tooltip(about),
-                }
-                .on_click(move |_, window, cx| crate::saves::set_transcript(view, window, cx))
+                onehand_ui::segment((id, i), view.label(), view == current, size, cx)
+                    .tooltip(view.about())
+                    .on_click(move |_, window, cx| crate::saves::set_transcript(view, window, cx))
             }),
         cx,
     )

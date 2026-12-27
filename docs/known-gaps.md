@@ -68,8 +68,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **Of the waiting lines that do wait, only some keep their place.** The Issues page's
   issues, status words beside rows, menu and box notes, the workflows' foot and a
   host's folders take no place until shown, so what stands under them moves.
-- **A few waiting lines share their key between windows** (a document index, the host folder
-  list): two windows on one project can restart or borrow each other's wait. A composer popup
+- **A few waiting lines share their key between windows**: two windows on one project can restart or borrow each other's wait. A composer popup
   closed while looking says so at once the next time it opens.
 
 ## Rail, transcript and composer
@@ -86,8 +85,9 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   shared by its sessions.
 - **A lost adapter is said only by the rail's mark and its own transcript** (and the worker
   chip and remote chat). With the rail hidden or a panel maximized, a dead agent off screen is
-  said nowhere: a desktop notice would repeat at each reconnection; a header mark or
-  rate-limited notice would not.
+  said nowhere: a desktop notice would repeat at each reconnection.
+- **In the narrowest pane an issue's mark and background work push *Close session* off the
+  header.**
 - **The keyboard reaches part of the transcript**: a cluster's line takes Tab, other fold
   lines and activity rows do not, and nothing does off screen, where an opened step
   forgets its scroll.
@@ -148,7 +148,6 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   lead's `answer_question` ([control.md](control.md)). Only `open_worker` cuts a worktree, for its worker alone. The cap of four sessions an agent may open holds
   for leads too.
 - **An agent cannot mark an issue's state or leave a note through onehand's tools.**
-  `list_issues` only reads.
 - **The Plugins mode stops where Claude Code's command line does**: Claude Code only, no
   auto-update or roll-back, a scope once set cannot return to unset, plugins from managed
   settings are not listed, *Change scope* is an install plus a removal, the pending banner counts
