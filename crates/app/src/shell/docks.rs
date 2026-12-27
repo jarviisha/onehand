@@ -359,7 +359,7 @@ impl Shell {
     /// Restoring is still whatever is maximized, whoever asks: a maximized
     /// panel is the only thing on screen, so there is nothing else the request
     /// could mean.
-    pub(super) fn toggle_maximize_panel(
+    pub(crate) fn toggle_maximize_panel(
         &mut self,
         panel: FocusedPanel,
         window: &mut Window,

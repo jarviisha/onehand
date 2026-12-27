@@ -125,6 +125,7 @@ impl ChatPane {
             // Off a project's page, what was written there stays with it.
             None => self.stash_page_draft(draft, cx),
         }
+        self.prompt_list.put_away();
     }
 
     /// Put back `back`, a prompt of `uid`'s that never went, where it is

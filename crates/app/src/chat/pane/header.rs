@@ -391,6 +391,9 @@ impl ChatPane {
         let this = cx.entity();
         let session = self.session();
         let view = crate::state::Shared::global(cx).settings.transcript.other();
+        let prompted = self
+            .active_conversation()
+            .is_some_and(|conv| !conv.viewport.prompts().is_empty());
         // A host's session is ended there, which closing it here is not.
         let on_host = self
             .active_conversation()
@@ -425,7 +428,7 @@ impl ChatPane {
                     let danger = crate::theme::status_ink(cx).danger;
                     let (rename, export, history) = (this.clone(), this.clone(), this.clone());
                     let (restart, remove, end) = (this.clone(), this.clone(), this.clone());
-                    let fresh = this.clone();
+                    let (fresh, prompts) = (this.clone(), this.clone());
                     let archive = archive.clone();
                     let on_host = on_host.clone();
                     menu.item(crate::controls::menu_item("Rename…").on_click(
@@ -449,6 +452,23 @@ impl ChatPane {
                             crate::saves::set_transcript(view, window, cx)
                         }),
                     )
+                    .item(match prompted {
+                        false => onehand_ui::menu_refused("Go to a prompt…", "No prompt sent yet"),
+                        true => crate::controls::menu_command(
+                            "Go to a prompt…",
+                            Box::new(crate::shell::ShowPrompts),
+                            "Shell",
+                        )
+                        .on_click(move |_, window, cx: &mut App| {
+                            // Once the menu has gone, and given the keys back.
+                            let prompts = prompts.clone();
+                            window.defer(cx, move |window, cx| {
+                                prompts.update(cx, |pane: &mut Self, cx| {
+                                    pane.toggle_prompts(window, cx)
+                                });
+                            });
+                        }),
+                    })
                     .separator()
                     .item(
                         // Named for what it does *to this session*, because the

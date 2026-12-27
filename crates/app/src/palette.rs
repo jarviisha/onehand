@@ -116,7 +116,7 @@ struct Hit {
 }
 
 /// Whether every word of `query` is in `text`, ignoring case.
-fn matches(query: &str, text: &str) -> bool {
+pub(crate) fn matches(query: &str, text: &str) -> bool {
     let text = text.to_lowercase();
     query
         .split_whitespace()
@@ -208,7 +208,9 @@ impl Shell {
     pub(crate) fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let palette = self.palette();
         if !palette.focus.contains_focused(window, cx) {
-            let back = window.focused(cx).map(|focus| focus.downgrade());
+            let back = self
+                .lasting_focus(window, cx)
+                .map(|focus| focus.downgrade());
             self.palette_mut().back = back;
         }
         let input = self.palette().input.clone();

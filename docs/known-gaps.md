@@ -91,8 +91,8 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **The keyboard reaches part of the transcript**: a cluster's line takes Tab, other fold
   lines and activity rows do not, and nothing does off screen, where an opened step
   forgets its scroll.
-- **A pane too short for every prompt mark does not say so**, and they take no Tab stop: a list
-  of the prompts is to hold both.
+- **A pane with room for one or two prompt marks does not say more are left out**, and a prompt
+  found by words past its first line shows only that line.
 - **On X11 a touchpad is a wheel.**
 - **There is no search in the transcript**: the removed one matched whole items and
   counted hits in undrawn blocks. A rebuild needs per-occurrence offsets through the

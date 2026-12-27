@@ -123,6 +123,14 @@ pub const COMMANDS: &[Command] = &[
         "Outside terminal"
     ),
     command!(
+        "prompts",
+        "List the conversation's prompts, to go to one",
+        ["ctrl-p"],
+        ShowPrompts,
+        "Shell && !Terminal && !Dialog && !Settings",
+        "Outside terminal"
+    ),
+    command!(
         "zoom_in",
         "Zoom the focused panel in",
         ["ctrl-=", "ctrl-+"],

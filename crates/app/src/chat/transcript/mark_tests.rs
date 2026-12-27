@@ -1,9 +1,11 @@
 //! The marks down the left margin take the reader to their prompts, in the
 //! pane as it is drawn.
 
-use super::strain_tests::{pane, read_in, say, step};
-use crate::shell::rig::strain::{NARROWEST, TO_150, WIDE, bounds, same};
+use super::strain_tests::{ask_permission, pane, read_in, say, step, worded};
+use crate::shell::rig::strain::{NARROWEST, SHORT, TO_150, WIDE, bounds, long, same, unbroken};
 use crate::shell::rig::zoom_pane;
+use crate::shell::{FocusedPanel, ShowPrompts};
+use crate::tokens::ROW_H;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px};
 use onehand_core::acp::{AcpEvent, ToolStatus};
 use onehand_core::config::TranscriptView;
@@ -221,4 +223,206 @@ fn a_block_that_closes_keeps_the_turn_read(cx: &mut TestAppContext) {
         settle(cx);
         assert_eq!(read(&shell, cx).0, Some(at + 1), "closed, {tall}");
     }
+}
+
+/// More prompts than marks: an end cut short opens the list, and so do the key
+/// and the menu; typing narrows it, Enter goes to the prompt, Escape leaves
+/// the view where it was, and the composer has the keyboard after each.
+#[gpui::test]
+fn the_list_takes_the_reader_to_a_prompt(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("prompt-list", cx);
+    cx.simulate_resize(gpui::size(px(1400.), px(500.)));
+    cx.update(|_, cx| crate::keymap::init(cx));
+    // The rig's window counts as in front only once it has been behind.
+    cx.deactivate_window();
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    assert!(cx.update(|window, _| window.is_window_active()));
+    for ix in 0..40 {
+        say(&shell, &format!("prompt number {ix} end"), cx);
+        words(6, &mut events, cx);
+        events
+            .try_send(AcpEvent::TurnEnded {
+                stop_reason: "end_turn".into(),
+            })
+            .unwrap();
+        settle(cx);
+    }
+    let shown = |cx: &mut VisualTestContext| cx.debug_bounds("prompt-list").is_some();
+    let press = |keys: &str, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes(keys);
+        settle(cx);
+    };
+    let chat = crate::shell::rig::pane(&shell, cx);
+    let composer = cx.update(|window, cx| {
+        chat.update(cx, |pane, cx| pane.focus_composer(window, cx));
+        window.focused(cx).expect("the composer")
+    });
+    let typing = |cx: &mut VisualTestContext| cx.update(|window, _| composer.is_focused(window));
+    assert!(cx.debug_bounds("prompts-later").is_none(), "none is later");
+    press_mark("prompts-earlier", cx);
+    assert!(shown(cx), "the cut end opens it");
+    let (list, composer) = (bounds(cx, "prompt-list"), bounds(cx, "composer"));
+    assert!(list.bottom() <= composer.top(), "{list:?} {composer:?}");
+    bounds(cx, "prompt-row-39");
+    press_mark("prompts-earlier", cx);
+    assert!(!shown(cx) && typing(cx), "and closes it");
+    press_mark("prompts-earlier", cx);
+    assert!(shown(cx), "and opens it again");
+    assert!(cx.debug_bounds("prompt-row-0").is_none(), "scrolled to");
+
+    cx.simulate_input("NUMBER 17");
+    settle(cx);
+    assert!(cx.debug_bounds("prompt-row-39").is_none(), "narrowed");
+    // A press on no row leaves the field typed in.
+    let note = bounds(cx, "prompts-note").center();
+    for button in [gpui::MouseButton::Left, gpui::MouseButton::Right] {
+        cx.simulate_mouse_down(note, button, Modifiers::none());
+        cx.simulate_mouse_up(note, button, Modifiers::none());
+        settle(cx);
+    }
+    assert!(shown(cx));
+    press("enter", cx);
+    assert_eq!(read(&shell, cx), (Some(17), true), "Enter goes to it");
+    assert!(!shown(cx) && typing(cx));
+    bounds(cx, "prompts-earlier");
+    bounds(cx, "prompts-later");
+
+    // The keyboard is the composer's again, which has the key still.
+    press("ctrl-p", cx);
+    assert!(shown(cx), "the key opens it");
+    press("up up enter", cx);
+    assert_eq!(read(&shell, cx), (Some(15), true), "from the one read");
+
+    press("ctrl-p", cx);
+    press("escape", cx);
+    assert!(!shown(cx) && typing(cx), "Escape puts it away");
+    assert_eq!(read(&shell, cx), (Some(15), true), "and moves nothing");
+
+    press_mark("conversation-menu", cx);
+    press("down down down down enter", cx);
+    assert!(shown(cx), "the menu opens it");
+    let row = bounds(cx, "prompt-row-16").center();
+    cx.simulate_click(row, Modifiers::none());
+    settle(cx);
+    assert_eq!(read(&shell, cx), (Some(16), true), "a press goes to it");
+    assert!(!shown(cx) && typing(cx));
+
+    // A press elsewhere, and the keyboard going elsewhere, put it away.
+    press("ctrl-p", cx);
+    cx.simulate_click(gpui::point(px(1200.), px(200.)), Modifiers::none());
+    settle(cx);
+    assert!(!shown(cx), "a press off it");
+    press("ctrl-p", cx);
+    let lasting = cx.update(|window, cx| {
+        let lasting = chat.read(cx).lasting_focus(window, cx);
+        chat.update(cx, |pane, cx| pane.focus_composer(window, cx));
+        lasting == window.focused(cx)
+    });
+    assert!(
+        lasting,
+        "a dialog over it gives the keyboard to the composer"
+    );
+    settle(cx);
+    assert!(!shown(cx), "the keyboard elsewhere");
+
+    // A card is answered over the list's foot, never under it.
+    say(&shell, "go", cx);
+    ask_permission(worded(), &mut events);
+    settle(cx);
+    press("ctrl-p", cx);
+    let (list, foot) = (bounds(cx, "prompt-list"), bounds(cx, "perm-foot"));
+    assert!(list.bottom() <= foot.top(), "{list:?} {foot:?}");
+    press("escape", cx);
+
+    // Beside a panel that fills the window, or behind the Workbench, it takes
+    // no keyboard.
+    let maximize = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.toggle_maximize_panel(FocusedPanel::Terminal, window, cx)
+            })
+        });
+        settle(cx);
+    };
+    maximize(cx);
+    cx.update(|window, cx| window.dispatch_action(Box::new(ShowPrompts), cx));
+    settle(cx);
+    maximize(cx);
+    assert!(!shown(cx), "the terminal over it all");
+    let held = cx.update(|window, cx| {
+        chat.update(cx, |pane, cx| {
+            pane.set_shown(false, cx);
+            pane.toggle_prompts(window, cx);
+            pane.holds_caret(window, cx)
+        })
+    });
+    assert!(held, "hidden, it is not opened");
+}
+
+/// Prompts of any length on one line each, the time whole beside them, inside
+/// the list and the list inside the pane, at every width and zoom.
+#[gpui::test]
+fn the_list_holds_long_prompts(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("prompt-list-strain", cx);
+    for words in [SHORT.to_string(), long(), unbroken()] {
+        say(&shell, &words, cx);
+        events
+            .try_send(AcpEvent::TurnEnded {
+                stop_reason: "cancelled".into(),
+            })
+            .unwrap();
+        settle(cx);
+    }
+    for (steps, zoomed) in [(0, 1.), (TO_150, 1.5)] {
+        zoom_pane(&shell, steps, cx);
+        let chat = crate::shell::rig::pane(&shell, cx);
+        cx.update(|window, cx| chat.update(cx, |pane, cx| pane.toggle_prompts(window, cx)));
+        for w in [NARROWEST, WIDE] {
+            cx.simulate_resize(gpui::size(w, px(500.)));
+            settle(cx);
+            let what = format!("{zoomed} at {w:?}");
+            let (list, composer) = (bounds(cx, "prompt-list"), bounds(cx, "composer"));
+            let header = bounds(cx, "pane-header");
+            assert!(list.top() >= header.bottom(), "{what}: {list:?}");
+            assert!(list.bottom() <= composer.top(), "{what}: {list:?}");
+            assert!(list.right() <= header.right(), "{what}: {list:?}");
+            let tall = px(ROW_H.0 * 16. * zoomed);
+            for ix in 0..3 {
+                let of = |part: &str| -> &'static str { format!("prompt-{part}-{ix}").leak() };
+                let (row, words) = (bounds(cx, of("row")), bounds(cx, of("words")));
+                let sent = bounds(cx, of("sent"));
+                assert!(same(row.size.height, tall), "{what} {ix}: {row:?}");
+                assert!(row.right() <= list.right(), "{what} {ix}: {row:?}");
+                assert!(words.right() <= sent.left(), "{what} {ix}: {words:?}");
+                assert!(
+                    ix == 0 || words.size.width > px(80.),
+                    "{what} {ix}: {words:?}"
+                );
+                assert!(sent.right() <= row.right(), "{what} {ix}: {sent:?}");
+            }
+        }
+        cx.update(|window, cx| chat.update(cx, |pane, cx| pane.toggle_prompts(window, cx)));
+        settle(cx);
+    }
+}
+
+/// A list left open by a change of session is not there on the way back.
+#[gpui::test]
+fn the_list_goes_with_its_session(cx: &mut TestAppContext) {
+    let (shell, mut events, cx) = pane("prompt-list-left", cx);
+    turn(&shell, 2, &mut events, cx);
+    let chat = crate::shell::rig::pane(&shell, cx);
+    let first = cx.update(|_, cx| shell.read(cx).active_session_uid().expect("a session"));
+    cx.update(|window, cx| chat.update(cx, |pane, cx| pane.toggle_prompts(window, cx)));
+    settle(cx);
+    bounds(cx, "prompt-list");
+    let agent = crate::shell::rig::nowhere();
+    let _other = crate::shell::rig::shown_session(&shell, "/tmp".into(), agent, cx);
+    settle(cx);
+    assert!(cx.debug_bounds("prompt-list").is_none(), "another's");
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.show_session(first, window, cx)));
+    settle(cx);
+    assert_eq!(read(&shell, cx).0, Some(0), "back");
+    assert!(cx.debug_bounds("prompt-list").is_none(), "come back to");
 }
