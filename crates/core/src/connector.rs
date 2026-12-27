@@ -14,9 +14,11 @@
 //! issues and pull requests. A system with only one of them (a tracker with no
 //! code) is when the two halves split into capabilities of their own.
 
+use crate::git::remote::NotPushed;
 use crate::issues::Snapshot;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 pub mod accounts;
 
@@ -153,9 +155,17 @@ pub trait Connector: Send + Sync + 'static {
     }
 
     /// Put `commit` on the forge as `branch`. Plain `git push` to `origin`
-    /// unless a connector knows another way in.
-    fn push_blocking(&self, root: &Path, commit: &str, branch: &str) -> Result<(), String> {
-        crate::git::remote::push_blocking(root, commit, branch)
+    /// unless a connector knows another way in. For `limit` at most, until
+    /// `cancel` is set.
+    fn push_blocking(
+        &self,
+        root: &Path,
+        commit: &str,
+        branch: &str,
+        limit: Duration,
+        cancel: &AtomicBool,
+    ) -> Result<(), NotPushed> {
+        crate::git::remote::push_blocking(root, commit, branch, limit, cancel)
     }
 
     /// Bring `branch` of `origin` to its remote-tracking branch here, until

@@ -13,6 +13,7 @@ use onehand_core::chat::Chat;
 use onehand_core::connector::{
     Check, CheckState, Connector, PrState, PullRequest, RemoteIssue, SyncListing,
 };
+use onehand_core::git::remote::NotPushed;
 use onehand_core::issues::Snapshot;
 use onehand_core::task::Task;
 use onehand_core::workflow::{GateKind, Outcome, Place, Setup, StepKind, StepSpec, Template};
@@ -84,13 +85,20 @@ impl Connector for Recording {
     fn default_branch_blocking(&self, _: &Path) -> Result<String, String> {
         unreachable!()
     }
-    fn push_blocking(&self, dir: &Path, commit: &str, branch: &str) -> Result<(), String> {
+    fn push_blocking(
+        &self,
+        dir: &Path,
+        commit: &str,
+        branch: &str,
+        _: std::time::Duration,
+        _: &std::sync::atomic::AtomicBool,
+    ) -> Result<(), NotPushed> {
         let mut works = self.works.lock().unwrap();
         works.push((dir.to_path_buf(), branch.to_string()));
         drop(works);
         self.note(branch, format!("push {commit}"));
         match branch.starts_with("refused") {
-            true => Err("the forge refused the push".into()),
+            true => Err(NotPushed::TurnedDown("the forge refused the push".into())),
             false => Ok(()),
         }
     }

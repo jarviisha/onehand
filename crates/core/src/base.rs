@@ -22,7 +22,7 @@ pub const NO_BASE: &str = "No base branch: choose one in Settings ▸ Projects";
 
 /// The remote a pull request goes to, and whose default branch is the base
 /// nobody chose.
-const ORIGIN: &str = "origin";
+pub(crate) const ORIGIN: &str = "origin";
 
 /// A branch new work starts from.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -189,10 +189,7 @@ pub fn settle_blocking(
             .map_err(|_| refused(format!("There is no branch {base} here")))?;
         return Ok(point(commit));
     };
-    let fetched = match forge_for(of, root, connectors) {
-        Some(forge) => forge.fetch_blocking(root, &base.branch, cancel),
-        None => remote::fetch_blocking(root, of, &base.branch, cancel),
-    };
+    let fetched = fetch_blocking((of, &base.branch), root, connectors, cancel);
     let here = branch::commit_blocking(root, &format!("refs/remotes/{of}/{}", base.branch));
     match fetched {
         Ok(()) => {
@@ -215,9 +212,24 @@ pub fn settle_blocking(
     }
 }
 
+/// Bring `branch` of the remote `of` to its copy in the repository at `root`,
+/// by the forge serving it where one does. Blocking, on the network, until
+/// `cancel` is set.
+pub(crate) fn fetch_blocking(
+    (of, branch): (&str, &str),
+    root: &Path,
+    connectors: &[&'static dyn Connector],
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    match forge_for(of, root, connectors) {
+        Some(forge) => forge.fetch_blocking(root, branch, cancel),
+        None => remote::fetch_blocking(root, of, branch, cancel),
+    }
+}
+
 /// The forge a branch of the remote `of` is fetched by: the one serving the
 /// project, which knows another way in than git's own, for `origin` alone.
-fn forge_for(
+pub(crate) fn forge_for(
     of: &str,
     root: &Path,
     connectors: &[&'static dyn Connector],
@@ -324,7 +336,7 @@ enum Stage {
 /// A settling under way, called off when this is let go: when the person
 /// cancels, or what asked for it goes with its window.
 #[derive(Debug, Default)]
-struct UnderWay(Stop);
+pub(crate) struct UnderWay(pub(crate) Stop);
 
 impl Drop for UnderWay {
     fn drop(&mut self) {

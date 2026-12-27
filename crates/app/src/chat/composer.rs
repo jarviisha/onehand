@@ -178,6 +178,8 @@ pub enum BranchAct {
     Rename,
     /// A new branch in the folder the session is in.
     Here,
+    /// Put it on `origin`, asked about first.
+    Push,
     Worktree,
     Refresh,
 }

@@ -295,6 +295,12 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   here: a branch from *From* in the same folder, for no issue; the old one stays. Refused while an
   agent or task works there, a session there holds an issue, or files are uncommitted or unsaved.
   `crates/core/src/project/in_place.rs`
+- *Push…*, in the branch chip's menu of a session that runs here, not a run's: `origin` is read, then
+  the branch, its address, *Goes straight to <branch>* for the base branch, the commits that go (50,
+  then how many more) and how many files stay. *Push* sends the newest listed, not one made since;
+  a toast says what landed. Refused, never forced, while `origin` has commits the branch lacks. An
+  agent may go on working. *Stop* ends it, and `origin` is read to say whether it landed.
+  `crates/core/src/push.rs`
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last

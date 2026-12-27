@@ -1,10 +1,8 @@
 //! A repository's remotes: the address of `origin`, its default branch, one
 //! branch fetched, and what is pushed.
 
-use super::run::{
-    act, git_message, look, read_blocking, without_sign_in, FETCH_LIMIT, LOCAL_LIMIT,
-};
-use crate::process::{output_until, output_within};
+use super::run::{act, git_message, look, read_blocking, FETCH_LIMIT, LOCAL_LIMIT};
+use crate::process::{output_until, output_within, Failure};
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
@@ -33,37 +31,119 @@ pub fn origin_url_blocking(root: &Path) -> Result<Option<String>, String> {
     }
 }
 
+/// How long a push made for a run may take.
+pub const RUN_PUSH_LIMIT: Duration = FETCH_LIMIT;
+
+/// How long a push a person watches may take: a hook of theirs that tests
+/// before it lets one go is part of it, and they can stop it.
+pub(crate) const PUSH_LIMIT: Duration = Duration::from_secs(15 * 60);
+
+/// Why a push is not known to have landed, each with git's own words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotPushed {
+    /// The branch there has commits the one pushed does not build on.
+    Behind(String),
+    /// It was reached, and turned the commit down by a rule of its own.
+    TurnedDown(String),
+    /// It never got as far as being asked: no network, no sign-in, or a hook
+    /// here that said no.
+    Unsent(String),
+    /// Out of time, so it may have landed.
+    OutOfTime(String),
+    /// Called off, so it may have landed.
+    CalledOff,
+}
+
+impl std::fmt::Display for NotPushed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Behind(why)
+            | Self::TurnedDown(why)
+            | Self::Unsent(why)
+            | Self::OutOfTime(why) => f.write_str(why),
+            Self::CalledOff => f.write_str("git push was called off"),
+        }
+    }
+}
+
 /// Put `commit` on `origin` as `branch`, and never by force: a branch that
-/// moved on the forge is refused rather than written over.
+/// moved on the forge is refused rather than written over. Blocking, for
+/// `limit` at most, until `cancel` is set.
 ///
 /// The remote is `origin` by assumption, which is what a forge's own tools
 /// assume of a clone they did not make. It never waits on a person: a push
 /// that needs a password, a passphrase or a host key nobody is there to
 /// accept fails rather than asks.
-pub fn push_blocking(root: &Path, commit: &str, branch: &str) -> Result<(), String> {
-    let refspec = format!("{commit}:refs/heads/{branch}");
-    with_origin_blocking(root, &["push", "--quiet", "origin", &refspec], "push")
+pub fn push_blocking(
+    root: &Path,
+    commit: &str,
+    branch: &str,
+    limit: Duration,
+    cancel: &AtomicBool,
+) -> Result<(), NotPushed> {
+    push(root, &[], "origin", (commit, branch), limit, cancel)
 }
 
-/// Put `commit` on the repository at `url` as `branch`, never by force,
-/// signed in by the credential helper `helper` and no other. A refusal is
-/// git's words as it wrote them, but for a sign-in, for the caller's own sentence. Blocking.
+/// Put `commit` on the repository at `url` as [`push_blocking`] does, signed
+/// in by the credential helper `helper` and no other.
 pub fn push_to_blocking(
     root: &Path,
     (url, helper): (&str, &str),
     commit: &str,
     branch: &str,
-) -> Result<(), String> {
-    let mut cmd = act(root);
+    limit: Duration,
+    cancel: &AtomicBool,
+) -> Result<(), NotPushed> {
+    let helper = format!("credential.helper={helper}");
     // The empty helper first clears every one the person's settings name.
-    cmd.args(["-c", "credential.helper=", "-c"])
-        .arg(format!("credential.helper={helper}"))
-        .args(["push", "--quiet", url])
+    let signed_in = ["-c", "credential.helper=", "-c", &helper];
+    push(root, &signed_in, url, (commit, branch), limit, cancel)
+}
+
+fn push(
+    root: &Path,
+    settings: &[&str],
+    target: &str,
+    (commit, branch): (&str, &str),
+    limit: Duration,
+    cancel: &AtomicBool,
+) -> Result<(), NotPushed> {
+    let mut cmd = act(root);
+    cmd.args(settings)
+        .args(["push", "--quiet", "--porcelain", target])
         .arg(format!("{commit}:refs/heads/{branch}"));
-    let out = output_within(&mut cmd, FETCH_LIMIT).map_err(|err| format!("git push {err}"))?;
+    asks_nobody(&mut cmd, root);
+    let out = output_until(&mut cmd, Some(limit), cancel).map_err(|err| {
+        let said = format!("git push {err}");
+        match err {
+            Failure::Cancelled => NotPushed::CalledOff,
+            Failure::TimedOut(_) => NotPushed::OutOfTime(said),
+            Failure::Missing | Failure::Unstarted(_) => NotPushed::Unsent(said),
+        }
+    })?;
     match out.status.success() {
         true => Ok(()),
-        false => Err(without_sign_in(String::from_utf8_lossy(&out.stderr).trim())),
+        false => Err(refused(&String::from_utf8_lossy(&out.stdout), &out.stderr)),
+    }
+}
+
+/// What a push that failed came to: `printed` holds a line for the branch
+/// once the remote was asked, `!`, what was asked and the answer between
+/// tabs, which git translates none of.
+fn refused(printed: &str, stderr: &[u8]) -> NotPushed {
+    let why = git_message(stderr);
+    let answer = printed
+        .lines()
+        .find_map(|line| line.strip_prefix("!\t")?.split('\t').nth(1));
+    match answer {
+        None => NotPushed::Unsent(why),
+        Some(answer) => {
+            let said = format!("{answer} {why}");
+            match answer.starts_with("[rejected]") {
+                true => NotPushed::Behind(said),
+                false => NotPushed::TurnedDown(said),
+            }
+        }
     }
 }
 
@@ -186,20 +266,6 @@ fn asks_nobody(cmd: &mut Command, root: &Path) {
     }
 }
 
-/// Run git's `args` against `origin` at `root`, as `git <verb>` says when it
-/// cannot be run at all.
-fn with_origin_blocking(root: &Path, args: &[&str], verb: &str) -> Result<(), String> {
-    let mut cmd = act(root);
-    cmd.args(args);
-    asks_nobody(&mut cmd, root);
-    let out = output_within(&mut cmd, FETCH_LIMIT).map_err(|err| format!("git {verb} {err}"))?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(git_message(&out.stderr))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,16 +285,66 @@ mod tests {
         let first = head(&main);
         git(&main, &["commit", "-q", "--allow-empty", "-m", "two"]);
         // The commit named goes, not the newer one checked out.
-        push_to_blocking(&main, (url, ""), &first, "x").unwrap();
+        let push = |commit: &str| {
+            let never = AtomicBool::new(false);
+            push_to_blocking(&main, (url, ""), commit, "x", PUSH_LIMIT, &never)
+        };
+        push(&first).unwrap();
         let landed =
             || crate::git::run::read_blocking(&bare, &["rev-parse", "refs/heads/x"]).unwrap();
         assert_eq!(landed(), first);
-        push_to_blocking(&main, (url, ""), &head(&main), "x").unwrap();
+        push(&head(&main)).unwrap();
         let second = landed();
         assert_eq!(second, head(&main));
         // Back to the older one would drop a commit: refused.
-        assert!(push_to_blocking(&main, (url, ""), &first, "x").is_err());
+        let refused = push(&first);
+        assert!(
+            matches!(&refused, Err(NotPushed::Behind(why)) if why.starts_with("[rejected]")),
+            "{refused:?}"
+        );
         assert_eq!(landed(), second);
+        let _ = std::fs::remove_dir_all(main.parent().unwrap());
+    }
+
+    /// Each way a push can fail to land is told apart, by what git prints for
+    /// a program to read.
+    #[cfg(unix)]
+    #[test]
+    fn a_push_that_does_not_land_says_why() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let (main, _) = repo_with_worktree("push-why");
+        let bare = main.with_file_name("bare.git");
+        git(&main, &["init", "-q", "--bare", bare.to_str().unwrap()]);
+        git(&main, &["remote", "add", "origin", bare.to_str().unwrap()]);
+        let push = |cancel: bool, limit: Duration| {
+            let cancel = AtomicBool::new(cancel);
+            push_blocking(&main, "HEAD", "x", limit, &cancel)
+        };
+        assert_eq!(push(true, PUSH_LIMIT), Err(NotPushed::CalledOff));
+        let hook = |repo: &Path, name: &str, says: &str| {
+            let at = repo.join("hooks").join(name);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(&at, format!("#!/bin/sh\n{says}\n")).unwrap();
+            std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o755)).unwrap();
+            at
+        };
+        let there = hook(&bare, "pre-receive", "echo protected; exit 1");
+        let said = push(false, PUSH_LIMIT);
+        assert!(
+            matches!(&said, Err(NotPushed::TurnedDown(why)) if why.contains("protected")),
+            "{said:?}"
+        );
+        std::fs::remove_file(there).unwrap();
+        let here = main.join(".git");
+        hook(&here, "pre-push", "echo untested >&2; exit 1");
+        let said = push(false, PUSH_LIMIT);
+        assert!(
+            matches!(&said, Err(NotPushed::Unsent(why)) if why.contains("untested")),
+            "{said:?}"
+        );
+        hook(&here, "pre-push", "sleep 30");
+        let said = push(false, Duration::from_millis(300));
+        assert!(matches!(&said, Err(NotPushed::OutOfTime(_))), "{said:?}");
         let _ = std::fs::remove_dir_all(main.parent().unwrap());
     }
 }

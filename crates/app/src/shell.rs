@@ -46,6 +46,7 @@ mod offload;
 mod page_start;
 mod pages;
 mod presentation;
+mod push;
 mod render;
 mod retry;
 #[cfg(test)]
@@ -330,6 +331,10 @@ pub struct Shell {
     start_task_draft: Option<start_task::StartTaskDraft>,
     /// The *Link pull request…* dialog, while it is up.
     link_pull_draft: Option<link_pull::LinkPullDraft>,
+    /// *Push…*, on the branch of the folder on screen.
+    push: onehand_core::push::drive::PushDrive,
+    /// What holds the keys in its dialog, which has no field.
+    push_focus: gpui::FocusHandle,
     /// The commands each project folder suggests routing, read once a folder.
     route_suggestions: HashMap<PathBuf, Vec<&'static str>>,
     /// The folders of this window's offloaded projects whose writers are
