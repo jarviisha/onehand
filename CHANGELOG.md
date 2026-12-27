@@ -326,6 +326,14 @@ minor bump may break any of them.
 
 ### The window
 
+- *Push…*, in the branch chip's menu, puts a session's branch on `origin`: it shows the commits
+  that would go and how many files stay, then sends exactly those, also while an agent works. It
+  never forces: where `origin` has commits the branch lacks, it says so and sends nothing. *Stop*
+  ends a push under way, and `origin` is read to say whether it had it.
+- *Pull*, under it, brings what `origin` added to the branch here, while nobody works in the
+  checkout. It never merges, rebases or writes over a file not committed: where that would take
+  one, it says so and changes nothing.
+- A code block or a table read whole in its dialog scrolls again where it is taller than the dialog.
 - The Workbench has *Changes*, after Editor: every file of the checkout that differs from its last
   commit, from where its work left the project's base branch, or from where it stood when the
   session on screen was sent its first prompt, whoever changed it, each opening its lines in place.

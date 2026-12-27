@@ -407,6 +407,8 @@ impl ChatPane {
                     ComposerEvent::Branch(act) => cx.emit(ChatPaneEvent::Project(match act {
                         BranchAct::Rename => ProjectAction::RenameBranch,
                         BranchAct::Here => ProjectAction::NewBranch,
+                        BranchAct::Push => ProjectAction::Push,
+                        BranchAct::Pull => ProjectAction::Pull,
                         BranchAct::Worktree => ProjectAction::Worktree,
                         BranchAct::Refresh => ProjectAction::RefreshGit,
                     })),

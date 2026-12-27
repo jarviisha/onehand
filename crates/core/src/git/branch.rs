@@ -74,15 +74,18 @@ pub(crate) fn branch_exists_blocking(root: &Path, branch: &str) -> Result<bool, 
 /// then be measured against a commit nobody named.
 pub fn current_branch_blocking(root: &Path) -> Result<String, String> {
     let out = output_within(
-        look(root).args(["symbolic-ref", "--short", "-q", "HEAD"]),
+        // Whole, as the short form of one a tag shares its name with is not
+        // its name.
+        look(root).args(["symbolic-ref", "-q", "HEAD"]),
         LOCAL_LIMIT,
     )
     .map_err(|err| format!("git {err}"))?;
-    let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if out.status.success() && !name.is_empty() {
-        Ok(name)
-    } else {
-        Err("it is on a detached HEAD, so there is no branch to start from".to_string())
+    let said = String::from_utf8_lossy(&out.stdout);
+    match said.trim().strip_prefix("refs/heads/") {
+        Some(name) if out.status.success() => Ok(name.to_string()),
+        Some(_) | None => {
+            Err("it is on a detached HEAD, so there is no branch to start from".to_string())
+        }
     }
 }
 

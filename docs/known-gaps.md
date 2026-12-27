@@ -21,7 +21,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
   pick the new one as *Base branch*.
 - **No cap on concurrency across every task.** A task waits only for its place.
 - **Removing a worktree**, unlike *Rename branch…*, holds off no agent.
-- ***New branch here…* updates no submodule**, nor sees files unsaved in a Neovim in a
+- ***New branch here…* and *Pull* update no submodule**, nor sees files unsaved in a Neovim in a
   terminal or on another folder.
 - **No arbitrary commands as tasks.** Only the project's check command.
 - **No plain sessions on the Tasks page.** A card a plain session parks is signalled on the rail.

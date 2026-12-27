@@ -15,7 +15,7 @@ mod remote;
 
 use onehand_core::connector::{Check, Connector, PullRequest, RemoteIssue, SyncListing};
 use onehand_core::git::remote::{
-    fetch_blocking, fetch_from_blocking, is_gone, push_blocking, push_to_blocking,
+    NotPushed, fetch_blocking, fetch_from_blocking, is_gone, push_blocking, push_to_blocking,
 };
 use onehand_core::issues::Snapshot;
 use pulls::{FIELDS, pull_request_at, pull_requests};
@@ -185,12 +185,28 @@ impl Connector for GitHub {
     /// `origin` is not tried twice: there is nothing different to try.
     /// A push the forge turned down, as one behind the branch it would
     /// replace, is its answer whichever way it went, and is not tried again.
-    fn push_blocking(&self, root: &Path, commit: &str, branch: &str) -> Result<(), String> {
-        push_blocking(root, commit, branch).or_else(|over_origin| {
-            if turned_down(&over_origin) {
+    fn push_blocking(
+        &self,
+        root: &Path,
+        commit: &str,
+        branch: &str,
+        limit: Duration,
+        cancel: &AtomicBool,
+    ) -> Result<(), NotPushed> {
+        let began = std::time::Instant::now();
+        push_blocking(root, commit, branch, limit, cancel).or_else(|over_origin| {
+            let https = match another_way(&over_origin) {
+                true => https_origin(root),
+                false => None,
+            };
+            let Some(url) = https else {
                 return Err(over_origin);
-            }
-            over_https_blocking(root, over_origin, commit, branch)
+            };
+            let to = (url.as_str(), GH_SIGN_IN);
+            // Both tries share the one limit.
+            let left = limit.saturating_sub(began.elapsed());
+            push_to_blocking(root, to, commit, branch, left, cancel)
+                .map_err(|over_https| both_ways_pushed(&over_origin, over_https))
         })
     }
 
@@ -468,28 +484,6 @@ fn label_list(labels: &[&str]) -> String {
 /// answered in this long is stuck, not slow.
 const GH_LIMIT: Duration = Duration::from_secs(60);
 
-/// Whether git's complaint about a push is the remote refusing the commit,
-/// rather than never being reached.
-fn turned_down(said: &str) -> bool {
-    said.contains("[rejected]") || said.contains("[remote rejected]")
-}
-
-/// After a push failed over `origin` for `over_origin`, the same again over
-/// HTTPS, signed in by `gh` alone, when `origin` is an ssh remote. An https
-/// `origin` is not tried twice: there is nothing different to try.
-fn over_https_blocking(
-    root: &Path,
-    over_origin: String,
-    commit: &str,
-    branch: &str,
-) -> Result<(), String> {
-    let Some(url) = https_origin(root) else {
-        return Err(over_origin);
-    };
-    push_to_blocking(root, (&url, GH_SIGN_IN), commit, branch)
-        .map_err(|why| both_ways(&over_origin, &why))
-}
-
 /// The credential helper that signs git in as `gh` is.
 const GH_SIGN_IN: &str = "!gh auth git-credential";
 
@@ -501,6 +495,33 @@ fn https_origin(root: &Path) -> Option<String> {
 /// What failed over `origin`, then over HTTPS.
 fn both_ways(over_origin: &str, over_https: &str) -> String {
     format!("{over_origin}, and over HTTPS with gh's sign-in: {over_https}")
+}
+
+/// Whether a push that did not land is worth another way in: only where
+/// GitHub was not reached. A hook here that said no would say it again.
+fn another_way(why: &NotPushed) -> bool {
+    match why {
+        NotPushed::Unreached(_) => true,
+        NotPushed::Behind(_)
+        | NotPushed::TurnedDown(_)
+        | NotPushed::Unsent(_)
+        | NotPushed::OutOfTime(_)
+        | NotPushed::CalledOff => false,
+    }
+}
+
+/// What a push came to over HTTPS, after GitHub was not reached over `origin`:
+/// as it was answered there, with both ways' words where there was no answer.
+fn both_ways_pushed(over_origin: &NotPushed, over_https: NotPushed) -> NotPushed {
+    let both = |why: String| both_ways(&over_origin.to_string(), &why);
+    match over_https {
+        NotPushed::Unreached(why) => NotPushed::Unreached(both(why)),
+        NotPushed::OutOfTime(why) => NotPushed::OutOfTime(both(why)),
+        answered @ (NotPushed::Behind(_)
+        | NotPushed::TurnedDown(_)
+        | NotPushed::Unsent(_)
+        | NotPushed::CalledOff) => answered,
+    }
 }
 
 /// `gh`'s arguments opening a draft pull request from `branch` into `into`,
@@ -634,12 +655,26 @@ mod tests {
         );
     }
 
+    /// Only GitHub not being reached is worth another way in; where neither
+    /// reached it both are said, and an answer from it stands alone.
     #[test]
-    fn a_push_turned_down_is_not_tried_over_https() {
-        assert!(turned_down(
-            "! [rejected] abc -> onehand/x (non-fast-forward)\nfailed to push some refs"
-        ));
-        assert!(!turned_down("Permission denied (publickey)."));
+    fn a_push_is_tried_over_https_only_where_github_was_not_reached() {
+        let lost = |why: &str| NotPushed::Unreached(why.to_string());
+        assert!(another_way(&lost("no key")));
+        for said in [
+            NotPushed::Behind("[rejected]".into()),
+            NotPushed::TurnedDown("[remote rejected]".into()),
+            NotPushed::Unsent("a hook said no".into()),
+            NotPushed::OutOfTime("late".into()),
+            NotPushed::CalledOff,
+        ] {
+            assert!(!another_way(&said), "{said:?}");
+        }
+        let said = both_ways_pushed(&lost("no key"), lost("not signed in"));
+        let both = "no key, and over HTTPS with gh's sign-in: not signed in";
+        assert_eq!(said, lost(both));
+        let behind = NotPushed::Behind("[rejected]".to_string());
+        assert_eq!(both_ways_pushed(&lost("no key"), behind.clone()), behind);
     }
 
     #[test]

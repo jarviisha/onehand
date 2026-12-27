@@ -285,7 +285,7 @@ history, capped (`HISTORY_MAX`).
   worktree task starts); with none, each passes at once and the branch is the result.
   - **A push carries the commit the check passed on** (`verified_at`), never the head; a push with
     nothing verified fails. A retry keeps `verified_at`, and the pull request the last run opened.
-    A push the forge turns down is not tried again over HTTPS.
+    Only a forge that was not reached is tried again over HTTPS.
   - *Pull request* takes the one open on the branch, or opens a draft written from the commits the
     branch adds (those on no other remote branch, oldest first) and the brief: one commit is the
     pull request (subject the title, body the body, as a squash merge keeps it); several are the
