@@ -374,7 +374,7 @@ pub(super) fn branch_rows(session: &Entity<ChatSession>, cx: &App) -> Vec<Row> {
         true => (false, false),
         false => crate::projects::branch_acts(&session.chat().root, cx),
     };
-    let pull = match crate::shell::pull::going(&session.chat().root, cx) {
+    let pull = match crate::shell::pull::stops(&session.chat().root, cx) {
         true => "Stop pulling",
         false => "Pull",
     };

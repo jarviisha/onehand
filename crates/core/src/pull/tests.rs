@@ -96,20 +96,47 @@ fn a_branch_that_went_two_ways_is_left_as_it_is() {
     let _ = std::fs::remove_dir_all(base);
 }
 
-/// A second press stops it, until the branch is being moved.
+/// git failing once it writes leaves files behind: they are said, and what
+/// was edited before is not counted among them.
 #[test]
-fn a_pull_is_stopped_by_a_second_press_while_it_asks() {
-    let mut pulls = Pulls::default();
-    let at = Path::new("/p");
-    let stop = pulls.press(at).unwrap();
-    assert!(pulls.stoppable(at));
-    assert!(pulls.press(at).is_none() && stop.load(Ordering::SeqCst));
-    assert!(!pulls.answered(at), "stopped as the answer came");
-    pulls.over(at);
+fn files_git_left_halfway_are_said() {
+    let (base, here, there) = two("pull-halfway");
+    commit(&there, ".gitattributes", "z filter=broken\n");
+    commit(&there, "a", "1");
+    commit(&there, "z", "1");
+    git(&there, &["push", "-q", "origin", "w"]);
+    let coming = ask(&here).unwrap().unwrap();
+    git(&here, &["config", "filter.broken.smudge", "false"]);
+    git(&here, &["config", "filter.broken.required", "true"]);
+    std::fs::write(here.join("sub/a.txt"), "edited").unwrap();
+    let said = take_blocking(&here, &coming, &[]).unwrap_err();
+    assert!(
+        said.starts_with("git stopped partway and changed "),
+        "{said}"
+    );
+    let left = uncommitted_blocking(&here).unwrap().len() - 1;
+    assert!(said.contains(&format!("changed {left} file")), "{said}");
+    let _ = std::fs::remove_dir_all(base);
+}
 
-    pulls.press(at).unwrap();
-    assert!(pulls.answered(at));
-    assert!(!pulls.stoppable(at) && pulls.press(at).is_none());
-    pulls.over(at);
-    assert!(pulls.press(at).is_some());
+/// One a person's settings have git squash is no pull, and a folder open here
+/// is not taken away.
+#[test]
+fn what_would_mislead_is_refused_or_done_right() {
+    let (base, here, there) = two("pull-odd");
+    git(&here, &["config", "branch.w.mergeOptions", "--squash"]);
+    commit(&there, "a", "1");
+    git(&there, &["push", "-q", "origin", "w"]);
+    let coming = ask(&here).unwrap().unwrap();
+    take_blocking(&here, &coming, &[]).unwrap();
+    assert_eq!(head_blocking(&here), head_blocking(&there));
+    git(&there, &["rm", "-qr", "sub"]);
+    git(&there, &["commit", "-qm", "gone"]);
+    git(&there, &["push", "-q", "origin", "w"]);
+    let sub = here.join("sub");
+    let coming = ask(&sub).unwrap().unwrap();
+    let said = take_blocking(&sub, &coming, &[]).unwrap_err();
+    assert!(said.contains("removed the folder sub"), "{said}");
+    assert!(sub.is_dir());
+    let _ = std::fs::remove_dir_all(base);
 }

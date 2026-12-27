@@ -1,14 +1,14 @@
-//! *Pull* on the branch chip: what `origin` added is asked for and taken by
-//! core (`onehand_core::pull`), the checkout held by `crate::checkouts` while
-//! it moves. What lives here is carrying both off the UI loop and saying how
-//! it went, as it has no form.
+//! *Pull* on the branch chip: what is done next is core's
+//! (`onehand_core::pull::drive`), and who may be at work in the checkout
+//! `crate::checkouts`'s. What lives here is carrying each step off the UI
+//! loop and saying what the drive says.
 
 use super::Shell;
 use super::drafts::here::{neovims, top_off_loop, unsaved};
 use crate::checkouts::change;
-use gpui::{App, AsyncApp, BorrowAppContext as _, Context, Global, Window};
-use onehand_core::base::Stop;
-use onehand_core::pull::{Pulls, ask_blocking, take_blocking};
+use gpui::{App, AsyncApp, BorrowAppContext as _, Context, Global, WeakEntity, Window};
+use onehand_core::pull::drive::{Effect, Input, PullDrive, Say};
+use onehand_core::pull::{ask_blocking, ready_blocking, take_blocking};
 use onehand_ui::Overlays as _;
 use onehand_ui::toast;
 use std::path::Path;
@@ -20,18 +20,18 @@ const PULLING: &str = "commits are being pulled";
 /// How long it goes on before it is said that it does.
 const SAID_AFTER: Duration = Duration::from_secs(1);
 
-/// Every pull under way, whichever window asked.
+/// Every pull under way, whichever window asked: one outlives its window.
 #[derive(Default)]
-struct UnderWay(Pulls);
+struct UnderWay(PullDrive);
 
 impl Global for UnderWay {}
 
-/// Whether a pull in `folder` can be stopped now.
-pub(crate) fn going(folder: &Path, cx: &App) -> bool {
+/// Whether a press of *Pull* in `folder` stops one now.
+pub(crate) fn stops(folder: &Path, cx: &App) -> bool {
     (cx.try_global::<UnderWay>()).is_some_and(|under_way| under_way.0.stoppable(folder))
 }
 
-fn pulls<R>(cx: &mut App, f: impl FnOnce(&mut Pulls) -> R) -> R {
+fn drive<R>(cx: &mut App, f: impl FnOnce(&mut PullDrive) -> R) -> R {
     cx.default_global::<UnderWay>();
     cx.update_global::<UnderWay, _>(|under_way, _| f(&mut under_way.0))
 }
@@ -48,71 +48,95 @@ impl Shell {
         else {
             return;
         };
-        let Some(stop) = pulls(cx, |pulls| pulls.press(&folder)) else {
-            return;
+        let effects = drive(cx, |drive| drive.press(&folder));
+        let shell = cx.weak_entity();
+        let window = window.window_handle();
+        // Once this update is over, as carrying reads every window's shell.
+        cx.defer(move |cx| carry(effects, &shell, window, cx));
+    }
+}
+
+/// Carry out the drive's effects, in order, saying what it says in `window`.
+fn carry(
+    effects: Vec<Effect>,
+    shell: &WeakEntity<Shell>,
+    window: gpui::AnyWindowHandle,
+    cx: &mut App,
+) {
+    for effect in effects {
+        let (folder, stop) = match &effect {
+            Effect::Say(say) => {
+                let toast = match say {
+                    Say::Going(words) => toast::info(words),
+                    Say::Done(words) => toast::success(words),
+                    Say::Failed(why) => toast::failed("Pulling", why),
+                };
+                let _ = window.update(cx, |_, window, cx| window.toast(toast, cx));
+                continue;
+            }
+            Effect::Look { folder, stop }
+            | Effect::Ask { folder, stop }
+            | Effect::Wait { folder, stop }
+            | Effect::Take { folder, stop, .. } => (folder.clone(), stop.clone()),
         };
-        let asked = folder.clone();
-        cx.spawn_in(window, async move |shell, cx| {
-            let done = pull(&folder, &stop, cx).await;
-            AsyncApp::update(cx, |cx| {
-                pulls(cx, |pulls| pulls.over(&folder));
-                // Whoever shows the folder: any file of it may be another.
-                for (_, shell) in crate::windows::live(cx) {
-                    shell.update(cx, |shell, cx| shell.refresh_worktree(cx));
+        let shell = shell.clone();
+        cx.spawn(async move |cx| {
+            let input = step(effect, cx).await;
+            cx.update(|cx| {
+                let moved = matches!(input, Some(Input::Taken(_)));
+                let effects = match input {
+                    Some(input) => drive(cx, |drive| drive.handle(&folder, &stop, input)),
+                    None => Vec::new(),
+                };
+                if moved {
+                    // Whoever shows the folder: any file of it may be another.
+                    for (_, shell) in crate::windows::live(cx) {
+                        shell.update(cx, |shell, cx| shell.refresh_worktree(cx));
+                    }
                 }
-            });
-            let said = match done {
-                Ok(None) => return,
-                Ok(Some(words)) => toast::success(words),
-                Err(why) => toast::failed("Pulling", why),
-            };
-            let _ = shell.update_in(cx, |_, window, cx| window.toast(said, cx));
-        })
-        .detach();
-        cx.spawn_in(window, async move |shell, cx| {
-            cx.background_executor().timer(SAID_AFTER).await;
-            let _ = shell.update_in(cx, |_, window, cx| {
-                if going(&asked, cx) {
-                    window.toast(toast::info("Pulling from origin"), cx);
-                }
+                carry(effects, &shell, window, cx);
+                // The branch chip's menu says what a press does now.
+                let _ = shell.update(cx, |_, cx| cx.notify());
             });
         })
         .detach();
     }
 }
 
-/// Pull in `folder` until `stop`: what to say of it, nothing where the person
-/// stopped it.
-async fn pull(folder: &Path, stop: &Stop, cx: &mut AsyncApp) -> Result<Option<String>, String> {
-    let top = top_off_loop(folder, cx).await;
-    // Taken and let go at once, not to ask origin for nothing.
-    change(
-        folder,
-        PULLING,
-        unsaved(top.clone()),
-        || Ok(()),
-        |(), _| (),
-        cx,
-    )
-    .await?;
-    let asked = {
-        let (folder, stop) = (folder.to_path_buf(), stop.clone());
-        cx.background_executor()
-            .spawn(async move { ask_blocking(&folder, crate::features::connectors(), &stop) })
-            .await
-    };
-    if !cx.update(|cx| pulls(cx, |pulls| pulls.answered(folder))) {
-        return Ok(None);
+/// Do what `effect` asks, and what came of it.
+async fn step(effect: Effect, cx: &mut AsyncApp) -> Option<Input> {
+    match effect {
+        Effect::Say(_) => None,
+        Effect::Wait { .. } => {
+            cx.background_executor().timer(SAID_AFTER).await;
+            Some(Input::Slow)
+        }
+        Effect::Ask { folder, stop } => {
+            let ask = move || ask_blocking(&folder, crate::features::connectors(), &stop);
+            Some(Input::Asked(
+                cx.background_executor().spawn(async move { ask() }).await,
+            ))
+        }
+        // Taken and let go at once, not to ask origin for nothing.
+        Effect::Look { folder, .. } => {
+            let top = top_off_loop(&folder, cx).await;
+            let neovims = cx.update(|cx| neovims(cx));
+            let at = folder.clone();
+            let look = move || ready_blocking(&at, &neovims);
+            Some(Input::Free(
+                change(&folder, PULLING, unsaved(top), look, |(), _| (), cx).await,
+            ))
+        }
+        Effect::Take { folder, coming, .. } => {
+            let top = top_off_loop(&folder, cx).await;
+            let neovims = cx.update(|cx| neovims(cx));
+            let at = folder.clone();
+            let take = move || take_blocking(&at, &coming, &neovims);
+            Some(Input::Taken(
+                change(&folder, PULLING, unsaved(top), take, |(), _| (), cx).await,
+            ))
+        }
     }
-    let Some(coming) = asked? else {
-        return Ok(Some("Already up to date with origin".to_string()));
-    };
-    let said = coming.said();
-    let neovims = cx.update(|cx| neovims(cx));
-    let at = folder.to_path_buf();
-    let take = move || take_blocking(&at, &coming, &neovims);
-    change(folder, PULLING, unsaved(top), take, |(), _| (), cx).await?;
-    Ok(Some(said))
 }
 
 #[cfg(test)]

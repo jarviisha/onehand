@@ -238,14 +238,15 @@ pub(crate) fn switch_to_new_blocking(
 /// **Work not committed is git's to refuse, whole, and never to move**: with
 /// a stash of its own, as a person may have set, git leaves a file it cannot
 /// put back in conflict. A file git ignores here and `commit` tracks refuses
-/// too, where by itself git writes over it.
+/// too, where by itself git writes over it. One that fails once git writes
+/// files, over a filter or out of time, leaves those it wrote.
 pub(crate) fn forward_blocking(dir: &Path, commit: &str) -> Result<(), String> {
     let mut merge = act(dir);
     merge
-        .args(["merge", "--quiet", "--ff-only", "--no-autostash"])
-        .args(["--no-overwrite-ignore", commit]);
+        .args(["merge", "--quiet", "--ff-only", "--no-squash"])
+        .args(["--no-autostash", "--no-overwrite-ignore", commit]);
     let said = match output_within(&mut merge, ADD_LIMIT) {
-        Ok(out) if out.status.success() => return Ok(()),
+        Ok(out) if out.status.success() => "git left the branch where it was".to_string(),
         Ok(out) => git_message(&out.stderr),
         Err(err) => format!("git merge {err}"),
     };

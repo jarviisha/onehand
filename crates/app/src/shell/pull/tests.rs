@@ -1,7 +1,7 @@
 //! *Pull* in a real window, against an `origin` another checkout added to.
 
 use super::super::drafts::tests::until;
-use super::going;
+use super::{UnderWay, stops};
 use crate::shell::rig::{folder, git, nowhere, repo_on_a_branch, shell, shown_session};
 use gpui::{TestAppContext, VisualTestContext};
 use onehand_core::chat::drive::{Code, Origin};
@@ -30,8 +30,10 @@ fn what_origin_added_is_brought_once_nobody_works_there(cx: &mut TestAppContext)
     });
     let press = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| shell.update(cx, |shell, cx| shell.pull(window, cx)));
-        assert!(cx.update(|_, cx| going(&repo, cx)));
-        until(cx, |cx| cx.update(|_, cx| !going(&repo, cx)));
+        assert!(cx.update(|_, cx| stops(&repo, cx)));
+        until(cx, |cx| {
+            cx.update(|_, cx| !cx.global::<UnderWay>().0.under_way(&repo))
+        });
         cx.run_until_parked();
     };
     press(cx);
