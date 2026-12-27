@@ -80,13 +80,13 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 
 Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs`, `crates/app/src/chat/pane/worker_band.rs`, `crates/core/src/chat/model/background.rs`
 
-- Left to right: the name; the dots menu; a spacer; *Compact* or *Detailed* (`Ctrl+T`; in a
-  narrow pane a row of the menu); the conversation's issue (*#42*, to the Workbench); *N in
-  background*; past conversations; *Close session*.
-- The dots menu: *Rename…*, *Export as Markdown…*; *Resume in this session…* and *New
-  conversation*, refused mid-turn and while a run works there; *Restart the agent* and *Switch
-  agent…*, refused while a run works there, a switch on a host too; *Delete conversation*, refused
-  until the first turn ends; on a host's session *End on <host>…* after it.
+- Left to right: the name; the dots menu; a spacer; the conversation's issue (*#42*, to the
+  Workbench); *N in background*; past conversations; *Close session*.
+- The dots menu: *Rename…*, *Export as Markdown…*, *Switch to Detailed* or *Compact*
+  (`Ctrl+T`); *Resume in this session…* and *New conversation*, refused mid-turn
+  and while a run works there; *Restart the agent* and *Switch agent…*, refused while a run works
+  there, a switch on a host too; *Delete conversation*, refused until the first turn ends; on a
+  host's session *End on <host>…* after it.
 - *N in background*, only while the agent has background work: each item's name, kind and age, a
   row stopping that item and never the turn; 12, then *N more*. When one ends the transcript keeps
   *Background work finished after 2m 14s: npm test*, an error, or *interrupted*.

@@ -501,9 +501,6 @@ impl ChatPane {
         // the list has measured itself, which is not a narrow panel.
         let list_w = list_state.viewport_bounds().size.width;
         let narrow = list_w > px(0.) && list_w < NARROW_PANEL.to_pixels(window.rem_size());
-        if list_w > px(0.) {
-            self.width = Some(gpui::rems(list_w / window.rem_size()));
-        }
         let room = transcript::Room::new(well, narrow);
         // The stack's own width, the panel less the overlay's gutters and
         // capped at its column, is what the strip under the card splits by.

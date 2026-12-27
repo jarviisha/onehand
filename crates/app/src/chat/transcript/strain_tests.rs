@@ -35,7 +35,7 @@ pub(super) fn pane<'a>(
     (shell, events, cx)
 }
 
-/// Read every conversation in `view`, as the header's switch does.
+/// Read every conversation in `view`, as its menu does.
 pub(super) fn read_in(view: TranscriptView, cx: &mut VisualTestContext) {
     cx.update(|window, cx| crate::saves::set_transcript(view, window, cx));
     cx.run_until_parked();

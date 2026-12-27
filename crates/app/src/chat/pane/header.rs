@@ -29,11 +29,6 @@ use std::path::PathBuf;
 /// trade taken on purpose: a name cut to two characters names nothing, while a
 /// panel this narrow has already stopped being a place a conversation is read.
 const HEADER_NAME_MIN: Rems = rems(8.);
-/// The narrowest pane whose header holds the switch between the two views
-/// beside the name, an issue's mark and the count of background work; and
-/// beside what a worker's header says of its lead as well.
-const VIEWS_MIN: Rems = rems(38.);
-const VIEWS_MIN_WORKER: Rems = rems(46.);
 /// The dot on a toggle saying something is alive behind a closed region:
 /// small enough to sit on the glyph's corner without covering it.
 pub(crate) const LIVE_DOT: Rems = rems(0.375);
@@ -115,12 +110,6 @@ impl ChatPane {
         // does not exist yet.
         let live = chat.is_some();
         let standing = self.worker_standing(cx);
-        let least = match standing.is_some() {
-            true => VIEWS_MIN_WORKER,
-            false => VIEWS_MIN,
-        };
-        let views = self.width.is_none_or(|width| width.0 >= least.0);
-
         // **A strip, at a fixed height rather than one the tallest control
         // happens to make.** It is the one row that never scrolls, so it is
         // the edge every other measurement in the panel is taken from -- and
@@ -170,25 +159,9 @@ impl ChatPane {
                     .flex_initial()
                     .min_w(HEADER_NAME_MIN)
                     .debug_selector(|| "header-name".into())
-                    .child(self.title_control(title, stays, run, archive, !views, cx)),
+                    .child(self.title_control(title, stays, run, archive, cx)),
             )
             .child(div().flex_1())
-            // How the conversation is read, the furthest in: it is about the
-            // words under it. Where there is no room its row in the menu
-            // stands for it.
-            .when(live && views, |header| {
-                header.child(
-                    div()
-                        .flex_none()
-                        .debug_selector(|| "header-views".into())
-                        .child(crate::controls::transcript_views(
-                            "transcript-view",
-                            onehand_ui::ControlSize::Short,
-                            true,
-                            cx,
-                        )),
-                )
-            })
             // The issue its conversation holds, first beside the name: what
             // the session is for.
             .children(self.issue_mark(cx))
@@ -372,8 +345,6 @@ impl ChatPane {
         stays: bool,
         run: bool,
         archive: Option<PathBuf>,
-        // Whether the switch between the views is in the menu.
-        views: bool,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let live = self.active_chat(cx).is_some();
@@ -419,7 +390,7 @@ impl ChatPane {
         let project = project.map(|project| project.facts);
         let this = cx.entity();
         let session = self.session();
-        let view = views.then(|| crate::state::Shared::global(cx).settings.transcript.other());
+        let view = crate::state::Shared::global(cx).settings.transcript.other();
         // A host's session is ended there, which closing it here is not.
         let on_host = self
             .active_conversation()
@@ -430,12 +401,12 @@ impl ChatPane {
         // so one row keeps one kind of control. The menu goes through the
         // below-anchored builder, so the popup lands under the dots that were
         // pressed.
-        let trigger = strip_control("conversation-menu", Icon::EllipsisVertical, false, cx).named(
-            match project.is_some() {
+        let trigger = strip_control("conversation-menu", Icon::EllipsisVertical, false, cx)
+            .debug_selector(|| "conversation-menu".into())
+            .named(match project.is_some() {
                 true => "Everything done to this project",
                 false => "Everything done to this conversation",
-            },
-        );
+            });
         let row = div().h_flex().items_center().gap_1().min_w_0().child(name);
 
         // Two names as well as two keys: the project page's menu and a
@@ -467,18 +438,17 @@ impl ChatPane {
                             export.update(cx, |pane: &mut Self, cx| pane.export(window, cx));
                         },
                     ))
-                    .when_some(view, |menu, view| {
-                        menu.item(
-                            crate::controls::menu_command(
-                                format!("Switch to {}", view.label()),
-                                Box::new(crate::shell::SwitchTranscript),
-                                "Shell",
-                            )
-                            .on_click(move |_, window, cx| {
-                                crate::saves::set_transcript(view, window, cx)
-                            }),
+                    // How the conversation is read, by the view a press goes to.
+                    .item(
+                        crate::controls::menu_command(
+                            format!("Switch to {}", view.label()),
+                            Box::new(crate::shell::SwitchTranscript),
+                            "Shell",
                         )
-                    })
+                        .on_click(move |_, window, cx| {
+                            crate::saves::set_transcript(view, window, cx)
+                        }),
+                    )
                     .separator()
                     .item(
                         // Named for what it does *to this session*, because the
