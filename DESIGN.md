@@ -143,6 +143,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
   as does what a subagent says in its float.
 - **A centred reading column**, narrowed on small panels; what is wider scrolls inside its well.
   The scrollbar runs on the panel's edge down to the composer.
+- **A mark per prompt in the left margin**: the one read is longer, a failed turn's in danger ink.
 - **One turn, many blocks**: prose, thoughts, plans, activity clusters (tools only), commands,
   diffs, a subagent's line, answered permissions and questions (a line each, a run of them sharing
   one hairline edge), notices (a remark is a divider: words centred between two hairlines),

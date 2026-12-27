@@ -1,8 +1,8 @@
 use super::{
-    CloseSession, FocusComposer, NewSession, NextSession, OpenNeovim, OpenSettings, PrevSession,
-    RestartSession, RunWorkflow, SaveFile, ShowBoard, ShowSchedules, ShowTasks, SwitchTranscript,
-    ToggleMarkdown, ToggleMaximize, ToggleRail, ToggleTerminal, ToggleWorkbench,
-    ToggleWorkbenchVisibility, ZoomIn, ZoomOut, ZoomReset,
+    CloseSession, FocusComposer, NewSession, NextPrompt, NextSession, OpenNeovim, OpenSettings,
+    PrevSession, PreviousPrompt, RestartSession, RunWorkflow, SaveFile, ShowBoard, ShowSchedules,
+    ShowTasks, SwitchTranscript, ToggleMarkdown, ToggleMaximize, ToggleRail, ToggleTerminal,
+    ToggleWorkbench, ToggleWorkbenchVisibility, ZoomIn, ZoomOut, ZoomReset,
 };
 use super::{FocusedPanel, SelectSession, Shell, ZoomStep};
 use crate::state::Shared;
@@ -118,6 +118,14 @@ impl Render for Shell {
                     crate::saves::set_transcript(other, window, cx);
                 }),
             )
+            .on_action(cx.listener(|shell: &mut Self, _: &PreviousPrompt, _, cx| {
+                shell.chat.update(cx, |pane, cx| pane.step_prompt(true, cx));
+            }))
+            .on_action(cx.listener(|shell: &mut Self, _: &NextPrompt, _, cx| {
+                shell
+                    .chat
+                    .update(cx, |pane, cx| pane.step_prompt(false, cx));
+            }))
             .on_action(
                 cx.listener(|shell: &mut Self, _: &ToggleTerminal, window, cx| {
                     shell.show_terminal(window, cx);

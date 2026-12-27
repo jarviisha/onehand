@@ -20,6 +20,7 @@ mod items;
 mod meta;
 mod permissions;
 mod persist;
+mod prompts;
 mod subagent;
 mod switch;
 mod turn;
@@ -38,6 +39,7 @@ pub use meta::{
     KeptSettings, Selector, SelectorChoice, MODE_SELECTOR, PERMISSIONS_SELECTOR, PLAN_SELECTOR,
 };
 pub use permissions::Permissions;
+pub use prompts::PromptPlace;
 pub use subagent::{Standing, SubagentItem, SubagentState};
 pub use turn::{draft_blocker, CardAbout, QueuedPrompt, SubmitBlock, TurnActivity};
 
