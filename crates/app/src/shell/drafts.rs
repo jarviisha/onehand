@@ -11,7 +11,7 @@ use onehand_core::workspace::{self};
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
-mod here;
+pub(in crate::shell) mod here;
 
 /// What *Rename branch* does to its checkout, as whoever meets it is told.
 const RENAMING: &str = "the branch is being renamed";
@@ -609,4 +609,4 @@ impl Shell {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::shell) mod tests;

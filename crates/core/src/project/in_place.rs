@@ -191,19 +191,25 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
             "A session here is on issue #{number}: finish work on the issue first"
         ));
     }
-    // Asked last: it goes on taking keys meanwhile.
+    unsaved_in_neovim_blocking(&place.neovims, &top)
+}
+
+/// Refuse while a file of the checkout at `top` is edited and not saved in
+/// one of `neovims`. Asked last of what may refuse a change there: each goes
+/// on taking keys meanwhile.
+pub(crate) fn unsaved_in_neovim_blocking(neovims: &[Neovim], top: &Path) -> Result<(), String> {
     let mut unsaved = 0;
-    for neovim in &place.neovims {
+    for neovim in neovims {
         // One opened elsewhere is not asked: it could keep this waiting on
         // something that has nothing to do with it.
-        if under_blocking(&top, &neovim.folder)?.is_some() {
+        if under_blocking(top, &neovim.folder)?.is_some() {
             for file in neovim.unsaved_blocking()? {
                 // Where it is to be written: through a link where the file
                 // is one, and the file may be a new one.
                 let file = std::fs::canonicalize(&file).unwrap_or(file);
                 let at = file.ancestors().skip(1).find(|at| at.is_dir());
                 unsaved += usize::from(match at {
-                    Some(at) => under_blocking(&top, at)?.is_some(),
+                    Some(at) => under_blocking(top, at)?.is_some(),
                     None => false,
                 });
             }

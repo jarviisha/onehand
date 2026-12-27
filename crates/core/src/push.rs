@@ -26,7 +26,7 @@ pub mod drive;
 /// How many commits are listed; the count is of all of them.
 pub const COMMITS_SHOWN: usize = 50;
 
-const COMMITS: Noun = Noun::new("commit", "commits");
+pub(crate) const COMMITS: Noun = Noun::new("commit", "commits");
 
 /// A commit that would go.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -186,7 +186,7 @@ pub fn read_plan_blocking(
 }
 
 /// How many commits `range` holds.
-fn count(folder: &Path, range: &[&str]) -> Result<usize, String> {
+pub(crate) fn count(folder: &Path, range: &[&str]) -> Result<usize, String> {
     let said = read_blocking(folder, &[&["rev-list", "--count"], range, &["--"]].concat())?;
     (said.parse()).map_err(|err| format!("git printed an unreadable count: {err}"))
 }

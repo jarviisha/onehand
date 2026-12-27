@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Run the loop until `done`, letting what runs off the UI thread land.
-pub(super) fn until(
+pub(in crate::shell) fn until(
     cx: &mut VisualTestContext,
     mut done: impl FnMut(&mut VisualTestContext) -> bool,
 ) {
