@@ -20,7 +20,8 @@ fn rested(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     for _ in 0..200 {
         cx.run_until_parked();
         let going = cx.update(|_, cx| {
-            (shell.read(cx).push_form()).is_some_and(|form| form.reading() || form.sending())
+            (shell.read(cx).push_form())
+                .is_some_and(|form| form.reading() || form.sending() || form.opening())
         });
         if !going {
             return;
@@ -80,5 +81,56 @@ fn what_the_form_shows_is_sent_by_its_button(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.update(|_, cx| shell.read(cx).push_form().is_none()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Ticked, the draft's fields come begun from the commits, and the form holds
+/// at the narrowest with them; with nothing left to send it opens it alone.
+#[gpui::test]
+fn a_draft_is_offered_with_its_words(cx: &mut TestAppContext) {
+    use onehand_core::connector::Connector;
+    use onehand_core::connector::fake::Fake;
+    static FORGE: Fake = Fake::SERVING;
+    static FORGES: [&dyn Connector; 1] = [&FORGE];
+    let dir = folder("push-draft");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![nowhere()]);
+    let repo = repo_on_a_branch(&dir, true);
+    let at = repo.clone();
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.push_forges = &FORGES;
+            shell.open_root(at, window, cx)
+        })
+    });
+    let (_, _events, _requests) = shown_session(&shell, repo, nowhere(), cx);
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.begin_push(window, cx)));
+    rested(&shell, cx);
+    super::super::drafts::tests::until(cx, |cx| {
+        cx.update(|_, cx| (shell.read(cx).push_form()).unwrap().standing().is_some())
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("push-draft").is_none(), "off until ticked");
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            assert_eq!(shell.push_title.value(cx).to_string(), "mine");
+            shell.want_pull_request(true, window, cx)
+        })
+    });
+    for wide in [420., 1400.] {
+        cx.simulate_resize(size(px(wide), px(900.)));
+        cx.run_until_parked();
+        let draft = cx.debug_bounds("push-draft").expect("its fields");
+        assert!(
+            draft.left() >= px(0.) && draft.right() <= px(wide),
+            "{draft:?}"
+        );
+    }
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.push_title.set_value("", window, cx);
+            let form = shell.push_form().unwrap();
+            assert!(form.wanted() && form.refuses("").is_some());
+        })
+    });
     let _ = std::fs::remove_dir_all(dir);
 }

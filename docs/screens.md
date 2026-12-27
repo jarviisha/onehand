@@ -301,7 +301,8 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   the branch, its address, *Goes straight to <branch>* for the base branch, the commits that go (50,
   then how many more) and how many files stay. *Push* sends the newest listed, not one made since;
   a toast says what landed. Refused, never forced, while `origin` has commits the branch lacks. An
-  agent may go on working. *Stop* ends it, and `origin` is read to say whether it has it.
+  agent may go on working. Under them, on a forge: *Updates #<n>, <title>*, or *Open a draft pull
+  request into <branch>*, off until ticked, its title and text begun from the commits. *Stop* ends it, and `origin` is read to say whether it has it.
   `crates/core/src/push.rs`
 - *Pull*, under it: what `origin` added to the branch, brought here, and *Stop pulling* while `origin`
   is asked. Refused while an agent or task works there, a file is unsaved, one not committed is in its
