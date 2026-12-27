@@ -170,6 +170,7 @@ impl Shell {
                                 }
                             }
                             P::RenameBranch => shell.begin_branch_rename(window, cx),
+                            P::Push => shell.begin_push(window, cx),
                             P::CopyPath => shell.copy_root_path(root_idx, window, cx),
                             P::Settings => shell.project_settings_of(root_idx, window, cx),
                             P::RefreshGit => shell.refresh_git(cx),
@@ -523,6 +524,8 @@ impl Shell {
             column_draft: None,
             start_task_draft: None,
             link_pull_draft: None,
+            push: Default::default(),
+            push_focus: cx.focus_handle(),
             route_suggestions: HashMap::new(),
             offload_locks: HashMap::new(),
             dialog_return: None,

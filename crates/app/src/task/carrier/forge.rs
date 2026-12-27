@@ -71,7 +71,17 @@ fn call(id: &str, cx: &mut App, call: impl FnOnce(Forge) -> Input + Send + 'stat
 /// Push `commit` as the run's branch.
 pub(super) fn push(id: &str, commit: String, cx: &mut App) {
     call(id, cx, move |f| {
-        Input::Pushed(f.connector.push_blocking(&f.dir, &commit, &f.branch))
+        // Once begun it is let land: a run said to be stopped has nothing of
+        // it still going up.
+        let never = std::sync::atomic::AtomicBool::new(false);
+        let pushed = f.connector.push_blocking(
+            &f.dir,
+            &commit,
+            &f.branch,
+            onehand_core::git::remote::RUN_PUSH_LIMIT,
+            &never,
+        );
+        Input::Pushed(pushed.map_err(|why| why.to_string()))
     });
 }
 

@@ -14,10 +14,10 @@
 
 use super::bar;
 use gpui::{
-    AnyElement, App, Bounds, Div, ElementId, Hitbox, HitboxBehavior, InteractiveElement as _,
-    IntoElement, OngoingScroll, Overflow, ParentElement as _, Pixels, PointRefinement,
-    Refineable as _, ScrollHandle, ScrollWheelEvent, Stateful, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, canvas, div, px,
+    AnyElement, App, Bounds, DefiniteLength, Div, ElementId, Hitbox, HitboxBehavior,
+    InteractiveElement as _, IntoElement, Length, OngoingScroll, Overflow, ParentElement as _,
+    Pixels, PointRefinement, Refineable as _, ScrollHandle, ScrollWheelEvent, Stateful,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div, px,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -66,7 +66,7 @@ pub(super) fn content_id() -> ElementId {
 /// `content`, the caller's box with `style` its own, scrolling down with its
 /// bar.
 fn scrolls(
-    content: Stateful<Div>,
+    mut content: Stateful<Div>,
     style: StyleRefinement,
     window: &mut Window,
     cx: &mut App,
@@ -83,7 +83,10 @@ fn scrolls(
         })
         .read(cx)
         .clone();
-    let area = div()
+    // The most the caller's box may stand is the area's, not its content's:
+    // held to it, the content would have nothing left to scroll.
+    content.style().max_size.height = None;
+    let mut area = div()
         .id((id.clone(), "area"))
         .size_full()
         .track_scroll(&handle)
@@ -91,6 +94,10 @@ fn scrolls(
         // Else a sideways swipe would scroll it down.
         .restrict_scroll_to_axis()
         .child(content.flex_none().h_auto().min_h_full());
+    // A share of the parent holds the root alone, which the area fills.
+    if let Some(Length::Definite(DefiniteLength::Absolute(_))) = style.max_size.height {
+        area.style().max_size.height = style.max_size.height;
+    }
     let mut root = div().id(id.clone()).size_full();
     root.style().refine(&root_style(&style));
     root.relative()

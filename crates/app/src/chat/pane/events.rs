@@ -38,6 +38,9 @@ pub enum ProjectAction {
     /// the reason above and by the same fact: a project with no status from the
     /// last sweep has no branch to rename.
     RenameBranch,
+    /// Push the branch checked out in the folder on screen, asked about
+    /// first. Offered where a session of it runs here and no run drives it.
+    Push,
     CopyPath,
     RefreshGit,
     /// Open Settings on its Projects page, on this project.

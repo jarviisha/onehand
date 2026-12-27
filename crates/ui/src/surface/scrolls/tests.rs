@@ -31,6 +31,8 @@ enum Case {
     AutoHeight,
     /// Held under the parent's most, scrolling the rest.
     MaxHeight,
+    /// Held under a most of its own, scrolling the rest.
+    OwnMost,
     /// A flex item given way to its siblings.
     FlexItem,
     /// Its own padding inside the bar's reach.
@@ -82,6 +84,19 @@ impl Render for View {
                                 .child(row("last", 50.)),
                         )),
                     ),
+                )
+                .child(row("footer", 10.))
+                .into_any_element(),
+            Case::OwnMost => div()
+                .v_flex()
+                .w(px(200.))
+                .child(
+                    div().child(scrolling(
+                        div()
+                            .max_h(px(100.))
+                            .child(plain(100.))
+                            .child(row("last", 50.)),
+                    )),
                 )
                 .child(row("footer", 10.))
                 .into_any_element(),
@@ -232,4 +247,13 @@ fn it_keeps_the_wheel_even_at_its_end(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let (_, outer) = alike(cx, Case::Nested, &[-40., -200., -40.]);
     assert_eq!(outer, px(0.), "what holds it never moves");
+}
+
+/// The most a box is given of its own holds it and not what it scrolls.
+#[gpui::test]
+fn a_box_with_a_most_of_its_own_scrolls_the_rest(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let (all, _) = seen(cx, Case::OwnMost, &[-500.]);
+    assert_eq!(all[2].unwrap().top(), px(100.), "held under it");
+    assert_eq!(all[4].unwrap().top(), px(50.), "to the end of its content");
 }

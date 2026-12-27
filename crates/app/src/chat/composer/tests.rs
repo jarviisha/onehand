@@ -220,7 +220,12 @@ fn the_branch_menu_offers_a_new_branch_where_the_folder_takes_one(cx: &mut gpui:
                 .collect()
         })
     };
-    let own = ["Rename branch…", "New worktree…", "Refresh Git status"];
+    let own = [
+        "Rename branch…",
+        "Push…",
+        "New worktree…",
+        "Refresh Git status",
+    ];
     assert_eq!(labels("/r", cx), own);
     let there = labels("/r-x", cx);
     assert_eq!(there[1], "New branch here…");
