@@ -74,10 +74,6 @@ pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Ma
     ready_blocking(place, &branch)?;
     let folder = &place.folder;
     let top = top_of(folder)?;
-    let has = |commit: &str, under: &str| {
-        read_blocking(&top, &["ls-tree", "-d", "--name-only", commit, "--", under])
-            .map(|found| !found.is_empty())
-    };
     let mut folders = Vec::new();
     let others = place.folders.iter().filter(|at| *at != folder);
     for at in std::iter::once(folder).chain(others) {
@@ -87,7 +83,7 @@ pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Ma
         // git removes a folder the base does not have, whoever works in it;
         // one it does not track stays as it is.
         let under = under.to_string_lossy();
-        if !under.is_empty() && has("HEAD", &under)? && !has(&start.commit, &under)? {
+        if loses_blocking(&top, &under, &start.commit)? {
             let whose = match at == folder {
                 true => "the project",
                 false => "a project here",
@@ -115,6 +111,16 @@ pub fn switch_blocking(place: &Place, branch: String, start: Point) -> Result<Ma
     })
 }
 
+/// Whether the folder `under` the checkout at `top` is in the commit checked
+/// out and not in `commit`, so git would remove it. Blocking.
+pub(crate) fn loses_blocking(top: &Path, under: &str, commit: &str) -> Result<bool, String> {
+    let has = |commit: &str| {
+        read_blocking(top, &["ls-tree", "-d", "--name-only", commit, "--", under])
+            .map(|found| !found.is_empty())
+    };
+    Ok(!under.is_empty() && has("HEAD")? && !has(commit)?)
+}
+
 /// Why no new branch is checked out over `n` files of the checkout edited in
 /// the Workbench's editor and not saved, which git knows nothing of: the one
 /// thing asked here that only a front end sees.
@@ -136,7 +142,7 @@ fn unsaved_refuses(n: usize, by: &str) -> Option<String> {
 
 /// Where `folder` is in the checkout at `top`, both read as git does; none
 /// for one elsewhere, gone, or in another checkout that stands inside this.
-fn under_blocking(top: &Path, folder: &Path) -> Result<Option<PathBuf>, String> {
+pub(crate) fn under_blocking(top: &Path, folder: &Path) -> Result<Option<PathBuf>, String> {
     let Ok(real) = std::fs::canonicalize(folder) else {
         return Ok(None);
     };
@@ -191,19 +197,25 @@ fn ready_blocking(place: &Place, branch: &str) -> Result<(), String> {
             "A session here is on issue #{number}: finish work on the issue first"
         ));
     }
-    // Asked last: it goes on taking keys meanwhile.
+    unsaved_in_neovim_blocking(&place.neovims, &top)
+}
+
+/// Refuse while a file of the checkout at `top` is edited and not saved in
+/// one of `neovims`. Asked last of what may refuse a change there: each goes
+/// on taking keys meanwhile.
+pub(crate) fn unsaved_in_neovim_blocking(neovims: &[Neovim], top: &Path) -> Result<(), String> {
     let mut unsaved = 0;
-    for neovim in &place.neovims {
+    for neovim in neovims {
         // One opened elsewhere is not asked: it could keep this waiting on
         // something that has nothing to do with it.
-        if under_blocking(&top, &neovim.folder)?.is_some() {
+        if under_blocking(top, &neovim.folder)?.is_some() {
             for file in neovim.unsaved_blocking()? {
                 // Where it is to be written: through a link where the file
                 // is one, and the file may be a new one.
                 let file = std::fs::canonicalize(&file).unwrap_or(file);
                 let at = file.ancestors().skip(1).find(|at| at.is_dir());
                 unsaved += usize::from(match at {
-                    Some(at) => under_blocking(&top, at)?.is_some(),
+                    Some(at) => under_blocking(top, at)?.is_some(),
                     None => false,
                 });
             }

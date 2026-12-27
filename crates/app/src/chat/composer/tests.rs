@@ -223,6 +223,7 @@ fn the_branch_menu_offers_a_new_branch_where_the_folder_takes_one(cx: &mut gpui:
     let own = [
         "Rename branch…",
         "Push…",
+        "Pull",
         "New worktree…",
         "Refresh Git status",
     ];

@@ -41,6 +41,9 @@ pub enum ProjectAction {
     /// Push the branch checked out in the folder on screen, asked about
     /// first. Offered where a session of it runs here and no run drives it.
     Push,
+    /// Bring what `origin` added to that branch here, or stop bringing it.
+    /// Offered where *Push…* is.
+    Pull,
     CopyPath,
     RefreshGit,
     /// Open Settings on its Projects page, on this project.

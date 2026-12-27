@@ -17,6 +17,14 @@ use std::path::{Path, PathBuf};
 /// What it does to its checkout, as whoever meets it is told.
 const MAKING: &str = "a new branch is being checked out";
 
+/// Every Neovim running here, in any window. From inside no shell's own
+/// update, as it reads them all.
+pub(in crate::shell) fn neovims(cx: &App) -> Vec<onehand_core::editor::neovim::Neovim> {
+    (crate::windows::live(cx).iter())
+        .flat_map(|(_, shell)| shell.read(cx).workbench.read(cx).neovims(cx))
+        .collect()
+}
+
 /// The worktree at `folder`, as core is asked about it, with the folders and
 /// the issues of every project kept here, and the Neovims of every window.
 /// From inside no shell's own update, as it reads them all.
@@ -28,9 +36,7 @@ fn place(folder: &Path, cx: &App) -> Place {
             .folders_here()
             .cloned()
             .collect(),
-        neovims: (crate::windows::live(cx).iter())
-            .flat_map(|(_, shell)| shell.read(cx).workbench.read(cx).neovims(cx))
-            .collect(),
+        neovims: neovims(cx),
         issues: (Shared::global(cx).projects.iter())
             .filter_map(|project| Some(onehand_core::board::local(project).ok()?.1))
             .collect(),
@@ -139,7 +145,7 @@ impl Shell {
 }
 
 /// The top of the checkout `folder` is in, read off the UI loop.
-async fn top_off_loop(folder: &Path, cx: &gpui::AsyncApp) -> PathBuf {
+pub(in crate::shell) async fn top_off_loop(folder: &Path, cx: &gpui::AsyncApp) -> PathBuf {
     let folder = folder.to_path_buf();
     cx.background_executor()
         .spawn(async move { top_blocking(&folder) })
@@ -148,7 +154,7 @@ async fn top_off_loop(folder: &Path, cx: &gpui::AsyncApp) -> PathBuf {
 
 /// Why the checkout at `top` cannot be taken over what is edited there and not
 /// saved, in any window: a Neovim's is asked of it by core.
-fn unsaved(top: PathBuf) -> impl Fn(&App) -> Option<String> {
+pub(in crate::shell) fn unsaved(top: PathBuf) -> impl Fn(&App) -> Option<String> {
     move |cx| in_place::edited_refuses(crate::shell::cleanup::open_anywhere(&top, cx).unsaved)
 }
 

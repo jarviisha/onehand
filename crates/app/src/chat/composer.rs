@@ -180,6 +180,8 @@ pub enum BranchAct {
     Here,
     /// Put it on `origin`, asked about first.
     Push,
+    /// Bring what `origin` added to it here, or stop that.
+    Pull,
     Worktree,
     Refresh,
 }

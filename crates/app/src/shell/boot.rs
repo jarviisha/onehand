@@ -171,6 +171,7 @@ impl Shell {
                             }
                             P::RenameBranch => shell.begin_branch_rename(window, cx),
                             P::Push => shell.begin_push(window, cx),
+                            P::Pull => shell.pull(window, cx),
                             P::CopyPath => shell.copy_root_path(root_idx, window, cx),
                             P::Settings => shell.project_settings_of(root_idx, window, cx),
                             P::RefreshGit => shell.refresh_git(cx),

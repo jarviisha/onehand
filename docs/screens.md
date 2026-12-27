@@ -303,6 +303,9 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   a toast says what landed. Refused, never forced, while `origin` has commits the branch lacks. An
   agent may go on working. *Stop* ends it, and `origin` is read to say whether it has it.
   `crates/core/src/push.rs`
+- *Pull*, under it: what `origin` added to the branch, brought here, and *Stop pulling* while `origin`
+  is asked. Refused while an agent or task works there, a file is unsaved, one not committed is in its
+  way, or both sides have commits of their own. A toast says how it went. `crates/core/src/pull.rs`
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last
