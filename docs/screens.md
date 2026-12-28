@@ -1,7 +1,7 @@
 # Screens
 
-What each region of the window holds and in what order, what opens what and where a
-key or a second press goes back to. It binds at the level written here, as `DESIGN.md` does. The
+What each region of the window holds, in what order, what opens what and where a
+key or second press goes back to. It binds at the level written here, as `DESIGN.md` does. The
 look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own document's.
 
 ## Title bar
@@ -114,8 +114,8 @@ Code: `crates/app/src/chat/pane/marks.rs`, `crates/app/src/chat/pane/prompt_list
   puts it at the top.
 - `Ctrl+P`, *Go to a prompt…* in the dots menu or the arrow where marks are cut lists the
   prompts, at the one read: type to narrow, `Enter` goes.
-- *Show earlier messages*, over the first one and first in that list while more are on disk, reads
-  some 2,000 items before, from the start of a turn; what is read stays.
+- *Show earlier messages*, over the first one and first in that list, reads some 2,000 more items
+  from disk, from the start of a turn.
 - *Fork from here* only for an agent that says it forks; absent on the first prompt and after a turn
   that did not end on an answer whose id is kept (a tool step, an interruption, a failure).
 - A fork opens beside the original, named *Fork: <title>*, the prompt's
@@ -147,30 +147,30 @@ Code: `crates/app/src/chat/pane/step_strip.rs`, `crates/app/src/task/approval.rs
 Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crates/app/src/chat/pane/turns.rs`, `crates/core/src/completion.rs`, `crates/core/src/chat/drive.rs`
 
 - Its row: the field, `+`, *Fast*, model, effort, the workers' and subagents' chips, then *Send*,
-  or *Stop* and *Queue* over a draft. Under it the branch, then the context and limit meters (absent
-  for an agent that reports neither), *Switch agent…* while a limit refuses, *Plan*, *Permissions*.
+  or *Stop* and *Queue* over a draft. Under it the branch, the context and limit meters (absent
+  where the agent reports neither), *Switch agent…* while a limit refuses, *Plan*, *Permissions*.
 - *Permissions*, on a session of this machine: *Manual*, *Allow edits*, *Auto*, *Bypass*, for this
-  session alone, each with what it means on its agent; a level the agent's mode cannot carry says
+  session alone, each with what it means on its agent; one the agent's mode cannot carry says
   what it runs at. Shift-Tab skips *Bypass*. A looser agent shows as *Lowering…* or *Agent at
   <level>*. *Allow edits* never reaches outside the session's folder, nor into git's, an agent's or an
   editor's settings, hooks or `.mcp.json`. *Plan*, on a preset's agent, a press flipping it.
 - Above the card, top down: the reconnect and the queue; the staged files; at most two slivers of
-  cards waiting behind; one pinned card, the oldest. A permission's command shows whole to about
-  ten lines.
+  cards waiting behind; one pinned card, the oldest. A permission's command shows about ten
+  lines whole.
 - The workers' chip lists them in the order opened; one picked shows.
 - The `/` list opens on the composer's own commands under *Composer* (*model*, *effort*,
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
-  shows ten rows at most.
-- *clear*, or `/clear` sent alone, does what *New conversation* does: the conversation stays on
+  shows ten rows.
+- *clear*, or `/clear` sent alone, does what *New conversation* does: this one stays on
   disk, a fresh one starts in the same session on the agent, model, effort, fast, *Plan* and
-  *Permissions* it had (a worker's or a host's at *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered and `/clear`
-  is refused with a toast, its words kept, not queued.
+  *Permissions* it had (a worker's or a host's at *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered; `/clear`
+  is refused in a toast, its words kept, not queued.
   `/agent <name>` switches, an unknown name kept. What the agent advertises is its own.
 - *Run a workflow…* (`+`, the keymap, the Workflows page's *Run…*) opens the launcher
   (`docs/workflows.md`); *Agent controls onehand* ends `+` (`docs/control.md`).
-- A pinned card takes the keyboard once, as it is pinned, and only from nowhere, an empty composer
-  or the card answered before it; never from a prompt being put together.
-- A question's choices answer to their number, and to Alt with it anywhere in the conversation. A
+- A pinned card takes the keyboard once, as it is pinned, only from nowhere, an empty composer
+  or the card before it; never from a prompt being put together.
+- A question's choices answer to their number, and to Alt with it anywhere in it. A
   permission: Alt+Y once, Alt+A always, Alt+N deny. A question: Alt+Enter on, Alt+S skip.
 - A question's *Next* or *Send* refuses until the question showing has an answer. On a multi-select
   none is an answer (an empty list); *Skip* sends no answer.
@@ -182,8 +182,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The Workbench's bar: *← Conversation* while it has the area, the modes (Editor, Changes, Markdown, Issues,
   Plugins only where a Claude Code agent is set up when the window opens, Neovim), maximize, hide.
 - The Editor names only the file open now, no tab per file; its name drops down the project's tree,
-  headed by *Close file*, the one way to close a file. No list of open files: either tree
-  reaches them.
+  headed by *Close file*, the one way to close a file. No list of open files.
 - Changes: what the checkout differs by, *Uncommitted*, *Against <base>* or *Since the session
   started*, the pick kept for the window; *Collapse all*; *Refresh*. Under them *N files · +a −b*
   (*at least* while some are not counted) and whose changes: the whole checkout's. Then a row a file, by path (200, then how many more), each opening its lines beneath; an
@@ -257,7 +256,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 - A new worktree, here or in its dialog, starts from *From* (`docs/workflows.md`): *Fetching
   <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists here is
   refused, with *Open it as it stands*. `crates/core/src/project/split.rs`
-- *Past conversations*: every one of the project, whichever folder it ran in, unboxed, ten
+- *Past conversations*: every one of the project, whichever folder it ran in, ten
   in view and scrolling in place, the next 20 listed as the scroll nears the last; *Resume*, *Continue in
   a new session…* where its sessions run here, *Delete…*. One whose folder is gone says so.
 - *Builds* shows only for a project here that builds on a Linux host, or keeps a pick or pin whose
