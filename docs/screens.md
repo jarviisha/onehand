@@ -15,7 +15,7 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
   commands, each with its key, the one picked running where the keyboard was.
 - Up and Down move the row, Enter or a click takes it, Escape empties the field and returns the
   keyboard. At most 50: *Showing 50 of N; type more to narrow*; *No session or project
-  matches*; *No command matches*. A press in the field selects words rather than moving the window.
+  matches*; *No command matches*. A press in the field selects words, never moves the window.
 - The palette does not narrow the rail.
 - The toggles, in order: the terminal's, the Workbench's, Settings'. Settings' opens Settings and,
   pressed again, closes it onto the page or the session it was opened over. The terminal's carries
@@ -109,17 +109,17 @@ Code: `crates/app/src/chat/pane/greeting.rs`
 
 Code: `crates/app/src/chat/pane/marks.rs`, `crates/app/src/chat/pane/prompt_list.rs`, `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.rs`, `crates/app/src/shell/fork.rs`, `crates/core/src/chat/model/fork.rs`
 
-- Under a cut prompt, always: *Show all N lines* (*Show all* for one long line), then *Show less*.
+- Under a cut prompt: *Show all N lines* (*Show all* for one long line), then *Show less*.
 - Each prompt's mark in the left margin, none for onehand's notes: a press, or `Ctrl+Shift+↑`/`↓`,
   puts it at the top.
 - `Ctrl+P`, *Go to a prompt…* in the dots menu or the arrow where marks are cut lists the
   prompts, at the one read: type to narrow, `Enter` goes.
 - *Show earlier messages*, over the first one and first in that list, reads some 2,000 more items
-  from disk, from the start of a turn.
+  from disk, from a turn's start.
 - *Fork from here* only for an agent that says it forks; absent on the first prompt and after a turn
   that did not end on an answer whose id is kept (a tool step, an interruption, a failure).
 - A fork opens beside the original, named *Fork: <title>*, the prompt's
-  text and attachments in its composer. One that cannot open is a toast, and its session goes.
+  text and attachments in its composer. One that cannot open is a toast; its session goes.
 
 ## Subagent
 
@@ -162,7 +162,7 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
   shows ten rows.
 - *clear*, or `/clear` sent alone, does what *New conversation* does: this one stays on
-  disk, a fresh one starts in the same session on the agent, model, effort, fast, *Plan* and
+  disk, a fresh one starts in the session on the agent, model, effort, fast, *Plan* and
   *Permissions* it had (a worker's or a host's at *Manual*). Mid-turn, while a run works there or it leads workers, it is not offered; `/clear`
   is refused in a toast, its words kept, not queued.
   `/agent <name>` switches, an unknown name kept. What the agent advertises is its own.
@@ -191,7 +191,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   forward, then every 2 seconds, slower where a read is slow or the window is behind. What comes in
   is shut and moves nothing being read; the file scrolled through keeps its header at the top; one
   opened before carries a dot once it is written again. `↑`/`↓` go file by file, the page keys scroll.
-  A failed read keeps the last answer, and says so when it stands.
+  A failed read keeps the last answer, and says so.
 - The terminal's bar: the shell's name, `+`, maximize, hide. With more than one shell, a list down
   its right side, never saved: 30, then *N more*; `↑`/`↓` step, Delete closes, Enter picks and puts
   the caret in the grid.
@@ -249,7 +249,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   agent) and *Permissions: <level>*, said for the picked agent, set what the session starts with.
 - Over the card, one or neither: *Continues “<title>”*, with *Summarise first* (off) and *Start
   fresh instead*, the title kept; *Works #N “<title>”* (`docs/tasks.md`), with *Show prompt* and ✕.
-- What is written, staged and picked is kept per project.
+- What is written, staged and picked is per project.
 - *Send* cuts the worktree, then starts the session off screen: *Starting <agent>…*, the words
   locked; once up it shows if the page still does, else waits on the rail. An agent that never comes
   up leaves no session: the page says why, the words kept, *Start in* on the worktree cut. A first
@@ -267,7 +267,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   Its menu: *This machine*, each Linux build host; *Project folder*, the folder's own pin (as a
   worktree's picker); then *Build on hosts*, the machine's switch, also
   the palette's *Toggle builds on hosts*.
-- *Schedules*: a project picker; a row per schedule, with its switch. Read again every minute. A
+- *Schedules*: a project picker; a row per schedule, with its switch. Read every minute. A
   row's text opens the form; *+ New schedule* refuses with no project. The form's back, and Esc, ask first over
   changes; problems stand along its foot, none on an untouched new form.
 - *Issues*: *Refresh* and *New issue* in the head; search, *Open* and *Closed*, the work picker (as
@@ -340,8 +340,7 @@ Where a setting lives is decided by whose it is; what it means stays in its feat
 | A project's board | Projects, the *Board* box | `board.toml` beside `project.toml` ([board.md](board.md#setting-it-up)) | `crates/core/src/board/file.rs` |
 | A credential, such as a bot token | its connection's | its own owner-only file, or an environment variable; never `onehand.toml`, which settings write into and people paste into reports | `crates/core/src/config/secret.rs` |
 
-- What onehand remembers unasked (the workspaces opened, most recent first) is not a setting: no
-  page sets it.
+- What onehand remembers unasked (the workspaces opened, most recent first) is not a setting.
 - A file without the setting still loads, the setting at its default. `onehand.toml` is written
   back as a difference: a person's comments, and keys a newer build wrote, stay.
 - A change shows at once and is saved after, in order, unless a form that writes a file waits on
