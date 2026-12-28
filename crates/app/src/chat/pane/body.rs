@@ -540,7 +540,10 @@ impl ChatPane {
         // it, so a popup from the composer is never covered.
         let float = self.subagent_float(&session, list_w, room.clone(), window, cx);
 
-        let marks = self.prompt_marks(&session, overlay_h, narrow, rem * self.zoom.factor(), cx);
+        let zoomed = rem * self.zoom.factor();
+        let taken = overlay_h + self.cards_h.get() + super::overlay::COLUMN_GAP.to_pixels(zoomed);
+        let prompts = self.prompts_shown(&session, taken, zoomed, window, cx);
+        let marks = self.prompt_marks(&session, overlay_h, narrow, zoomed, cx);
 
         div()
             .size_full()
@@ -647,7 +650,8 @@ impl ChatPane {
                         )
                     })
                     .children(float)
-                    .child(overlay),
+                    .child(overlay)
+                    .children(prompts),
             )
             .into_any_element()
     }

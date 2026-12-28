@@ -1,6 +1,6 @@
 # Screens
 
-What each region of the window holds and the order it holds it in, what opens what and where a
+What each region of the window holds and in what order, what opens what and where a
 key or a second press goes back to. It binds at the level written here, as `DESIGN.md` does. The
 look is `DESIGN.md`'s and `docs/ui-patterns.md`'s; a feature's page is its own document's.
 
@@ -12,7 +12,7 @@ Code: `crates/app/src/shell/frame.rs`, `crates/app/src/palette.rs`, `crates/app/
   keeps, most recently opened first and capped, then *New workspace…*. Its tile is not pressable.
 - The palette (`Ctrl+K` outside a terminal) lists the sessions whose title or project holds every
   word typed, then the projects whose name does, going to the one picked. Led by `>`, the window's
-  commands, each with its key, the one picked running where the keyboard was, as its key would.
+  commands, each with its key, the one picked running where the keyboard was.
 - Up and Down move the row, Enter or a click takes it, Escape empties the field and returns the
   keyboard. At most 50: *Showing 50 of N; type more to narrow*; *No session or project
   matches*; *No command matches*. A press in the field selects words rather than moving the window.
@@ -68,7 +68,7 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 - A worker is listed under its lead, whatever its project, in the order opened, never dragged; one
   level deep.
 - The lead's row keeps its own state, age and place in *Recent activity*, whatever its workers', and
-  counts *N workers need you*. A match on a lead or a worker lists the whole tree, which the cap
+  counts *N workers need you*. A match on either lists the whole tree, which the cap
   counts as one and never cuts.
 - *Needs attention* and a folded project's badge read the most urgent of the lead and its workers
   (lost, failed, needs input, running, done unread, waiting for its host), on the lead's project.
@@ -80,7 +80,7 @@ Code: `crates/app/src/rail.rs`, `crates/app/src/rail/`, `crates/core/src/chat/at
 
 Code: `crates/app/src/chat/pane/header.rs`, `crates/app/src/chat/pane/history.rs`, `crates/app/src/chat/pane/worker_band.rs`, `crates/core/src/chat/model/background.rs`
 
-- Left to right: the name; the dots menu; a spacer; the conversation's issue (*#42*, to the
+- Left to right: the name; the dots menu; the conversation's issue (*#42*, to the
   Workbench); *N in background*; past conversations, not on a
   host; *Close session*.
 - The dots menu: *Rename…*, *Export as Markdown…*, *Switch to Detailed* or *Compact*
@@ -107,11 +107,13 @@ Code: `crates/app/src/chat/pane/greeting.rs`
 
 ## A prompt's controls
 
-Code: `crates/app/src/chat/pane/marks.rs`, `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.rs`, `crates/app/src/shell/fork.rs`, `crates/core/src/chat/model/fork.rs`
+Code: `crates/app/src/chat/pane/marks.rs`, `crates/app/src/chat/pane/prompt_list.rs`, `crates/app/src/chat/transcript/user.rs`, `crates/app/src/chat/pane/fork.rs`, `crates/app/src/shell/fork.rs`, `crates/core/src/chat/model/fork.rs`
 
 - Under a cut prompt, always: *Show all N lines* (*Show all* for one long line), then *Show less*.
 - Each prompt's mark in the left margin, none for onehand's notes: a press, or `Ctrl+Shift+↑`/`↓`,
   puts it at the top.
+- `Ctrl+P`, *Go to a prompt…* in the dots menu or the arrow where marks are cut lists the
+  prompts, at the one read: type to narrow, `Enter` goes.
 - *Fork from here* only for an agent that says it forks; absent on the first prompt and after a turn
   that did not end on an answer whose id is kept (a tool step, an interruption, a failure).
 - A fork opens beside the original, named *Fork: <title>*, the prompt's
@@ -124,8 +126,7 @@ Code: `crates/app/src/chat/transcript/subagent.rs`, `crates/app/src/chat/pane/fl
 - Its line never opens in place. *n of N* steps through the same turn's subagents (the same card's,
   for a nested one); a nested one shows in the float in place of its parent, with a way back to
   where the parent was left.
-- The chip shows while any subagent handed work since the last prompt runs or waits, and leaves
-  when the last ends.
+- The chip shows while any subagent handed work since the last prompt runs or waits.
 - A subagent's card is saved whole once ended; one working when the session closes is kept as
   *interrupted*.
 
@@ -154,7 +155,7 @@ Code: `crates/app/src/chat/composer.rs`, `crates/app/src/chat/composer/`, `crate
 - Above the card, top down: the reconnect and the queue; the staged files; at most two slivers of
   cards waiting behind; one pinned card, the oldest. A permission's command shows whole to about
   ten lines.
-- The workers' chip, pressed, lists them in the order the lead opened them; one picked shows.
+- The workers' chip lists them in the order opened; one picked shows.
 - The `/` list opens on the composer's own commands under *Composer* (*model*, *effort*,
   *permissions*, *plan*, *fast*, *attach*, *mention*, *clear*, *agent*), each only where it can act; the agent's follow. A popup
   shows ten rows at most.
@@ -179,12 +180,11 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The Workbench's bar: *← Conversation* while it has the area, the modes (Editor, Changes, Markdown, Issues,
   Plugins only where a Claude Code agent is set up when the window opens, Neovim), maximize, hide.
 - The Editor names only the file open now, no tab per file; its name drops down the project's tree,
-  headed by *Close file*, the one way to close a file. There is no list of open files: either tree
+  headed by *Close file*, the one way to close a file. No list of open files: either tree
   reaches them.
 - Changes: what the checkout differs by, *Uncommitted*, *Against <base>* or *Since the session
   started*, the pick kept for the window; *Collapse all*; *Refresh*. Under them *N files · +a −b*
-  (*at least* while some are not counted) and whose changes: the whole checkout's, whoever made
-  them. Then a row a file, by path (200, then how many more), each opening its lines beneath; an
+  (*at least* while some are not counted) and whose changes: the whole checkout's. Then a row a file, by path (200, then how many more), each opening its lines beneath; an
   open one's path opens it in the Editor, and *Copy* takes its diff.
 - It reads only while it shows: at once as it comes to show, a turn ends or the window comes
   forward, then every 2 seconds, slower where a read is slow or the window is behind. What comes in
@@ -193,7 +193,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
   A failed read keeps the last answer, and says so when it stands.
 - The terminal's bar: the shell's name, `+`, maximize, hide. With more than one shell, a list down
   its right side, never saved: 30, then *N more*; `↑`/`↓` step, Delete closes, Enter picks and puts
-  the caret in the grid. With one shell, no list.
+  the caret in the grid.
 - A list beside its detail: picking shows the detail; going back keeps it.
 - A failed open or save is a toast; a file changed on disk, a Neovim that would not start and a
   listing that failed stand as a status line under the mode.
@@ -243,7 +243,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
 - *Send* refuses with no issue, words or file (*Write a prompt first*), while a staged file
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose
-  sessions run here *New worktree…*, which adds *Branch name* and *From* (below). *Plan* (a preset's
+  sessions run here *New worktree…*, which adds *Branch name* and *From*. *Plan* (a preset's
   agent) and *Permissions: <level>*, said for the picked agent, set what the session starts with.
 - Over the card, one or neither: *Continues “<title>”*, with *Summarise first* (off) and *Start
   fresh instead*, the title kept; *Works #N “<title>”* (`docs/tasks.md`), with *Show prompt* and ✕.
@@ -267,7 +267,7 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   the palette's *Toggle builds on hosts*.
 - *Schedules*: a project picker; a row per schedule, with its switch. Read again every minute. A
   row's text opens the form; *+ New schedule* refuses with no project. The form's back, and Esc, ask first over
-  changes; problems stand along its foot, none on a new form nobody has changed.
+  changes; problems stand along its foot, none on an untouched new form.
 - *Issues*: *Refresh* and *New issue* in the head; search, *Open* and *Closed*, the work picker (as
   the tab's), project and label pickers, *Clear filters*. Columns *Issue*, *Title*, *Labels*,
   *Project*, *Updated*, labels and project dropped first. *Showing N of M open issues*.

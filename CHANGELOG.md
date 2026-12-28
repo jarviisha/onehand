@@ -527,7 +527,10 @@ minor bump may break any of them.
   before. `onehand.toml` keeps the choice as `transcript`.
 - A mark for each prompt stands down the left of the conversation: a press goes to that prompt, a
   hover says what it asked, and a failed turn's is red. `Ctrl+Shift+↑` and `Ctrl+Shift+↓` go to the
-  prompt before and after; both can be rebound.
+  prompt before and after; both can be rebound. `Ctrl+P`, or *Go to a prompt…* in the conversation's
+  menu, lists the prompts: type to narrow them, `Enter` goes to one. Where not every mark fits, an
+  arrow at that end says how many more there are and opens the same list. A keymap that already
+  gives `Ctrl+P` to something else is not read until one of the two moves.
 - An opened stretch of work stands no taller than half the pane: its steps scroll inside it, fading
   at the edge where more lies past, with a scrollbar only while the pointer is over it. It follows
   the work while you are at its end and stays put once you scroll up, counting what is new at its

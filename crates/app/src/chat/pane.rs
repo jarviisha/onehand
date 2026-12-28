@@ -46,6 +46,7 @@ mod page_issue;
 mod page_options;
 mod pages;
 mod project_facts;
+mod prompt_list;
 pub use project_facts::ProjectFacts;
 mod project_page;
 mod resume_picker;
@@ -210,6 +211,8 @@ pub struct ChatPane {
     focus_handle: FocusHandle,
     /// The subagent shown in the float over the conversation, if any.
     float: Option<float::Float>,
+    /// The conversation's prompts, listed to be gone to.
+    prompt_list: prompt_list::PromptList,
     /// What the float takes the keys with, so Escape reaches it.
     float_focus: FocusHandle,
     /// A tab stop for each row the resume picker can list.
@@ -416,6 +419,7 @@ impl ChatPane {
             Self {
                 focus_handle: cx.focus_handle(),
                 float: None,
+                prompt_list: prompt_list::PromptList::new(window, cx),
                 float_focus: cx.focus_handle(),
                 resume_rows: resume_picker::focus_rows(cx),
                 travelled: None,
@@ -623,6 +627,7 @@ impl ChatPane {
             return;
         }
         self.shown = shown;
+        self.prompt_list.put_away();
         cx.notify();
     }
 
