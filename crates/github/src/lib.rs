@@ -97,7 +97,7 @@ impl Connector for GitHub {
         match gh(root, &["pr", "view", "--json", FIELDS, "--", at]) {
             Ok(json) => pull_request_at(&json).map(Some),
             // `gh` says one that is not there in words, as it does an issue.
-            Err(why) if why.contains("Could not resolve to a PullRequest") => Ok(None),
+            Err(why) if is_no_pull_request(&why) => Ok(None),
             Err(why) => Err(why),
         }
     }
@@ -106,7 +106,7 @@ impl Connector for GitHub {
         let fields = format!("{FIELDS},{MERGING_FIELDS}");
         let said = match gh(root, &["pr", "view", "--json", &fields, "--", url]) {
             Ok(said) => said,
-            Err(why) if why.contains("Could not resolve to a PullRequest") => return Ok(None),
+            Err(why) if is_no_pull_request(&why) => return Ok(None),
             Err(why) => return Err(why),
         };
         // Its own repository's ways, whichever `gh` works on here.
@@ -115,7 +115,9 @@ impl Connector for GitHub {
             root,
             &["repo", "view", "--json", WAYS_FIELDS, "--", repository],
         )?;
-        merging(&said, &ways).map(Some)
+        let mut read = merging(&said, &ways)?;
+        read.queue = queues(root, repository, &read.into)?;
+        Ok(Some(read))
     }
 
     fn merge_blocking(&self, root: &Path, url: &str, way: Way, head: &str) -> Result<(), String> {
@@ -559,6 +561,31 @@ fn both_ways_pushed(over_origin: &NotPushed, over_https: NotPushed) -> NotPushed
     }
 }
 
+/// Whether `gh` said there is no such pull request, as it does in words.
+fn is_no_pull_request(said: &str) -> bool {
+    said.contains("Could not resolve to a PullRequest")
+}
+
+/// Whether the branch `into` of the repository at the address `repository`
+/// takes pull requests through a merge queue, which `gh` says only by its API.
+fn queues(root: &Path, repository: &str, into: &str) -> Result<bool, String> {
+    let mut parts = repository.trim_end_matches('/').rsplit('/');
+    let (name, owner) = (parts.next(), parts.next());
+    let asked = "query($o:String!,$n:String!,$b:String!){\
+                 repository(owner:$o,name:$n){mergeQueue(branch:$b){id}}}";
+    let args = [
+        "api".to_string(),
+        "graphql".to_string(),
+        format!("-fquery={asked}"),
+        format!("-fo={}", owner.unwrap_or_default()),
+        format!("-fn={}", name.unwrap_or_default()),
+        format!("-fb={into}"),
+        "-q.data.repository.mergeQueue.id".to_string(),
+    ];
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    gh(root, &args).map(|id| !id.is_empty())
+}
+
 /// Why a merge was refused, of what `gh` `said`: it goes on to advise a shell
 /// user on their next command, passing over the repository's rules among them.
 fn merge_refused(said: &str) -> String {
@@ -788,6 +815,9 @@ mod tests {
         assert_eq!((read.from.as_str(), read.into.as_str()), ("fix", "main"));
         let free = said.replace("REVIEW_REQUIRED", "");
         assert!(!merging(&free, ways).unwrap().unapproved);
+        assert!(!read.unsettled);
+        let asked = said.replace("MERGEABLE", "UNKNOWN");
+        assert!(merging(&asked, ways).unwrap().unsettled);
     }
 
     #[test]

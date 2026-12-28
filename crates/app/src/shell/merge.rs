@@ -4,7 +4,7 @@
 
 use super::Shell;
 use gpui::{Context, Window};
-use onehand_core::merge::drive::{Effect, Form, Input};
+use onehand_core::merge::drive::{Effect, Form, Input, Say};
 use onehand_core::merge::{Way, merge_blocking, read_blocking};
 use onehand_ui::Overlays as _;
 use std::path::Path;
@@ -76,8 +76,12 @@ impl Shell {
                     cx.defer(move |cx| crate::pulls::refresh(&url, cx));
                     continue;
                 }
-                Effect::Say(words) => {
-                    window.toast(onehand_ui::toast::success(words), cx);
+                Effect::Say(say) => {
+                    let toast = match say {
+                        Say::Merged(words) => onehand_ui::toast::success(words),
+                        Say::Waits(words) => onehand_ui::toast::info(words),
+                    };
+                    window.toast(toast, cx);
                     continue;
                 }
             };

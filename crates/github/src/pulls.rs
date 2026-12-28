@@ -134,6 +134,8 @@ struct Branches {
     base_ref_name: String,
     #[serde(default)]
     review_decision: Option<String>,
+    #[serde(default)]
+    mergeable: String,
 }
 
 #[derive(Deserialize)]
@@ -167,8 +169,12 @@ pub(super) fn merging(said: &str, ways: &str) -> Result<Merging, String> {
     .collect();
     allowed.sort_by_key(|way| *way != own);
     let review = branches.review_decision.as_deref().unwrap_or_default();
+    let pull = pull_request_at(said)?;
     Ok(Merging {
-        pull: pull_request_at(said)?,
+        // One merged or closed is worked out no more.
+        unsettled: branches.mergeable == "UNKNOWN" && pull.state == PrState::Open,
+        pull,
+        queue: false,
         from: branches.head_ref_name,
         into: branches.base_ref_name,
         // With no rule asking for a review, GitHub says nothing of one.

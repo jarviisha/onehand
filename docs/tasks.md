@@ -35,7 +35,8 @@ One page answering what is running, what needs me, and what has finished.
 - ***Merge…*, on a task to review and beside its pull request in its detail**, asks first: the pull
   request read anew, and the way its repository allows, the person's own default first. It merges the
   commit shown and no later one, as the forge's rules let it, never past them; checks that did not
-  pass and a missing review are said, a draft, a conflict or a close refuses. The branch stays. What a
+  pass and a missing review are said, a draft, a conflict or a close refuses, as does either on a
+  branch with a merge queue, which would merge it later by itself. The branch stays. What a
   merge means for the issue is what it is when merged on the forge. `crates/core/src/merge.rs`
 - **The project page does not list tasks**; this page narrowed to it does; its head
   offers **Run check** with a check command, and says where it cannot run.

@@ -16,7 +16,9 @@ pub(super) fn merging() -> Merging {
         from: "fix/login".into(),
         into: "main".into(),
         unapproved: false,
+        unsettled: false,
         ways: vec![Way::Squash, Way::Rebase],
+        queue: false,
     }
 }
 
@@ -134,7 +136,8 @@ fn what_came_of_a_merge_is_read_not_guessed() {
 #[test]
 fn what_stands_in_its_way_refuses_and_what_it_lacks_warns() {
     let ready = merging();
-    assert_eq!((ready.refuses(), ready.warns()), (None, None));
+    assert_eq!((ready.refuses(), ready.lacks()), (None, None));
+    assert_eq!((ready.said().as_str(), ready.only_way()), ("#7", None));
     let refused = |change: fn(&mut Merging)| {
         let mut merging = merging();
         change(&mut merging);
@@ -160,6 +163,18 @@ fn what_stands_in_its_way_refuses_and_what_it_lacks_warns() {
         check(CheckState::Passed),
     ];
     assert_eq!(lacking.refuses(), None);
-    let words = "1 check failed, 2 checks still run, not approved";
-    assert_eq!(lacking.warns().as_deref(), Some(words));
+    let words = "1 status check failed, 2 status checks still run, not approved";
+    assert_eq!(lacking.lacks().as_deref(), Some(words));
+    // A queue would keep it, and merge whatever it is once it passes.
+    lacking.queue = true;
+    assert!(lacking.refuses().is_some());
+
+    let mut passed = merging();
+    passed.queue = true;
+    passed.ways.clear();
+    passed.pull.checks = vec![check(CheckState::Passed)];
+    passed.pull.approved = true;
+    assert_eq!(passed.refuses(), None);
+    assert_eq!(passed.said(), "#7 · status checks passed · approved");
+    assert!(passed.only_way().is_some());
 }

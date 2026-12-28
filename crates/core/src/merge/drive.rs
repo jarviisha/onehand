@@ -29,8 +29,16 @@ pub enum Effect {
     },
     /// Have whoever shows the pull request at this address read it now.
     Refresh(String),
-    /// It is merged, or will be: say so, in these words.
-    Say(String),
+    Say(Say),
+}
+
+/// What is said to the person, in these words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Say {
+    /// It is merged.
+    Merged(String),
+    /// It is out of the person's hands, and not merged yet.
+    Waits(String),
 }
 
 /// What the front end reports back.
@@ -168,7 +176,9 @@ impl MergeDrive {
         let Some(shown) = form.shown.clone() else {
             return form.read();
         };
-        let Some(way) = form.way.filter(|_| shown.refuses().is_none()) else {
+        // A queue merges its own way, whichever is named to it.
+        let way = form.way.or(shown.queue.then_some(Way::Merge));
+        let Some(way) = way.filter(|_| shown.refuses().is_none()) else {
             return Vec::new();
         };
         let going = UnderWay::default();
@@ -217,9 +227,13 @@ impl MergeDrive {
                 form.doing = Doing::Nothing;
                 let url = form.url.clone();
                 let named = form.shown.as_ref().map(Merging::named).unwrap_or_default();
+                let queue = form.shown.as_ref().is_some_and(|shown| shown.queue);
                 let said = match came {
-                    Came::Merged => format!("Merged {named}"),
-                    Came::Taken => format!("The forge took {named}, and has not merged it yet"),
+                    Came::Merged => Say::Merged(format!("Merged {named}")),
+                    Came::Taken => Say::Waits(match queue {
+                        true => format!("Queued to merge: {named}"),
+                        false => format!("The forge took {named}, and has not merged it yet"),
+                    }),
                     // What stands in the way is on the forge: it is read
                     // again, and the form shows it as it is now.
                     Came::Moved => {

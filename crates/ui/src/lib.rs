@@ -63,7 +63,9 @@ pub use boxes::{
     under_title,
 };
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
-pub use choice::{SegmentFills, choice, choice_track, picker, segment, switch, warned_picker};
+pub use choice::{
+    SegmentFills, choice, choice_track, locked_switch, picker, segment, switch, warned_picker,
+};
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
 pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};

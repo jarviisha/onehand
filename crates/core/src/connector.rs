@@ -400,7 +400,9 @@ pub mod fake {
                 from: from.to_string(),
                 into: "main".to_string(),
                 unapproved: false,
+                unsettled: false,
                 ways: vec![Way::Squash, Way::Merge],
+                queue: false,
             }))
         }
         fn merge_blocking(&self, _: &Path, _: &str, _: Way, _: &str) -> Result<(), String> {

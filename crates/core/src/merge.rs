@@ -46,8 +46,13 @@ pub struct Merging {
     pub into: String,
     /// The repository asks for a review that has not approved it.
     pub unapproved: bool,
+    /// The forge has not worked out yet whether it conflicts.
+    pub unsettled: bool,
     /// The ways the repository allows, the person's own there first.
     pub ways: Vec<Way>,
+    /// The branch it goes into takes them through a queue of the forge's,
+    /// which merges its own way.
+    pub queue: bool,
 }
 
 impl Merging {
@@ -69,14 +74,49 @@ impl Merging {
         if self.pull.conflicting {
             return Some("It conflicts with the branch it goes into");
         }
-        (self.ways.is_empty()).then_some("Its repository allows no way to merge it")
+        // Handed over short of its rules, the forge would have it merge by
+        // itself later, at whatever commit it is at by then.
+        if self.queue && self.lacks().is_some() {
+            return Some(
+                "Its merge queue takes it once its status checks passed and it is approved",
+            );
+        }
+        (self.ways.is_empty() && !self.queue).then_some("Its repository allows no way to merge it")
     }
 
-    /// What a person should know before merging it, the forge's rules
-    /// deciding: checks that did not pass, and a review it lacks.
-    pub fn warns(&self) -> Option<String> {
-        const FAILED: Noun = Noun::new("check failed", "checks failed");
-        const RUNNING: Noun = Noun::new("check still runs", "checks still run");
+    /// It in a line: its number, and what the forge has for it.
+    pub fn said(&self) -> String {
+        let checks = &self.pull.checks;
+        let passed = checks.iter().all(|check| check.state == CheckState::Passed);
+        let has = [
+            (!checks.is_empty() && passed).then_some("status checks passed"),
+            self.pull.approved.then_some("approved"),
+        ];
+        let number = format!("#{}", self.pull.number);
+        let has = has.into_iter().flatten().map(str::to_string);
+        std::iter::once(number)
+            .chain(has)
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
+    /// How it is merged where there is nothing to pick.
+    pub fn only_way(&self) -> Option<String> {
+        match &self.ways[..] {
+            _ if self.queue => Some("Merged by its repository's merge queue".to_string()),
+            [way] => Some(format!(
+                "{}, the one way its repository allows",
+                way.label()
+            )),
+            _ => None,
+        }
+    }
+
+    /// What it lacks that a person should know of: status checks that did not
+    /// pass, a review, and what the forge does not know yet.
+    pub fn lacks(&self) -> Option<String> {
+        const FAILED: Noun = Noun::new("status check failed", "status checks failed");
+        const RUNNING: Noun = Noun::new("status check still runs", "status checks still run");
         let of = |state| {
             let checks = self.pull.checks.iter();
             checks.filter(|check| check.state == state).count()
@@ -86,13 +126,15 @@ impl Merging {
             said(of(CheckState::Failed), FAILED),
             said(of(CheckState::Pending), RUNNING),
             (self.unapproved).then(|| "not approved".to_string()),
+            (self.unsettled).then(|| "not known yet whether it conflicts".to_string()),
         ];
         let lacks: Vec<String> = lacks.into_iter().flatten().collect();
         (!lacks.is_empty()).then(|| lacks.join(", "))
     }
 }
 
-/// How many times one taken is looked at again, and how long between.
+/// How many times one the forge is behind on is looked at again, and how long
+/// between.
 const LOOKS: usize = 2;
 const LOOK_EVERY: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 1500 });
 
@@ -123,9 +165,22 @@ pub fn read_blocking(
     url: &str,
     connectors: &[&'static dyn Connector],
 ) -> Result<Merging, String> {
-    forge(root, connectors)?
-        .merging_blocking(root, url)?
-        .ok_or_else(|| "The forge has no such pull request any more".to_string())
+    let forge = forge(root, connectors)?;
+    let read = || {
+        forge
+            .merging_blocking(root, url)?
+            .ok_or_else(|| "The forge has no such pull request any more".to_string())
+    };
+    let mut found = read()?;
+    // Asked about a conflict, a forge works it out and answers the next time.
+    for _ in 0..LOOKS {
+        if !found.unsettled {
+            break;
+        }
+        std::thread::sleep(LOOK_EVERY);
+        found = read()?;
+    }
+    Ok(found)
 }
 
 /// Merge what is `shown`, `way`. Blocking, on the network.

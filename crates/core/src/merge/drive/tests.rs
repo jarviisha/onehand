@@ -48,7 +48,10 @@ fn one_merged_is_said_and_read_again_by_who_shows_it() {
         came: Came::Merged,
     });
     let words = "Merged #7 Fix login".to_string();
-    assert_eq!(said, [Effect::Say(words), Effect::Refresh(URL.into())]);
+    assert_eq!(
+        said,
+        [Effect::Say(Say::Merged(words)), Effect::Refresh(URL.into())]
+    );
     assert!(drive.form().is_none());
 }
 
@@ -102,4 +105,20 @@ fn what_refuses_or_fails_keeps_the_form() {
     drive.cancel();
     read(&mut drive, first, Ok(merging()));
     assert!(drive.form().is_none(), "closed, it takes no answer");
+}
+
+/// One a queue took is said to wait there, not to be merged.
+#[test]
+fn one_queued_is_said_to_wait() {
+    let mut queued = merging();
+    queued.queue = true;
+    queued.ways.clear();
+    let mut drive = showing(queued);
+    let sent = stop(&drive.press());
+    let said = drive.handle(Input::Came {
+        stop: sent,
+        came: Came::Taken,
+    });
+    let words = "Queued to merge: #7 Fix login".to_string();
+    assert_eq!(said[0], Effect::Say(Say::Waits(words)));
 }

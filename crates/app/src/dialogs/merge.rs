@@ -9,7 +9,6 @@ use gpui::{
     div,
 };
 use onehand_core::merge::Merging;
-use onehand_core::task::work::pull_request_said;
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::{Tall as _, TallLabel as _};
@@ -44,13 +43,13 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         ))
         .content(move |content, window, cx: &mut App| {
             let shown = shown.as_ref().filter(|_| !reading);
-            let picks = |shown: &&Merging| shown.ways.len() > 1 && !merging;
+            let picks = |shown: &&Merging| shown.ways.len() > 1 && !shown.queue;
             let ways = shown.filter(picks).map(|shown| {
                 let labels: Vec<SharedString> =
                     (shown.ways.iter()).map(|way| way.label().into()).collect();
                 let at = shown.ways.iter().position(|of| Some(*of) == way);
                 let (ways, weak) = (shown.ways.clone(), weak.clone());
-                onehand_ui::switch(
+                let switch = onehand_ui::switch(
                     "merge-way",
                     &labels,
                     at.unwrap_or(0),
@@ -60,7 +59,8 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                         let _ = weak.update(cx, |shell, cx| shell.pick_merge(way, cx));
                     },
                     cx,
-                )
+                );
+                onehand_ui::locked_switch(switch, merging)
             });
             let refuses = shown.and_then(Merging::refuses).map(str::to_string);
             let problems = [why.clone(), refuses];
@@ -114,7 +114,7 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
 
 /// What it is, where it goes, and what the forge says of it.
 fn facts(shown: &Merging, cx: &App) -> gpui::Div {
-    let warning = shown.warns().filter(|_| shown.refuses().is_none());
+    let warning = shown.lacks().filter(|_| shown.refuses().is_none());
     div()
         .debug_selector(|| "merge-facts".into())
         .v_flex()
@@ -129,15 +129,12 @@ fn facts(shown: &Merging, cx: &App) -> gpui::Div {
             format!("{} into {}", shown.from, shown.into),
             cx,
         ))
-        .child(onehand_ui::meta_line(pull_request_said(&shown.pull), cx))
-        .children(match &shown.ways[..] {
-            // With no choice, the one there is is said.
-            [way] => Some(onehand_ui::meta_line(
-                format!("{}, the one way its repository allows", way.label()),
-                cx,
-            )),
-            _ => None,
-        })
+        .child(onehand_ui::meta_line(shown.said(), cx))
+        .children(
+            shown
+                .only_way()
+                .map(|words| onehand_ui::meta_line(words, cx)),
+        )
         .children(warning.map(|words| {
             div()
                 .debug_selector(|| "merge-warning".into())
