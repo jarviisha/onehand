@@ -131,6 +131,6 @@ pub(super) fn read_logs(id: &str, checks: Vec<Check>, cx: &mut App) {
 /// Take pull request `number` out of draft.
 pub(super) fn mark_ready(id: &str, number: u64, cx: &mut App) {
     call(id, cx, move |f| {
-        Input::MarkedReady(f.connector.mark_ready_blocking(&f.dir, number))
+        Input::MarkedReady(f.connector.mark_ready_blocking(&f.dir, &number.to_string()))
     });
 }

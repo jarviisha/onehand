@@ -1,4 +1,4 @@
-//! A pull request merged by a person, or closed without: what the forge says of
+//! A pull request merged by a person, marked ready for it, or closed without: what the forge says of
 //! it now, and what came of it.
 //!
 //! **Exactly what was shown is merged**: the commit read with the form is
@@ -61,6 +61,11 @@ impl Merging {
         format!("#{} {}", self.pull.number, self.pull.title)
     }
 
+    /// It is a draft, to be marked ready before it is merged.
+    pub fn draft(&self) -> bool {
+        self.pull.state == PrState::Open && self.pull.draft
+    }
+
     /// Why it cannot be merged at all as it stands.
     pub fn refuses(&self) -> Option<&'static str> {
         match self.pull.state {
@@ -68,8 +73,8 @@ impl Merging {
             PrState::Closed => return Some("It was closed"),
             PrState::Open => {}
         }
-        if self.pull.draft {
-            return Some("It is a draft: mark it ready on the forge first");
+        if self.draft() {
+            return Some("It is a draft: marking it ready asks its reviewers");
         }
         if self.pull.conflicting {
             return Some("It conflicts with the branch it goes into");
@@ -197,7 +202,7 @@ pub fn merge_blocking(
     let pull = &shown.pull;
     let asked = forge.merge_blocking(root, &pull.url, way, &pull.head);
     let read = || forge.pull_request_at_blocking(root, &pull.url);
-    let now = settled(&asked, read);
+    let now = settled(&asked, read, |pull| pull.state == PrState::Open);
     match (asked, now) {
         (_, Ok(Some(now))) if now.state == PrState::Merged => Came::Merged,
         (Ok(()), Ok(Some(now))) if now.state == PrState::Open => Came::Taken,
@@ -215,6 +220,26 @@ pub fn merge_blocking(
     }
 }
 
+/// Take the pull request at `url`, of the project at `root`, out of draft. What
+/// it is afterwards decides. Blocking, on the network.
+pub fn ready_blocking(
+    root: &Path,
+    url: &str,
+    connectors: &[&'static dyn Connector],
+) -> Result<(), String> {
+    let forge = forge(root, connectors)?;
+    let asked = forge.mark_ready_blocking(root, url);
+    let read = || forge.pull_request_at_blocking(root, url);
+    match (settled(&asked, read, |pull| pull.draft), asked) {
+        (Ok(Some(now)), _) if !now.draft => Ok(()),
+        (_, Err(why)) => Err(why),
+        (Ok(_), Ok(())) => Err("The forge took it, and does not show it ready yet".to_string()),
+        (Err(_), Ok(())) => {
+            Err("The forge took it, and could not be read since: it may be ready".to_string())
+        }
+    }
+}
+
 /// Close the pull request at `url`, of the project at `root`, without merging
 /// it. What it is afterwards decides, so one that was merged or closed
 /// meanwhile is said as it is. Blocking, on the network.
@@ -226,7 +251,7 @@ pub fn close_blocking(
     let forge = forge(root, connectors)?;
     let asked = forge.close_pull_blocking(root, url);
     let read = || forge.pull_request_at_blocking(root, url);
-    let now = settled(&asked, read);
+    let now = settled(&asked, read, |pull| pull.state == PrState::Open);
     match (asked, now) {
         (_, Ok(Some(now))) if now.state == PrState::Closed => Ok(()),
         (_, Ok(Some(now))) if now.state == PrState::Merged => {
@@ -244,16 +269,17 @@ pub fn close_blocking(
 }
 
 /// The pull request as `read` finds it after what was `asked` of the forge,
-/// looked at again while one it took is open still: a forge can be behind its
+/// looked at again while one it took is `behind` still: a forge can be behind its
 /// own answer for a moment.
 fn settled(
     asked: &Result<(), String>,
     read: impl Fn() -> Result<Option<PullRequest>, String>,
+    behind: impl Fn(&PullRequest) -> bool,
 ) -> Result<Option<PullRequest>, String> {
     let mut now = read();
     for _ in 0..LOOKS {
         match (asked, &now) {
-            (Ok(()), Ok(Some(pull))) if pull.state == PrState::Open => {}
+            (Ok(()), Ok(Some(pull))) if behind(pull) => {}
             (Ok(()) | Err(_), _) => break,
         }
         std::thread::sleep(LOOK_EVERY);

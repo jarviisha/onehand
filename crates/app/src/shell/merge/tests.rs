@@ -12,7 +12,7 @@ const URL: &str = "https://forge.test/o/r/pull/7";
 fn rested(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     super::super::drafts::tests::until(cx, |cx| {
         cx.update(|_, cx| {
-            (shell.read(cx).merge_form()).is_none_or(|form| !form.reading() && !form.merging())
+            (shell.read(cx).merge_form()).is_none_or(|form| !form.reading() && !form.acting())
         })
     });
     cx.run_until_parked();
@@ -65,6 +65,41 @@ fn what_the_form_shows_is_handed_to_the_forge_by_its_button(cx: &mut TestAppCont
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.update(|_, cx| shell.read(cx).merge_form().is_none()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A draft's button marks it ready and leaves the form up, to merge it by a
+/// press of its own.
+#[gpui::test]
+fn a_draft_is_marked_ready_in_the_form(cx: &mut TestAppContext) {
+    static FORGE: Fake = Fake {
+        pulls: &[("fix/x", PrState::Open, URL)],
+        drafts: std::sync::atomic::AtomicBool::new(true),
+        ..Fake::SERVING
+    };
+    static FORGES: [&dyn Connector; 1] = [&FORGE];
+    let dir = folder("merge-draft");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![nowhere()]);
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.merge_forges = &FORGES;
+            shell.begin_merge(Path::new("/tmp"), URL, window, cx);
+        })
+    });
+    rested(&shell, cx);
+    for (warned, up) in [(true, true), (false, false)] {
+        for wide in [420., 1400.] {
+            cx.simulate_resize(size(px(wide), px(700.)));
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("merge-warning").is_some(), warned);
+            let button = cx.debug_bounds("commit-merge").expect("its button");
+            assert!(button.left() >= px(0.) && button.right() <= px(wide));
+        }
+        let button = cx.debug_bounds("commit-merge").unwrap().center();
+        cx.simulate_click(button, gpui::Modifiers::default());
+        rested(&shell, cx);
+        assert_eq!(cx.update(|_, cx| shell.read(cx).merge_form().is_some()), up);
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 

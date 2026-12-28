@@ -56,7 +56,7 @@ impl Connector for Forge {
             false => Ok(()),
         }
     }
-    fn mark_ready_blocking(&self, _: &Path, _: u64) -> Result<(), String> {
+    fn mark_ready_blocking(&self, _: &Path, _: &str) -> Result<(), String> {
         unreachable!()
     }
     fn issues_for_sync_blocking(

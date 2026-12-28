@@ -66,8 +66,9 @@ impl Connector for Forge {
     ) -> Result<(), String> {
         unreachable!()
     }
-    fn mark_ready_blocking(&self, _: &Path, _: u64) -> Result<(), String> {
-        unreachable!()
+    fn mark_ready_blocking(&self, _: &Path, at: &str) -> Result<(), String> {
+        assert_eq!(at, URL);
+        self.says.clone()
     }
     fn issues_for_sync_blocking(
         &self,
@@ -202,4 +203,29 @@ fn a_close_is_told_by_what_the_pull_request_is() {
         assert_eq!(said, Err("It was merged meanwhile".into()));
     }
     assert!(closed(Ok(()), PrState::Open).is_err(), "not closed yet");
+}
+
+/// Ready is what it is afterwards, whatever the forge answered.
+#[test]
+fn a_draft_is_ready_once_it_is_read_so() {
+    let readied = |says: Result<(), String>, then| {
+        let forge: &'static Forge = Box::leak(Box::new(Forge {
+            says,
+            then,
+            asked: Mutex::default(),
+        }));
+        ready_blocking(Path::new("/p"), URL, &[forge])
+    };
+    let at = |draft| {
+        Ok(Some(PullRequest {
+            draft,
+            ..pull(PrState::Open, URL)
+        }))
+    };
+    let no = || Err("no".to_string());
+    assert_eq!(readied(Ok(()), at(false)), Ok(()));
+    assert_eq!(readied(no(), at(false)), Ok(()), "ready already");
+    assert_eq!(readied(no(), at(true)), no());
+    assert!(readied(Ok(()), at(true)).is_err(), "not ready yet");
+    assert!(readied(Ok(()), Err("no".into())).is_err(), "not known");
 }

@@ -77,9 +77,9 @@ fn one_that_moved_on_is_shown_again_first() {
 
 #[test]
 fn what_refuses_or_fails_keeps_the_form() {
-    let mut draft = merging();
-    draft.pull.draft = true;
-    assert!(showing(draft).press().is_empty());
+    let mut conflicting = merging();
+    conflicting.pull.conflicting = true;
+    assert!(showing(conflicting).press().is_empty());
 
     let mut drive = showing(merging());
     let sent = stop(&drive.press());
@@ -121,4 +121,44 @@ fn one_queued_is_said_to_wait() {
     });
     let words = "Queued to merge: #7 Fix login".to_string();
     assert_eq!(said[0], Effect::Say(Say::Waits(words)));
+}
+
+/// A draft's press marks it ready and merges nothing; read again, the next
+/// press merges it, the way picked before kept.
+#[test]
+fn a_draft_is_marked_ready_first_and_merged_by_a_press_of_its_own() {
+    let mut draft = merging();
+    draft.pull.draft = true;
+    let mut drive = showing(draft.clone());
+    drive.pick(Way::Rebase);
+    for (readied, found, why) in [
+        (Err("no".to_string()), draft, Some("no")),
+        (Ok(()), merging(), None),
+    ] {
+        let pressed = drive.press();
+        let [Effect::Ready { url, stop, .. }] = &pressed[..] else {
+            panic!("{pressed:?}");
+        };
+        assert_eq!(url, URL);
+        assert!(drive.press().is_empty());
+        drive.cancel();
+        let again = drive.handle(Input::Readied {
+            stop: stop.clone(),
+            readied,
+        });
+        let [Effect::Read { stop, .. }, Effect::Refresh(_)] = &again[..] else {
+            panic!("{again:?}");
+        };
+        assert!(drive.press().is_empty(), "not until it is read");
+        read(&mut drive, stop.clone(), Ok(found));
+        assert_eq!(drive.form().unwrap().why(), why);
+    }
+    let pressed = drive.press();
+    assert!(matches!(
+        &pressed[..],
+        [Effect::Merge {
+            way: Way::Rebase,
+            ..
+        }]
+    ));
 }

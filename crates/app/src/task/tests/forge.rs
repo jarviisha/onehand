@@ -157,8 +157,8 @@ impl Connector for Recording {
         self.note(branch, format!("open {title}{into}"));
         Ok(())
     }
-    fn mark_ready_blocking(&self, dir: &Path, number: u64) -> Result<(), String> {
-        self.note(&self.branch_of(dir), format!("ready {number}"));
+    fn mark_ready_blocking(&self, dir: &Path, at: &str) -> Result<(), String> {
+        self.note(&self.branch_of(dir), format!("ready {at}"));
         Ok(())
     }
     fn check_log_blocking(&self, dir: &Path, check: &Check) -> Result<String, String> {

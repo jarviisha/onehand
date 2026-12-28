@@ -1,7 +1,7 @@
 //! What happens next as a person merges a pull request: it is read as it
-//! stands, they press, it is merged, and what came of it is said.
+//! stands, a draft is marked ready, they press, it is merged, and what came of it is said.
 //!
-//! **A merge begun is answered.** Nothing calls it off, and the form stays
+//! **What is begun is answered**, a merge or marking it ready. Nothing calls it off, and the form stays
 //! until it is known what came of it.
 
 use super::{Came, Merging, Way};
@@ -15,6 +15,14 @@ pub enum Effect {
     /// Read it ([`super::read_blocking`]), and report [`Input::Read`]. A late
     /// answer is **dropped** by `stop`: the form was closed.
     Read {
+        root: PathBuf,
+        url: String,
+        stop: Stop,
+    },
+    /// Take it out of draft ([`super::ready_blocking`]), and report
+    /// [`Input::Readied`]. A late answer is **dropped** by `stop`: the window
+    /// has gone.
+    Ready {
         root: PathBuf,
         url: String,
         stop: Stop,
@@ -48,6 +56,10 @@ pub enum Input {
         stop: Stop,
         found: Result<Merging, String>,
     },
+    Readied {
+        stop: Stop,
+        readied: Result<(), String>,
+    },
     Came {
         stop: Stop,
         came: Came,
@@ -62,6 +74,7 @@ enum Doing {
     #[default]
     Nothing,
     Reading(UnderWay),
+    Readying(UnderWay),
     Merging(UnderWay),
 }
 
@@ -97,15 +110,27 @@ impl Form {
     pub fn reading(&self) -> bool {
         match self.doing {
             Doing::Reading(_) => true,
-            Doing::Nothing | Doing::Merging(_) => false,
+            Doing::Nothing | Doing::Readying(_) | Doing::Merging(_) => false,
         }
     }
 
     pub fn merging(&self) -> bool {
         match self.doing {
             Doing::Merging(_) => true,
-            Doing::Nothing | Doing::Reading(_) => false,
+            Doing::Nothing | Doing::Reading(_) | Doing::Readying(_) => false,
         }
+    }
+
+    pub fn readying(&self) -> bool {
+        match self.doing {
+            Doing::Readying(_) => true,
+            Doing::Nothing | Doing::Reading(_) | Doing::Merging(_) => false,
+        }
+    }
+
+    /// Something was asked of the forge that nothing calls off.
+    pub fn acting(&self) -> bool {
+        self.merging() || self.readying()
     }
 
     fn read(&mut self) -> Vec<Effect> {
@@ -157,25 +182,36 @@ impl MergeDrive {
             return;
         };
         let allowed = |shown: &Merging| shown.ways.contains(&way);
-        if !form.merging() && form.shown.as_ref().is_some_and(allowed) {
+        if !form.acting() && form.shown.as_ref().is_some_and(allowed) {
             form.way = Some(way);
         }
     }
 
-    /// The form's button: merge what it shows, or, where nothing could be
-    /// read, read again.
+    /// The form's button: merge what it shows, mark it ready while it is a
+    /// draft, or, where nothing could be read, read again.
     #[must_use = "its effects are to be carried"]
     pub fn press(&mut self) -> Vec<Effect> {
         let Some(form) = self.form.as_mut() else {
             return Vec::new();
         };
         match form.doing {
-            Doing::Reading(_) | Doing::Merging(_) => return Vec::new(),
+            Doing::Reading(_) | Doing::Readying(_) | Doing::Merging(_) => return Vec::new(),
             Doing::Nothing => {}
         }
         let Some(shown) = form.shown.clone() else {
             return form.read();
         };
+        if shown.draft() {
+            let going = UnderWay::default();
+            let stop = going.0.clone();
+            form.doing = Doing::Readying(going);
+            (form.why, form.came) = (None, None);
+            return vec![Effect::Ready {
+                root: form.root.clone(),
+                url: form.url.clone(),
+                stop,
+            }];
+        }
         // A queue merges its own way, whichever is named to it.
         let way = form.way.or(shown.queue.then_some(Way::Merge));
         let Some(way) = way.filter(|_| shown.refuses().is_none()) else {
@@ -193,9 +229,9 @@ impl MergeDrive {
         }]
     }
 
-    /// Put the form away; nothing while it merges.
+    /// Put the form away; nothing while the forge is to answer an act.
     pub fn cancel(&mut self) {
-        self.form.take_if(|form| !form.merging());
+        self.form.take_if(|form| !form.acting());
     }
 
     /// What the world reports back.
@@ -223,6 +259,13 @@ impl MergeDrive {
                 }
                 Vec::new()
             }
+            // Shown as it is now, and merged by a press of its own.
+            (Input::Readied { stop, readied }, Doing::Readying(going)) if going.0 == stop => {
+                form.came = readied.err();
+                let mut effects = form.read();
+                effects.push(Effect::Refresh(form.url.clone()));
+                effects
+            }
             (Input::Came { stop, came }, Doing::Merging(going)) if going.0 == stop => {
                 form.doing = Doing::Nothing;
                 let url = form.url.clone();
@@ -248,7 +291,7 @@ impl MergeDrive {
                 self.form = None;
                 vec![Effect::Say(said), Effect::Refresh(url)]
             }
-            (Input::Read { .. } | Input::Came { .. }, _) => Vec::new(),
+            (Input::Read { .. } | Input::Readied { .. } | Input::Came { .. }, _) => Vec::new(),
         }
     }
 }
