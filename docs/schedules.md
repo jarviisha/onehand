@@ -51,6 +51,12 @@ look).
 **When:** a five-field cron line, as `crates/core/src/schedule/cron.rs` reads it. The machine's
 time zone; across a daylight-saving change a time can come twice or not at all.
 
+## The page
+
+A project picker, then a row per schedule with its switch, read every minute. A row's text opens the
+form; *+ New schedule* refuses with no project. The form's back, and Esc, ask first over changes;
+problems stand along its foot, none on an untouched new form.
+
 ## The clock
 
 Code: `crates/app/src/schedules.rs`, `crates/core/src/schedule/drive.rs`
