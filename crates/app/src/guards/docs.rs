@@ -518,7 +518,7 @@ const DOCUMENT_BUDGETS: [(&str, usize); 23] = [
     ("docs/rules-and-gotchas.md", 9),
     ("docs/schedules.md", 7),
     ("docs/screens.md", 26),
-    ("docs/tasks.md", 24),
+    ("docs/tasks.md", 25),
     ("docs/ui-patterns.md", 47),
     ("docs/workflows.md", 43),
 ];

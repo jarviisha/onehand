@@ -18,7 +18,8 @@ use onehand_core::git::remote::{
     NotPushed, fetch_blocking, fetch_from_blocking, is_gone, push_blocking, push_to_blocking,
 };
 use onehand_core::issues::Snapshot;
-use pulls::{FIELDS, pull_request_at, pull_requests};
+use onehand_core::merge::{Merging, Way};
+use pulls::{FIELDS, MERGING_FIELDS, WAYS_FIELDS, merging, pull_request_at, pull_requests};
 use remote::{github_remote, https_url, origin_url, ssh_resolve_blocking};
 use serde::Deserialize;
 use std::path::Path;
@@ -96,9 +97,31 @@ impl Connector for GitHub {
         match gh(root, &["pr", "view", "--json", FIELDS, "--", at]) {
             Ok(json) => pull_request_at(&json).map(Some),
             // `gh` says one that is not there in words, as it does an issue.
-            Err(why) if why.contains("Could not resolve to a PullRequest") => Ok(None),
+            Err(why) if is_no_pull_request(&why) => Ok(None),
             Err(why) => Err(why),
         }
+    }
+
+    fn merging_blocking(&self, root: &Path, url: &str) -> Result<Option<Merging>, String> {
+        let fields = format!("{FIELDS},{MERGING_FIELDS}");
+        let said = match gh(root, &["pr", "view", "--json", &fields, "--", url]) {
+            Ok(said) => said,
+            Err(why) if is_no_pull_request(&why) => return Ok(None),
+            Err(why) => return Err(why),
+        };
+        // Its own repository's ways, whichever `gh` works on here.
+        let repository = url.split("/pull/").next().unwrap_or(url);
+        let ways = gh(
+            root,
+            &["repo", "view", "--json", WAYS_FIELDS, "--", repository],
+        )?;
+        let mut read = merging(&said, &ways)?;
+        read.queue = queues(root, repository, &read.into)?;
+        Ok(Some(read))
+    }
+
+    fn merge_blocking(&self, root: &Path, url: &str, way: Way, head: &str) -> Result<(), String> {
+        (gh(root, &merge_args(url, way, head)).map(drop)).map_err(|said| merge_refused(&said))
     }
 
     fn open_pull_requests_blocking(
@@ -538,6 +561,64 @@ fn both_ways_pushed(over_origin: &NotPushed, over_https: NotPushed) -> NotPushed
     }
 }
 
+/// Whether `gh` said there is no such pull request, as it does in words.
+fn is_no_pull_request(said: &str) -> bool {
+    said.contains("Could not resolve to a PullRequest")
+}
+
+/// Whether the branch `into` of the repository at the address `repository`
+/// takes pull requests through a merge queue, which `gh` says only by its API.
+fn queues(root: &Path, repository: &str, into: &str) -> Result<bool, String> {
+    let mut parts = repository.trim_end_matches('/').rsplit('/');
+    let (name, owner) = (parts.next(), parts.next());
+    let asked = "query($o:String!,$n:String!,$b:String!){\
+                 repository(owner:$o,name:$n){mergeQueue(branch:$b){id}}}";
+    let args = [
+        "api".to_string(),
+        "graphql".to_string(),
+        format!("-fquery={asked}"),
+        format!("-fo={}", owner.unwrap_or_default()),
+        format!("-fn={}", name.unwrap_or_default()),
+        format!("-fb={into}"),
+        "-q.data.repository.mergeQueue.id".to_string(),
+    ];
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    gh(root, &args).map(|id| !id.is_empty())
+}
+
+/// Why a merge was refused, of what `gh` `said`: it goes on to advise a shell
+/// user on their next command, passing over the repository's rules among them.
+fn merge_refused(said: &str) -> String {
+    let advice = |line: &str| {
+        [
+            "To have the pull request",
+            "To use administrator",
+            "Run the following",
+            "gh pr ",
+        ]
+        .into_iter()
+        .any(|start| line.trim_start().starts_with(start))
+    };
+    let why: Vec<&str> = (said.lines().take_while(|line| !advice(line)))
+        .map(|line| line.trim().trim_start_matches(['X', '✗', '!']).trim())
+        .filter(|line| !line.is_empty())
+        .collect();
+    match why.is_empty() {
+        true => said.trim().to_string(),
+        false => why.join(" "),
+    }
+}
+
+/// `gh`'s arguments merging the pull request at `url`, `way`, at `head` alone.
+fn merge_args<'a>(url: &'a str, way: Way, head: &'a str) -> [&'a str; 7] {
+    let way = match way {
+        Way::Squash => "--squash",
+        Way::Merge => "--merge",
+        Way::Rebase => "--rebase",
+    };
+    ["pr", "merge", way, "--match-head-commit", head, "--", url]
+}
+
 /// Whether the remote `url` is of the repository `name`, *owner/name*. By its
 /// path alone: its host may be an alias from the person's ssh settings.
 fn names_repository(url: &str, name: &str) -> bool {
@@ -699,6 +780,44 @@ mod tests {
         assert_eq!(said, lost(both));
         let behind = NotPushed::Behind("[rejected]".to_string());
         assert_eq!(both_ways_pushed(&lost("no key"), behind.clone()), behind);
+    }
+
+    /// At the commit shown, and with nothing that passes over a rule.
+    #[test]
+    fn a_merge_names_its_commit_and_forces_nothing() {
+        let args = merge_args("u", Way::Squash, "c").join(" ");
+        assert_eq!(args, "pr merge --squash --match-head-commit c -- u");
+    }
+
+    #[test]
+    fn a_merge_refused_says_why_and_not_how_to_pass_over_it() {
+        let said = "X Pull request o/r#7 is not mergeable: the base branch policy prohibits \
+                    the merge.\nTo have the pull request merged after all the requirements \
+                    have been met, add the `--auto` flag.\nTo use administrator privileges \
+                    to immediately merge the pull request, add the `--admin` flag.";
+        assert_eq!(
+            merge_refused(said),
+            "Pull request o/r#7 is not mergeable: the base branch policy prohibits the merge."
+        );
+        assert_eq!(merge_refused("HTTP 502"), "HTTP 502");
+    }
+
+    #[test]
+    fn a_pull_request_is_read_with_the_ways_to_merge_it() {
+        let said = r#"{"url":"u","number":7,"title":"T","state":"OPEN","isDraft":false,
+            "headRefOid":"c","mergeable":"MERGEABLE","reviewDecision":"REVIEW_REQUIRED",
+            "headRefName":"fix","baseRefName":"main"}"#;
+        let ways = r#"{"mergeCommitAllowed":true,"squashMergeAllowed":true,
+            "rebaseMergeAllowed":false,"viewerDefaultMergeMethod":"SQUASH"}"#;
+        let read = merging(said, ways).unwrap();
+        assert_eq!(read.ways, [Way::Squash, Way::Merge]);
+        assert!(read.unapproved);
+        assert_eq!((read.from.as_str(), read.into.as_str()), ("fix", "main"));
+        let free = said.replace("REVIEW_REQUIRED", "");
+        assert!(!merging(&free, ways).unwrap().unapproved);
+        assert!(!read.unsettled);
+        let asked = said.replace("MERGEABLE", "UNKNOWN");
+        assert!(merging(&asked, ways).unwrap().unsettled);
     }
 
     #[test]

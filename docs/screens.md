@@ -219,6 +219,7 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - *Queue several*, on the list's head while a project has a board, chooses issues to queue (K-33).
 - A new issue's form, on a project with a board, offers *Create and queue*; a queue the board refuses
   after the save says *Saved #N, not queued: <why>*.
+- *Merge…*: [tasks.md](tasks.md)
 - *Link a pull request*: its number or address, those found, *Close issue when merged*, as they stand.
 - *Start a task*: *Close issue when finished* is off as it opens. Enter presses nothing.
   While it starts, *Cancel*, ✕ and Esc refuse.

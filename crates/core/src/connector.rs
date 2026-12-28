@@ -16,6 +16,7 @@
 
 use crate::git::remote::NotPushed;
 use crate::issues::Snapshot;
+use crate::merge::{Merging, Way};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -142,6 +143,24 @@ pub trait Connector: Send + Sync + 'static {
             "{} reads no pull request by its address.",
             self.name()
         ))
+    }
+
+    /// The pull request at `url` as a person is to merge it, or `None` when
+    /// the forge has none there.
+    fn merging_blocking(&self, _root: &Path, _url: &str) -> Result<Option<Merging>, String> {
+        Err(format!("{} merges no pull request.", self.name()))
+    }
+
+    /// Merge the pull request at `url`, `way`, while its branch is at the
+    /// commit `head`, passing over no rule of its repository.
+    fn merge_blocking(
+        &self,
+        _root: &Path,
+        _url: &str,
+        _way: Way,
+        _head: &str,
+    ) -> Result<(), String> {
+        Err(format!("{} merges no pull request.", self.name()))
     }
 
     /// The open pull requests from `branch` of this repository itself, a
@@ -373,6 +392,21 @@ pub mod fake {
             let named = |url: &str| url == at || url.rsplit('/').next() == Some(at);
             let found = self.pulls.iter().find(|(_, _, url)| named(url));
             Ok(found.map(|&(_, state, url)| pull(state, url)))
+        }
+        fn merging_blocking(&self, _: &Path, url: &str) -> Result<Option<Merging>, String> {
+            let found = self.pulls.iter().find(|(_, _, at)| *at == url);
+            Ok(found.map(|&(from, state, url)| Merging {
+                pull: pull(state, url),
+                from: from.to_string(),
+                into: "main".to_string(),
+                unapproved: false,
+                unsettled: false,
+                ways: vec![Way::Squash, Way::Merge],
+                queue: false,
+            }))
+        }
+        fn merge_blocking(&self, _: &Path, _: &str, _: Way, _: &str) -> Result<(), String> {
+            Ok(())
         }
         fn open_pull_requests_blocking(
             &self,

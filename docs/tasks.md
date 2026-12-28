@@ -18,7 +18,7 @@ One page answering what is running, what needs me, and what has finished.
   |---|---|---|
   | *Needs attention*, waiting | a live run waiting for approval, out of time, or on a card; it keeps its place, unless a board's | Extend (out of time only), Open session, Stop |
   | *Needs attention*, ended | a run that ended exhausted, failed, timed out or interrupted; its place is free | Resume (interrupted only), Retry, Dismiss |
-  | *To review* | done, its pull request open, and its issue, if any, standing on it | Open pull request |
+  | *To review* | done, its pull request open, and its issue, if any, standing on it | Open pull request, Merge… |
   | *Running* | the one run working in each place | Open session, Stop |
   | *Queued* | tasks waiting for their place, and a board's task whose Extend or Continue waits for a team place | Stop |
   | *Finished* | done, stopped by a person, taken over, dismissed | none on its row; Retry in its detail |
@@ -32,6 +32,12 @@ One page answering what is running, what needs me, and what has finished.
   a project's page sets it. The boxes stand two by two while the column holds two. A row's actions
   are in its `⋯`, shown on hover and on a right-click, and stay drawn under *Needs attention* and *To review*. **Every box is capped at 50 rows** and says how many it left out.
 - ***To review* says what is not yet or could not be read**; *Nothing to review* only once all was.
+- ***Merge…*, on a task to review and beside its pull request in its detail**, asks first: the pull
+  request read anew, and the way its repository allows, the person's own default first. It merges the
+  commit shown and no later one, as the forge's rules let it, never past them; checks that did not
+  pass and a missing review are said, a draft, a conflict or a close refuses, as does either on a
+  branch with a merge queue, which would merge it later by itself. The branch stays. What a
+  merge means for the issue is what it is when merged on the forge. `crates/core/src/merge.rs`
 - **The project page does not list tasks**; this page narrowed to it does; its head
   offers **Run check** with a check command, and says where it cannot run.
 - **A row says where its task came from** when a person did not start it: a schedule's reads with

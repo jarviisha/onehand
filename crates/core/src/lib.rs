@@ -43,6 +43,7 @@ pub mod git;
 pub mod host;
 pub mod instance;
 pub mod issues;
+pub mod merge;
 pub mod preflight;
 pub mod process;
 pub mod project;

@@ -7,8 +7,8 @@ use crate::Paint as _;
 use crate::palette::Mix as _;
 use crate::{ControlSize, Quiet as _, action, control_fill};
 use gpui::{
-    AnyElement, App, BoxShadow, Div, ElementId, Hsla, IntoElement, ParentElement as _, Rems,
-    SharedString, Styled as _, Window, div, point, px, rems,
+    AnyElement, App, BoxShadow, Div, ElementId, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Rems, SharedString, Styled as _, Window, div, point, px, rems,
 };
 use std::rc::Rc;
 
@@ -218,6 +218,20 @@ pub fn switch(
         .into_any_element()
 }
 
+/// `switch`, a [`switch`], locked while `locked` holds: its choice stands and
+/// none is picked, as what it chose is being done.
+pub fn locked_switch(switch: AnyElement, locked: bool) -> Div {
+    let cover = locked.then(|| {
+        // Over it, so neither the pointer nor a press reaches a choice.
+        div().absolute().inset_0().occlude().cursor_not_allowed()
+    });
+    div()
+        .w_full()
+        .relative()
+        .child(crate::inert::inert(switch, locked))
+        .children(cover)
+}
+
 /// One of more choices than a [`switch`] holds, each at its own width: the
 /// same filled track, padded and parted as a switch's, its [`segment`]s
 /// wrapping onto further lines in a narrow container. The fill is what
@@ -236,4 +250,43 @@ pub fn choice_track(choices: impl IntoIterator<Item = impl IntoElement>, cx: &Ap
         .p(SEGMENT_INSET)
         .gap_0p5()
         .children(choices)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{Context, Modifiers, Render, TestAppContext, point};
+    use std::cell::Cell;
+
+    struct Probe {
+        locked: bool,
+        picked: Rc<Cell<Option<usize>>>,
+    }
+
+    impl Render for Probe {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let picked = self.picked.clone();
+            let labels = ["One".into(), "Two".into()];
+            let pick = move |at: &usize, _: &mut Window, _: &mut App| picked.set(Some(*at));
+            let switch = switch("probe", &labels, 0, ControlSize::Tall, pick, cx);
+            div().w(px(200.)).child(locked_switch(switch, self.locked))
+        }
+    }
+
+    /// Its choice stands and none is picked while it is locked.
+    #[gpui::test]
+    fn a_locked_switch_picks_nothing(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        for locked in [false, true] {
+            let picked = Rc::new(Cell::new(None));
+            let probe = picked.clone();
+            let (_, cx) = cx.add_window_view(move |_, _| Probe {
+                locked,
+                picked: probe,
+            });
+            cx.run_until_parked();
+            cx.simulate_click(point(px(150.), px(12.)), Modifiers::none());
+            assert_eq!(picked.get(), (!locked).then_some(1), "locked: {locked}");
+        }
+    }
 }
