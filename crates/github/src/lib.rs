@@ -112,6 +112,20 @@ impl Connector for GitHub {
         gh(root, &args).and_then(|json| pull_requests(&json))
     }
 
+    /// `gh` works on `upstream` where there is one, whatever `origin` is.
+    fn pulls_elsewhere_blocking(&self, root: &Path) -> Result<bool, String> {
+        let args = [
+            "repo",
+            "view",
+            "--json",
+            "nameWithOwner",
+            "-q",
+            ".nameWithOwner",
+        ];
+        let works_on = gh(root, &args)?;
+        Ok(!names_repository(&origin_url(root)?, &works_on))
+    }
+
     fn mark_ready_blocking(&self, root: &Path, number: u64) -> Result<(), String> {
         gh(root, &["pr", "ready", &number.to_string()]).map(drop)
     }
@@ -524,6 +538,16 @@ fn both_ways_pushed(over_origin: &NotPushed, over_https: NotPushed) -> NotPushed
     }
 }
 
+/// Whether the remote `url` is of the repository `name`, *owner/name*. By its
+/// path alone: its host may be an alias from the person's ssh settings.
+fn names_repository(url: &str, name: &str) -> bool {
+    let path = url.trim_end_matches('/').trim_end_matches(".git");
+    let mut parts = path.rsplit(['/', ':']);
+    let (repo, owner) = (parts.next(), parts.next());
+    let said = format!("{}/{}", owner.unwrap_or_default(), repo.unwrap_or_default());
+    said.eq_ignore_ascii_case(name)
+}
+
 /// `gh`'s arguments opening a draft pull request from `branch` into `into`,
 /// or into the default branch with none.
 fn create_args<'a>(
@@ -675,6 +699,18 @@ mod tests {
         assert_eq!(said, lost(both));
         let behind = NotPushed::Behind("[rejected]".to_string());
         assert_eq!(both_ways_pushed(&lost("no key"), behind.clone()), behind);
+    }
+
+    #[test]
+    fn a_remote_names_its_repository_however_it_is_reached() {
+        for url in [
+            "git@github-work:Me/r.git",
+            "https://github.com/me/r",
+            "ssh://git@github.com:22/me/r.git/",
+        ] {
+            assert!(names_repository(url, "me/r"), "{url}");
+            assert!(!names_repository(url, "them/r"), "{url}");
+        }
     }
 
     #[test]

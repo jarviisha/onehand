@@ -339,6 +339,11 @@ pub struct Shell {
     push: onehand_core::push::drive::PushDrive,
     /// What holds the keys in its dialog, which has no field.
     push_focus: gpui::FocusHandle,
+    /// The words of the draft it opens.
+    push_title: onehand_ui::TextBox,
+    push_body: onehand_ui::TextArea,
+    /// The forges it asks; a test puts its own.
+    push_forges: &'static [&'static dyn onehand_core::connector::Connector],
     /// The commands each project folder suggests routing, read once a folder.
     route_suggestions: HashMap<PathBuf, Vec<&'static str>>,
     /// The folders of this window's offloaded projects whose writers are

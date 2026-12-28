@@ -329,7 +329,8 @@ minor bump may break any of them.
 - *Push…*, in the branch chip's menu, puts a session's branch on `origin`: it shows the commits
   that would go and how many files stay, then sends exactly those, also while an agent works. It
   never forces: where `origin` has commits the branch lacks, it says so and sends nothing. *Stop*
-  ends a push under way, and `origin` is read to say whether it had it.
+  ends a push under way, and `origin` is read to say whether it had it. It names the pull request
+  the push updates, or opens a draft once the push landed, worded from its commits.
 - *Pull*, under it, brings what `origin` added to the branch here, while nobody works in the
   checkout. It never merges, rebases or writes over a file not committed: where that would take
   one, it says so and changes nothing.
