@@ -50,7 +50,7 @@ impl Connector for Forge {
     }
     fn pull_request_at_blocking(&self, _: &Path, _: &str) -> Result<Option<PullRequest>, String> {
         let less = |n: usize| n.checked_sub(1);
-        let behind = self.behind.fetch_update(SeqCst, SeqCst, less).is_ok();
+        let behind = self.behind.try_update(SeqCst, SeqCst, less).is_ok();
         self.then.clone().map(|found| {
             found.map(|pull| PullRequest {
                 draft: pull.draft || behind,
