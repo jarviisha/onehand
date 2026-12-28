@@ -249,6 +249,10 @@ impl Chat {
     /// it, which is what listing used to do to every conversation in the store.
     pub(super) fn first_prompt(&self) -> String {
         const PREVIEW_MAX: usize = 200;
+        // Not the first one loaded, which is another with every page read.
+        if let Some(unread) = self.unread.as_ref().filter(|unread| unread.items > 0) {
+            return unread.preview.clone();
+        }
         self.history
             .iter()
             .chain(self.items.iter())
@@ -336,6 +340,9 @@ impl Chat {
     /// agent name. Looks through resumed `history` then live `items`. `None`
     /// until a prompt exists (callers fall back to the agent name).
     pub(crate) fn derived_title(&self) -> Option<String> {
+        if let Some(unread) = self.unread.as_ref().filter(|unread| unread.items > 0) {
+            return summarize_title(&unread.preview);
+        }
         self.history
             .iter()
             .chain(self.items.iter())

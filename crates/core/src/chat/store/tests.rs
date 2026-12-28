@@ -1,7 +1,10 @@
 use super::*;
 use crate::acp::{ToolCall, ToolContent, ToolKind, ToolStatus};
+use crate::chat::drive::{Effect, Input, Signal};
 use crate::chat::model::{Chat, Md, SubagentItem, SubagentState, SwitchKind, SwitchNote, ToolItem};
+use crate::chat::Earlier;
 use crate::project::ProjectId;
+use crate::Now;
 use std::sync::Arc;
 
 /// One conversation's metadata, read back off disk.
@@ -423,7 +426,7 @@ fn a_turn_landing_late_keeps_the_newer_name() {
 }
 
 #[test]
-fn a_bounded_load_says_so_and_keeps_the_tail() {
+fn a_bounded_load_says_so_and_reads_the_rest_after() {
     let store = scratch("bounded");
     let mut chat = chat_in(&store, "s1");
     for i in 0..MAX_RESTORED_ITEMS + 10 {
@@ -437,16 +440,143 @@ fn a_bounded_load_says_so_and_keeps_the_tail() {
 
     let back = load(&conv_dir(&store, "s1")).unwrap();
     assert!(!back.complete);
-    assert_eq!(
-        back.items.len(),
-        MAX_RESTORED_ITEMS + 1,
-        "the tail plus a line saying so"
-    );
-    assert!(matches!(back.items[0], ChatItem::Notice { .. }));
+    assert_eq!(back.items.len(), MAX_RESTORED_ITEMS);
+    assert_eq!(back.unread.as_ref().unwrap().items, 10);
     let ChatItem::User(last) = back.items.last().unwrap() else {
         panic!()
     };
     assert_eq!(last.text, format!("message {}", MAX_RESTORED_ITEMS + 9));
+
+    // The rest put in front: whole and in order, and what was shown is known
+    // by what it was. Nothing of it is written a second time.
+    let mut next = crate::chat::SessionDrive::new(chat_in(&store, "s1"));
+    next.resume(back);
+    let known = next.prompts();
+    let asked = next.read_earlier();
+    let [Effect::ReadEarlier { dir, before }] = &asked[..] else {
+        panic!("one read");
+    };
+    assert!(next.read_earlier().is_empty(), "one at a time");
+    let read = |result| Input::EarlierRead {
+        dir: dir.clone(),
+        before: *before,
+        result,
+    };
+    let now = Now {
+        secs: 1,
+        at: std::time::Instant::now(),
+    };
+    assert_eq!(next.earlier(), Some(Earlier::Reading));
+    let told = next.handle(read(Err("gone".into())), now);
+    let [Effect::Signal(Signal::EarlierFailed(why)), Effect::Changed] = &told[..] else {
+        panic!("said once");
+    };
+    assert_eq!(why, "gone");
+    assert_eq!(next.earlier(), Some(Earlier::Kept));
+    assert_eq!(
+        next.derived_title().as_deref(),
+        Some("Message 0"),
+        "its own"
+    );
+    assert_eq!(next.read_earlier().len(), 1, "asked for again");
+    next.handle(read(load_before(dir, *before)), now);
+    assert_eq!(next.earlier(), None, "none is left");
+    assert_eq!(next.prompts()[10..], known);
+    for (ix, prompt) in next.prompts().iter().enumerate() {
+        let Some(ChatItem::User(user)) = next.item_at(prompt.at) else {
+            panic!("a prompt")
+        };
+        assert_eq!(user.text, format!("message {ix}"));
+    }
+    drop(next);
+    let lines = std::fs::read_to_string(conv_dir(&store, "s1").join("items.jsonl")).unwrap();
+    assert_eq!(lines.lines().count(), MAX_RESTORED_ITEMS + 10);
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// A page opens at a prompt, never inside a turn; and a save that fails after
+/// the page before it was read in is sent again as it was, no line of that
+/// page with it.
+#[test]
+fn a_page_starts_a_turn_and_moves_no_save() {
+    let store = scratch("page");
+    let mut chat = chat_in(&store, "s1");
+    let turns = MAX_RESTORED_ITEMS;
+    for i in 0..turns {
+        chat.push_user(format!("message {i}"), Vec::new(), now_secs());
+        chat.items.push(ChatItem::Agent(Md::parse("one")));
+        chat.items.push(ChatItem::notice("two"));
+    }
+    save(&mut chat);
+    drop(chat);
+
+    let dir = conv_dir(&store, "s1");
+    let back = load(&dir).unwrap();
+    assert!(back.items.len() > MAX_RESTORED_ITEMS, "a whole turn");
+    assert!(matches!(back.items[0], ChatItem::User(_)));
+    let mut next = chat_in(&store, "s1");
+    next.resume_from(back);
+    next.push_user("since".into(), Vec::new(), now_secs());
+    let failed = next.flush().expect("a line to write");
+    let unread = next.begin_earlier().expect("some on disk");
+    let page = load_before(&unread.dir, unread.items).unwrap();
+    assert!(page.len() < unread.items, "one page of several");
+    assert!(matches!(page[0], ChatItem::User(_)));
+    let shown = next.history.len();
+    next.put_earlier(&unread.dir, unread.items - 1, Ok(Vec::new()));
+    assert_eq!(next.earlier(), Some(Earlier::Reading), "another place's");
+    next.put_earlier(&unread.dir, unread.items, Ok(page));
+    assert!(next.history.len() > shown);
+    next.unflush(&failed);
+    let again = next.flush().expect("the same again");
+    assert_eq!(again.lines, failed.lines);
+    drop(next);
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// A page that lands while the agent sends the conversation again is let go,
+/// and can be asked for once that is over; a restart takes along where the
+/// reading had come to.
+#[test]
+fn a_page_landing_in_a_replay_is_asked_for_again() {
+    let store = scratch("page-replay");
+    let mut chat = chat_in(&store, "s1");
+    for i in 0..MAX_RESTORED_ITEMS + 10 {
+        chat.push_user(format!("message {i}"), Vec::new(), now_secs());
+    }
+    save(&mut chat);
+    drop(chat);
+    let mut next = chat_in(&store, "s1");
+    next.resume_from(load(&conv_dir(&store, "s1")).unwrap());
+    let unread = next.begin_earlier().expect("some on disk");
+    let page = load_before(&unread.dir, unread.items);
+    next.consume_replay();
+    assert_eq!(next.earlier(), None, "not known yet");
+    next.put_earlier(&unread.dir, unread.items, page);
+    next.settle_replay();
+    assert_eq!(next.earlier(), Some(Earlier::Kept));
+    assert_eq!(next.history.len(), MAX_RESTORED_ITEMS);
+    assert_eq!(next.first(), 10);
+    let taken = next.take_snapshot().unwrap();
+    let mut last = chat_in(&store, "s1");
+    last.resume_from(taken);
+    assert_eq!((last.first(), last.earlier()), (10, Some(Earlier::Kept)));
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+/// A turn longer than another page is cut in two rather than read whole.
+#[test]
+fn one_long_turn_is_read_a_page_at_a_time() {
+    let store = scratch("page-long");
+    let mut chat = chat_in(&store, "s1");
+    chat.push_user("go".into(), Vec::new(), now_secs());
+    for _ in 0..MAX_RESTORED_ITEMS * 3 {
+        chat.items.push(ChatItem::notice("two"));
+    }
+    save(&mut chat);
+    drop(chat);
+    let back = load(&conv_dir(&store, "s1")).unwrap();
+    assert_eq!(back.items.len(), MAX_RESTORED_ITEMS);
     let _ = std::fs::remove_dir_all(&store);
 }
 

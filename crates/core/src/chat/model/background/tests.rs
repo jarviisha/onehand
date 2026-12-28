@@ -520,6 +520,7 @@ fn a_pending_rewrite_is_not_work_between_turns() {
         items: vec![ChatItem::User(UserMsg::text("message 0"))],
         written: 1,
         complete: true,
+        unread: None,
         rewrite: false,
         ..Default::default()
     });

@@ -67,7 +67,7 @@ impl Chat {
         }
         let from = self.session_id.clone()?;
         let archive = self.conv_key()?.clone();
-        let at = target.index();
+        let at = self.index_of(target);
         // Above a hand-off, the agent's session holds none of it.
         let whole = match target {
             TranscriptItemId::Live(_) => Some(self.history.len() + at),
@@ -127,6 +127,7 @@ impl Chat {
         self.items.clear();
         self.terminals.clear();
         self.history = seed.items;
+        self.unread = None;
         self.persisted = 0;
         self.replay = Replay::Settled;
         self.rewrite = false;

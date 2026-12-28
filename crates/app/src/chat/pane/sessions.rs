@@ -456,6 +456,9 @@ impl ChatPane {
                     ChatEvent::Session(Signal::StopRefused(why)) => {
                         cx.emit(ChatPaneEvent::StopRefused(why.clone()));
                     }
+                    ChatEvent::Session(Signal::EarlierFailed(why)) => {
+                        cx.emit(ChatPaneEvent::EarlierFailed(why.clone()));
+                    }
                     ChatEvent::Session(Signal::SaveFailed(why)) => {
                         cx.emit(ChatPaneEvent::ArchiveFailed(why.clone()));
                     }

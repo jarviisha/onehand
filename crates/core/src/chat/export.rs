@@ -11,6 +11,9 @@ use crate::chat::model::{Chat, ChatItem};
 pub fn export_markdown(chat: &Chat) -> String {
     let mut out = String::new();
     out.push_str("# onehand conversation\n\n");
+    if chat.earlier().is_some() {
+        out.push_str("_Earlier messages of this conversation are not in this file._\n\n");
+    }
     push_items(&mut out, chat, chat.history.iter().chain(chat.items.iter()));
     out
 }

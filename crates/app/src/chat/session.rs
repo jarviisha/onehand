@@ -741,6 +741,11 @@ impl ChatSession {
         cx.notify();
     }
 
+    /// Read the messages before the first one shown.
+    pub(crate) fn read_earlier(&mut self, cx: &mut Context<Self>) {
+        self.drive(cx, |drive, _| ((), drive.read_earlier()));
+    }
+
     /// Carry out `fx`, none of which is the pane's: only a person's prompt,
     /// the answer to its code's send, and the answer to where the person is
     /// ask anything of the pane, and each has a command of its own here.
@@ -872,6 +877,26 @@ impl ChatSession {
                     })
                     .detach();
                 }
+                Effect::ReadEarlier { dir, before } => {
+                    cx.spawn(async move |session, cx| {
+                        let from = dir.clone();
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move { onehand_core::chat::load_before(&from, before) })
+                            .await;
+                        let _ = session.update(cx, |session: &mut Self, cx| {
+                            let read = Input::EarlierRead {
+                                dir,
+                                before,
+                                result,
+                            };
+                            let fx = session.chat.handle(read, Now::read());
+                            session.carry(fx, cx);
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                }
                 Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
                 | Effect::PromptAgain
@@ -908,6 +933,7 @@ impl ChatSession {
                 | Effect::SaveTitle { .. }
                 | Effect::Look(_)
                 | Effect::ReadStart
+                | Effect::ReadEarlier { .. }
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
                 | Effect::Tell { .. }
@@ -959,6 +985,7 @@ impl ChatSession {
                 | Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
                 | Effect::ReadStart
+                | Effect::ReadEarlier { .. }
                 | Effect::Unsent(_)
                 | Effect::Tell { .. }
                 | Effect::Disconnect
@@ -1008,6 +1035,7 @@ impl ChatSession {
                 | Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
                 | Effect::ReadStart
+                | Effect::ReadEarlier { .. }
                 | Effect::Unsent(_)
                 | Effect::PromptAgain
                 | Effect::Disconnect

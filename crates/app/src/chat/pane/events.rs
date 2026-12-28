@@ -268,6 +268,8 @@ pub enum ChatPaneEvent {
     PickRefused(String),
     /// The adapter would not stop a background item: why.
     StopRefused(String),
+    /// Messages before the first one shown could not be read, and why.
+    EarlierFailed(String),
     /// A conversation is being forked: a session on the project at `root`,
     /// running `spec`, the agent of the conversation forked from. The fork
     /// itself is waiting in the pane for that session.

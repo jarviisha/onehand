@@ -78,6 +78,7 @@ impl Front {
                 | Effect::SendCode { .. }
                 | Effect::WriteHandoff { .. }
                 | Effect::ReadStart
+                | Effect::ReadEarlier { .. }
                 | Effect::PromptAgain
                 | Effect::Unsent(_)
                 | Effect::SaveTitle { .. }
@@ -263,7 +264,7 @@ fn names(fx: &[Effect]) -> Vec<String> {
             Effect::SendCode { .. } => Some("SendCode".into()),
             Effect::WriteHandoff { .. } => Some("WriteHandoff".into()),
             // Of every first prompt; a test of its own holds it.
-            Effect::ReadStart => None,
+            Effect::ReadStart | Effect::ReadEarlier { .. } => None,
             Effect::PromptAgain => Some("PromptAgain".into()),
             Effect::Unsent(_) => Some("Unsent".into()),
             Effect::SaveTitle { .. } => Some("SaveTitle".into()),
@@ -316,6 +317,7 @@ fn armed(fx: &[Effect]) -> Option<u64> {
         | Effect::SendCode { .. }
         | Effect::WriteHandoff { .. }
         | Effect::ReadStart
+        | Effect::ReadEarlier { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -340,6 +342,7 @@ fn take_save(fx: Vec<Effect>) -> Box<PendingWrite> {
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
             | Effect::ReadStart
+            | Effect::ReadEarlier { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -366,6 +369,7 @@ fn code_token(fx: &[Effect]) -> u64 {
             | Effect::CommitSwitch(_)
             | Effect::WriteHandoff { .. }
             | Effect::ReadStart
+            | Effect::ReadEarlier { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)
@@ -1241,6 +1245,7 @@ fn title_write(fx: &[Effect]) -> Option<(u64, Option<String>)> {
         | Effect::SendCode { .. }
         | Effect::WriteHandoff { .. }
         | Effect::ReadStart
+        | Effect::ReadEarlier { .. }
         | Effect::PromptAgain
         | Effect::Unsent(_)
         | Effect::Request(_)
@@ -1815,6 +1820,7 @@ fn tells(fx: &[Effect]) -> Vec<(Away, bool, bool)> {
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
             | Effect::ReadStart
+            | Effect::ReadEarlier { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::Request(_)

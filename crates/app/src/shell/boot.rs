@@ -239,6 +239,9 @@ impl Shell {
                         crate::toast::failed("Changing the agent's setting", why),
                         cx,
                     ),
+                    E::EarlierFailed(why) => {
+                        window.toast(crate::toast::failed("Reading earlier messages", why), cx)
+                    }
                     E::StopRefused(why) => window.toast(
                         crate::toast::failed("Stopping the background item", why),
                         cx,

@@ -162,6 +162,8 @@ pub enum Signal {
     PickRefused(String),
     /// The agent would not stop a background item: why.
     StopRefused(String),
+    /// Earlier messages could not be read: why.
+    EarlierFailed(String),
     /// The transcript could not be written: why. Said once, at the first of a
     /// run of failures.
     SaveFailed(String),
@@ -218,6 +220,14 @@ pub enum Effect {
     /// answer is **dropped** once the agent has used a tool: it may have
     /// committed by then.
     ReadStart,
+    /// Read the messages before item `before` of the conversation kept in
+    /// `dir` ([`crate::chat::load_before`]), and report
+    /// [`Input::EarlierRead`]. A late answer is **dropped** once the
+    /// transcript starts somewhere else.
+    ReadEarlier {
+        dir: std::path::PathBuf,
+        before: usize,
+    },
     /// What the prompt waited on is done (the code is up, the hand-off
     /// written): send the person's prompt again, from where it waits.
     PromptAgain,
@@ -313,6 +323,12 @@ pub enum Input {
     /// Where the checkout stood for [`Effect::ReadStart`]; none outside a
     /// repository, or where git did not say.
     Stood(Option<Stood>),
+    /// What [`Effect::ReadEarlier`] read, or why it could not.
+    EarlierRead {
+        dir: std::path::PathBuf,
+        before: usize,
+        result: Result<Vec<super::ChatItem>, String>,
+    },
 }
 
 /// Whether a batch of events may take another.
@@ -917,7 +933,27 @@ impl SessionDrive {
                 }
                 Vec::new()
             }
+            Input::EarlierRead {
+                dir,
+                before,
+                result,
+            } => {
+                let failed = self.chat.put_earlier(&dir, before, result);
+                let told = failed.map(|why| Effect::Signal(Signal::EarlierFailed(why)));
+                told.into_iter().chain([Effect::Changed]).collect()
+            }
         }
+    }
+
+    /// Read the messages before the first one loaded, if any are on disk alone
+    /// and none is being read.
+    pub fn read_earlier(&mut self) -> Vec<Effect> {
+        let read = self.chat.begin_earlier().into_iter();
+        read.map(|unread| Effect::ReadEarlier {
+            dir: unread.dir,
+            before: unread.items,
+        })
+        .collect()
     }
 
     /// Write what is not on disk yet, if anything: `None` while the session

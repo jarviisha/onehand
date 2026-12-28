@@ -260,6 +260,7 @@ fn a_replay_adds_no_cards() {
         items: vec![ChatItem::User(UserMsg::text("message 0"))],
         written: 1,
         complete: true,
+        unread: None,
         rewrite: false,
         ..Default::default()
     });
@@ -307,6 +308,7 @@ fn a_longer_replay_keeps_the_files_cards() {
         ],
         written: 2,
         complete: true,
+        unread: None,
         rewrite: false,
         ..Default::default()
     });

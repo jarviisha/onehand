@@ -11,7 +11,7 @@
 use super::transcript;
 use gpui::{App, FollowMode, ListAlignment, ListOffset, ListState, Pixels, Window, px};
 use onehand_core::chat::{
-    ActivityGroup, Chat, ChatItem, Cluster, CycleSummary, PromptPlace, RunOutcome,
+    ActivityGroup, Chat, ChatItem, Cluster, CycleSummary, Earlier, PromptPlace, RunOutcome,
     TranscriptItemId, cluster_summary, clusters, run_outcome,
 };
 use onehand_core::config::TranscriptView;
@@ -105,6 +105,8 @@ pub struct RunPlan {
     pub changes: Option<ChangePlan>,
     /// `Some` when this run is a cycle's whole work in one block.
     pub block: Option<BlockPlan>,
+    /// `Some` on the first row while messages before it are still on disk.
+    pub earlier: Option<Earlier>,
     /// Whether it stands under such a block, whose line already says how long
     /// the cycle took.
     pub under_block: bool,
@@ -374,7 +376,8 @@ pub struct Viewport {
     folded: Option<(TranscriptItemId, TranscriptItemId)>,
     /// Where the reader was at the first replan since the list was last told.
     reading: Option<Reading>,
-    /// The view was switched since the list was last told, so every row may be
+    /// The view was switched, or earlier messages read in, since the list was
+    /// last told, so every row may be
     /// another.
     switched: bool,
     /// The runs holding a working subagent card or a running step at the last
@@ -402,6 +405,8 @@ pub struct Viewport {
 struct PlanKey {
     revision: u64,
     history: usize,
+    /// Where the conversation is loaded from.
+    first: usize,
     items: usize,
     /// Every fold toggled, an item's or a group's: one counter, since the
     /// plan reads both.
@@ -681,6 +686,7 @@ impl Viewport {
         let key = PlanKey {
             revision: chat.revision(),
             history: chat.history.len(),
+            first: chat.first(),
             items: chat.items.len(),
             folds,
             view,
@@ -691,7 +697,8 @@ impl Viewport {
             return;
         }
         let refold = self.planned.is_some_and(|was| was.folds != folds);
-        let switched = self.planned.is_some_and(|was| was.view != view);
+        // Earlier messages read in move every row, as another view does.
+        let switched = (self.planned).is_some_and(|was| was.view != view || was.first != key.first);
         if self.reading.is_none() {
             self.reading = self.place_read();
         }
@@ -746,6 +753,13 @@ impl Viewport {
             false => last,
         };
         let mut plan: Vec<Rc<RunPlan>> = Vec::new();
+        plan.extend(chat.earlier().map(|earlier| {
+            Rc::new(RunPlan {
+                earlier: Some(earlier),
+                kind: RunKind::Compact,
+                ..RunPlan::default()
+            })
+        }));
         for (at, turn) in turns.into_iter().enumerate() {
             let turn = &addressed[turn];
             let from = (at < worked_on).then(|| marked(turn, folds));
@@ -1070,13 +1084,18 @@ impl Viewport {
             return None;
         }
         let top = state.logical_scroll_top();
-        let run = self.plan.get(top.item_ix)?;
+        let first = self.plan.get(top.item_ix)?;
+        // From the row over the first message, that message.
+        let (run, offset) = match first.earlier {
+            Some(_) => (self.plan.get(top.item_ix + 1)?, px(0.)),
+            None => (first, top.offset_in_item),
+        };
         let row = RowKey::of(run)?;
         let (RowKey::Items(item) | RowKey::Block(item) | RowKey::Changes(item)) = row;
         Some(Reading {
             row,
             item: run.members.first().copied().unwrap_or(item),
-            offset: top.offset_in_item,
+            offset,
         })
     }
 

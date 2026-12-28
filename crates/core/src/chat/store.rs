@@ -58,7 +58,9 @@ const FORMAT: u32 = 2;
 /// few hundred megabytes of a directory nobody browses.
 const MAX_BLOB_BYTES: u64 = 4 * 1024 * 1024;
 
-/// The most transcript items a conversation comes back with.
+/// How many transcript items a conversation comes back with, and how many
+/// each read of the ones before takes: as many more again, where that opens
+/// at the start of a turn.
 ///
 /// Taken from the **end**, because the end is the part being continued.
 pub(crate) const MAX_RESTORED_ITEMS: usize = 2000;
@@ -246,6 +248,8 @@ pub struct ConversationSnapshot {
     /// Whether `items` is the whole conversation. False when the read hit its
     /// bound, which is what forbids rewriting the file from it.
     pub(crate) complete: bool,
+    /// What of the file was not read, before `items`.
+    pub(crate) unread: Option<crate::chat::model::Unread>,
     /// Whether the next save writes the whole transcript over the file: a
     /// save of the session it was taken from may still be on its way, and,
     /// were that save to fail, its turn would be in neither write.
@@ -506,14 +510,8 @@ fn read(dir: &Path, cap: usize) -> Option<ConversationSnapshot> {
         })
         .collect();
 
-    let bounded = parsed.len() > cap;
-    let tail = parsed.len().saturating_sub(cap);
+    let tail = page_start(&parsed, cap);
     let mut items: Vec<ChatItem> = Vec::with_capacity(parsed.len() - tail + 1);
-    if bounded {
-        items.push(ChatItem::notice(
-            "Older messages in this conversation are not shown",
-        ));
-    }
     items.extend(parsed[tail..].iter().map(|line| restore_line(dir, line)));
     // A switch whose record landed and whose line did not: the record says
     // what the line would have. Shown, not written; the next save writes it.
@@ -537,16 +535,62 @@ fn read(dir: &Path, cap: usize) -> Option<ConversationSnapshot> {
         title: meta.title,
         updated: meta.updated,
         prefs: meta.prefs,
-        // Every position restored counts as already written, the synthetic
-        // notice included, so nothing on screen is ever appended a second time;
-        // a rebuilt divider is the one exception, as it is in no line yet.
+        // Every position restored counts as already written, so nothing on
+        // screen is ever appended a second time; a rebuilt divider is the one
+        // exception, as it is in no line yet.
         written: items.len() - unwritten,
         items,
         // A skipped line — a newer build's item kind, or a torn one — is still
         // in the file, and a rewrite from what was read would delete it.
-        complete: !bounded && !skipped,
+        complete: tail == 0 && !skipped,
+        unread: (tail > 0).then(|| crate::chat::model::Unread {
+            dir: dir.to_path_buf(),
+            items: tail,
+            preview: meta.preview,
+        }),
         rewrite: false,
     })
+}
+
+/// Where a read of the last `cap` of `lines` starts: at the prompt that began
+/// the turn it would otherwise open in the middle of, unless that is as many
+/// lines again further up.
+fn page_start(lines: &[Line], cap: usize) -> usize {
+    let cut = lines.len().saturating_sub(cap);
+    let near = cut.saturating_sub(cap);
+    let prompt = |line: &Line| matches!(line, Line::User { note: false, .. });
+    match lines.get(near..=cut) {
+        Some(upto) if cut > 0 => match upto.iter().rposition(prompt) {
+            Some(at) => near + at,
+            None if near == 0 => 0,
+            None => cut,
+        },
+        _ => 0,
+    }
+}
+
+/// Read the page of the conversation in `dir` that ends where its item
+/// `before` starts, oldest first. Blocking.
+///
+/// Its first lines are the ones they were when the rest was read: a session
+/// that read the file short only adds to it.
+///
+/// ponytail: another session holding all of the same conversation can write it
+/// anew meanwhile, and a page read after shows what is there then; keep the
+/// file's own mark beside the count if that is ever seen.
+pub fn load_before(dir: &Path, before: usize) -> Result<Vec<ChatItem>, String> {
+    let text = std::fs::read_to_string(dir.join("items.jsonl")).map_err(|why| why.to_string())?;
+    let lines: Vec<Line> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .take(before)
+        .collect();
+    if lines.len() < before {
+        return Err("the conversation on disk is shorter than it was".into());
+    }
+    let from = page_start(&lines, MAX_RESTORED_ITEMS);
+    let page = lines[from..].iter();
+    Ok(page.map(|line| restore_line(dir, line)).collect())
 }
 
 /// When a conversation nobody kept that of began: as its first prompt, in

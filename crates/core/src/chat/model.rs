@@ -333,6 +333,29 @@ pub struct Chat {
     /// way round so a chat that was never read from disk — which is every chat
     /// in every test — is not one by default.
     bounded: bool,
+    /// What of the conversation is still on disk alone, before `history`.
+    unread: Option<Unread>,
+    /// How the reading of it goes.
+    earlier: Earlier,
+}
+
+/// The part of a conversation that was not read back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Unread {
+    /// The folder the conversation is kept in.
+    pub dir: PathBuf,
+    /// How many of its first items were not read.
+    pub items: usize,
+    /// Its first prompt, capped, which is among them: what names it.
+    pub preview: String,
+}
+
+/// Earlier messages still on disk, and how reading the next of them goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Earlier {
+    #[default]
+    Kept,
+    Reading,
 }
 
 /// Live state of one referenced terminal (the card renders this).
@@ -385,6 +408,29 @@ impl Chat {
     /// The transcript's current revision. See the field.
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// How many items stand before the first one loaded: its position.
+    pub fn first(&self) -> usize {
+        self.unread.as_ref().map_or(0, |unread| unread.items)
+    }
+
+    /// Where the item at `target` is in the list that holds it; past its end
+    /// for one that is not loaded.
+    fn index_of(&self, target: TranscriptItemId) -> usize {
+        match target {
+            TranscriptItemId::History(at) => at.checked_sub(self.first()).unwrap_or(usize::MAX),
+            TranscriptItemId::Live(_) | TranscriptItemId::InCard { .. } => target.index(),
+        }
+    }
+
+    /// Every item loaded, each by what it is known by, oldest first.
+    pub fn addressed(&self) -> impl Iterator<Item = (TranscriptItemId, &ChatItem)> {
+        let history = self.history.iter().zip(self.first()..);
+        let live = self.items.iter().enumerate();
+        history
+            .map(|(item, at)| (TranscriptItemId::History(at), item))
+            .chain(live.map(|(at, item)| (TranscriptItemId::Live(at), item)))
     }
 
     /// How many times the transcript has been numbered afresh.

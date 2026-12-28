@@ -426,3 +426,107 @@ fn the_list_goes_with_its_session(cx: &mut TestAppContext) {
     assert_eq!(read(&shell, cx).0, Some(0), "back");
     assert!(cx.debug_bounds("prompt-list").is_none(), "come back to");
 }
+
+/// A conversation read back short: the row over it, then the list's first one,
+/// read the rest in, a page at a time. The prompt at the top stays there, held
+/// or not, the keyboard stays on its prompt in the list, and the conversation
+/// keeps its name.
+#[gpui::test]
+fn earlier_messages_are_read_in_front(cx: &mut TestAppContext) {
+    let (shell, _events, cx) = pane("earlier", cx);
+    cx.simulate_resize(gpui::size(px(1400.), px(700.)));
+    cx.update(|_, cx| crate::keymap::init(cx));
+    let dir = crate::shell::rig::folder("earlier-kept").join("kept");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("meta.json"),
+        r#"{"format":2,"session_id":"kept","root":"/tmp","agent":"nowhere","created":1,
+            "updated":1,"items":6400,"title":null,"preview":"prompt 0","prefs":{}}"#,
+    )
+    .unwrap();
+    let lines: Vec<String> = (0..3200)
+        .map(|ix| {
+            let end = if ix == 7 { "lonely" } else { "end" };
+            format!(
+                "{{\"t\":\"user\",\"text\":\"prompt {ix} {end}\"}}\n\
+                 {{\"t\":\"agent\",\"text\":\"answer {ix}\"}}"
+            )
+        })
+        .collect();
+    std::fs::write(dir.join("items.jsonl"), lines.join("\n")).unwrap();
+    let kept = onehand_core::chat::load(&dir).expect("read");
+    let uid = cx.update(|_, cx| shell.read(cx).active_session_uid().expect("a session"));
+    let session = cx.update(|_, cx| crate::windows::session(uid, cx).expect("live"));
+    cx.update(|_, cx| session.update(cx, |session, cx| session.adopt(kept, cx)));
+    settle(cx);
+    let chat = crate::shell::rig::pane(&shell, cx);
+    let at_top = |cx: &mut VisualTestContext| {
+        let at = chat
+            .read_with(cx, |pane, _| pane.conversation_item())
+            .expect("a row");
+        session.read_with(cx, |session, _| match session.chat().item_at(at) {
+            Some(onehand_core::chat::ChatItem::User(user)) => user.text.clone(),
+            _ => "no prompt".to_string(),
+        })
+    };
+    let prompts = |cx: &mut VisualTestContext| {
+        session.read_with(cx, |session, _| session.chat().prompts().len())
+    };
+    assert_eq!(prompts(cx), 1000);
+    let title = |cx: &mut VisualTestContext| {
+        session.read_with(cx, |session, _| session.chat().conversation_title())
+    };
+    let named = title(cx);
+
+    let to_start = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            chat.update(cx, |pane, cx| {
+                pane.travel_for_test(onehand_ui::Travel::Start);
+                cx.notify();
+            })
+        });
+        settle(cx);
+    };
+    to_start(cx);
+    press_mark("earlier-messages", cx);
+    assert_eq!(prompts(cx), 2000);
+    assert_eq!(at_top(cx), "prompt 2200 end", "what was read stays");
+
+    assert_eq!(title(cx), named, "and its name");
+
+    // From the list, where nothing it holds matches.
+    let keys = |keys: &str, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes(keys);
+        settle(cx);
+    };
+    keys("ctrl-p", cx);
+    cx.simulate_input("lonely");
+    settle(cx);
+    bounds(cx, "prompts-older");
+    keys("enter", cx);
+    assert_eq!(prompts(cx), 3000);
+    keys("escape", cx);
+
+    // On a prompt held at the top, with the list open at it: both stay.
+    keys("ctrl-p", cx);
+    cx.simulate_input("1500");
+    settle(cx);
+    keys("enter", cx);
+    assert_eq!(read(&shell, cx), (Some(1300), true));
+    keys("ctrl-p", cx);
+    cx.update(|_, cx| session.update(cx, |session, cx| session.read_earlier(cx)));
+    settle(cx);
+    assert_eq!(prompts(cx), 3200);
+    assert_eq!(read(&shell, cx), (Some(1500), true), "held");
+    bounds(cx, "prompt-row-1500");
+    assert!(cx.debug_bounds("prompts-older").is_none(), "none is left");
+    keys("enter", cx);
+    assert_eq!(read(&shell, cx), (Some(1500), true), "the list's own");
+
+    keys("ctrl-p", cx);
+    cx.simulate_input("lonely");
+    settle(cx);
+    keys("enter", cx);
+    assert_eq!(read(&shell, cx), (Some(7), true));
+    assert!(cx.debug_bounds("earlier-messages").is_none());
+}

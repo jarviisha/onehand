@@ -121,17 +121,18 @@ impl Chat {
     /// holds its own part.
     pub fn cycles(&self, first: TranscriptItemId, last: TranscriptItemId) -> Vec<CycleParts> {
         use TranscriptItemId::{History, InCard, Live};
+        let index = |at| self.index_of(at);
         let (history, live) = match (first, last) {
-            (History(from), History(to)) => (from..to + 1, 0..0),
-            (History(from), Live(to)) => (from..self.history.len(), 0..to + 1),
+            (History(_), History(_)) => (index(first)..index(last).saturating_add(1), 0..0),
+            (History(_), Live(to)) => (index(first)..self.history.len(), 0..to + 1),
             (Live(from), Live(to)) => (0..0, from..to + 1),
             (Live(_), History(_)) | (InCard { .. }, _) | (_, InCard { .. }) => (0..0, 0..0),
         };
         let mut out = Vec::new();
         type At = fn(usize) -> TranscriptItemId;
-        for (items, range, at) in [
-            (&self.history, history, History as At),
-            (&self.items, live, Live as At),
+        for (items, range, at, first) in [
+            (&self.history, history, History as At, self.first()),
+            (&self.items, live, Live as At, 0),
         ] {
             let mut from = range.start;
             while from < range.end.min(items.len()) {
@@ -141,7 +142,7 @@ impl Chat {
                     .iter()
                     .position(starts)
                     .map_or(items.len(), |next| start + next);
-                out.push(self.cycle_parts(items, began, start..end, at));
+                out.push(self.cycle_parts(items, began, start..end, &|ix| at(first + ix)));
                 from = end;
             }
         }
@@ -151,13 +152,13 @@ impl Chat {
     /// What began the cycle that holds `at`; `None` for a subagent's row, or
     /// where the transcript opens in the middle of the cycle.
     pub fn cycle_began(&self, at: TranscriptItemId) -> Option<TranscriptItemId> {
-        let (items, id): (_, fn(usize) -> TranscriptItemId) = match at {
-            TranscriptItemId::History(_) => (&self.history, TranscriptItemId::History),
-            TranscriptItemId::Live(_) => (&self.items, TranscriptItemId::Live),
-            TranscriptItemId::InCard { .. } => return None,
-        };
-        let upto = items.get(..=at.index())?;
-        upto.iter().rposition(starts).map(id)
+        let index = self.index_of(at);
+        let began = self.list(at).get(..=index)?.iter().rposition(starts)?;
+        match at {
+            TranscriptItemId::History(_) => Some(TranscriptItemId::History(self.first() + began)),
+            TranscriptItemId::Live(_) => Some(TranscriptItemId::Live(began)),
+            TranscriptItemId::InCard { .. } => None,
+        }
     }
 
     /// Whether the cycle that starts at `at`, `cycle` in its list, is of the
@@ -180,7 +181,7 @@ impl Chat {
         list: &[ChatItem],
         began: Option<usize>,
         cycle: Range<usize>,
-        at: fn(usize) -> TranscriptItemId,
+        at: &dyn Fn(usize) -> TranscriptItemId,
     ) -> CycleParts {
         let end = match self.cycle_end(at(cycle.start), &cycle) {
             // A prompt the agent put inside its own turn ends nothing.

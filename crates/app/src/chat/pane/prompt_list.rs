@@ -7,14 +7,14 @@
 
 use super::{ChatPane, SIDE_MARGIN_NARROW};
 use crate::chat::session::ChatSession;
-use crate::controls::Short as _;
+use crate::controls::{Refuses as _, Short as _};
 use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     Rems, ScrollStrategy, Styled as _, Subscription, UniformListScrollHandle, Window, div, rems,
 };
-use onehand_core::chat::{Chat, PromptPlace, TurnEnding};
+use onehand_core::chat::{Chat, Earlier, PromptPlace, TranscriptItemId, TurnEnding};
 use onehand_ui::{BoxEvent, Layout as _, OnFieldEscape as _};
 
 /// How wide the list stands, where the pane has it.
@@ -34,7 +34,11 @@ pub(super) struct PromptList {
     pressed_open: bool,
     input: onehand_ui::TextBox,
     focus: FocusHandle,
-    cursor: usize,
+    /// The prompt the keyboard is on, which stays it as others are read in
+    /// before it; none on the row that reads them in.
+    cursor: Option<TranscriptItemId>,
+    /// The row it was last drawn on.
+    drawn: std::cell::Cell<usize>,
     scroll: UniformListScrollHandle,
     _heard: [Subscription; 3],
 }
@@ -60,7 +64,8 @@ impl PromptList {
                 .and_then(|conv| conv.viewport.prompt_read())
                 .filter(|_| pane.prompt_list.input.value(cx).trim().is_empty());
             // Else the newest that matches, where a search mostly ends.
-            let row = read.unwrap_or_else(|| pane.prompts_found(cx).len().saturating_sub(1));
+            let rows = pane.prompts_found(cx).len() + pane.earlier_rows(cx);
+            let row = read.map_or(rows.saturating_sub(1), |read| read + pane.earlier_rows(cx));
             pane.rest_on_prompt(row, ScrollStrategy::Center, cx);
         });
         let left = cx.on_focus_out(&focus, window, |pane: &mut ChatPane, _, window, cx| {
@@ -78,7 +83,8 @@ impl PromptList {
             pressed_open: false,
             input,
             focus,
-            cursor: 0,
+            cursor: None,
+            drawn: Default::default(),
             scroll: UniformListScrollHandle::new(),
             _heard: [taken, typed, left],
         }
@@ -112,7 +118,8 @@ impl ChatPane {
         input.set_value("", window, cx);
         self.prompt_list.open = self.active;
         self.prompt_list.from_float = self.float_focus.contains_focused(window, cx);
-        self.rest_on_prompt(read, ScrollStrategy::Center, cx);
+        let row = read + self.earlier_rows(cx);
+        self.rest_on_prompt(row, ScrollStrategy::Center, cx);
         input.focus_handle(cx).focus(window, cx);
     }
 
@@ -169,21 +176,63 @@ impl ChatPane {
             .collect()
     }
 
+    fn earlier(&self, cx: &gpui::App) -> Option<Earlier> {
+        self.active_chat(cx)?.earlier()
+    }
+
+    /// How many rows stand before the prompts: the one that reads earlier
+    /// messages in, while any are on disk.
+    fn earlier_rows(&self, cx: &gpui::App) -> usize {
+        usize::from(self.earlier(cx).is_some())
+    }
+
+    /// Read earlier messages in, the list staying open for their prompts.
+    fn take_earlier(&mut self, cx: &mut Context<Self>) {
+        if let Some(session) = self.session() {
+            session.update(cx, |session, cx| session.read_earlier(cx));
+        }
+        self.rest_on_prompt(0, ScrollStrategy::Top, cx);
+    }
+
+    /// The row the keyboard is on, among those of `found`.
+    fn cursor_row(&self, found: &[usize], cx: &gpui::App) -> usize {
+        let Some((at, conv)) = self.prompt_list.cursor.zip(self.active_conversation()) else {
+            return 0;
+        };
+        let prompts = conv.viewport.prompts();
+        let row = found
+            .iter()
+            .position(|ix| prompts.get(*ix).is_some_and(|prompt| prompt.at == at));
+        self.earlier_rows(cx) + row.unwrap_or(found.len().saturating_sub(1))
+    }
+
     fn rest_on_prompt(&mut self, row: usize, at: ScrollStrategy, cx: &mut Context<Self>) {
-        self.prompt_list.cursor = row;
+        let prompt = row.checked_sub(self.earlier_rows(cx));
+        let ix = prompt.and_then(|row| self.prompts_found(cx).get(row).copied());
+        self.prompt_list.cursor = ix.and_then(|ix| {
+            let prompts = self.active_conversation()?.viewport.prompts();
+            Some(prompts.get(ix)?.at)
+        });
+        self.prompt_list.drawn.set(row);
         self.prompt_list.scroll.scroll_to_item(row, at);
         cx.notify();
     }
 
     fn step_prompt_row(&mut self, step: isize, cx: &mut Context<Self>) {
-        let last = self.prompts_found(cx).len().saturating_sub(1);
-        let row = self.prompt_list.cursor.saturating_add_signed(step);
+        let found = self.prompts_found(cx);
+        let last = (found.len() + self.earlier_rows(cx)).saturating_sub(1);
+        let row = self.cursor_row(&found, cx).saturating_add_signed(step);
         self.rest_on_prompt(row.min(last), ScrollStrategy::Nearest, cx);
     }
 
     /// Go to the prompt the keyboard is on.
     fn take_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(ix) = self.prompts_found(cx).get(self.prompt_list.cursor) {
+        let found = self.prompts_found(cx);
+        let Some(row) = (self.cursor_row(&found, cx)).checked_sub(self.earlier_rows(cx)) else {
+            self.take_earlier(cx);
+            return;
+        };
+        if let Some(ix) = found.get(row) {
             self.go_to_prompt(*ix, window, cx);
         }
     }
@@ -219,14 +268,24 @@ impl ChatPane {
         let scale = window.scale_factor();
         let row_h = (ROW_H.to_pixels(rem) * scale).round() / scale;
         let field = onehand_ui::text_input(&list.input, cx).with_clear().short();
-        let rows = (count > 0).then(|| {
+        let earlier = self.earlier(cx);
+        let lead = usize::from(earlier.is_some());
+        let on = self.cursor_row(&found, cx);
+        // Moved by what was read in before it, not by a key: kept in sight.
+        if list.drawn.replace(on) != on {
+            list.scroll.scroll_to_item(on, ScrollStrategy::Nearest);
+        }
+        let rows = (count + lead > 0).then(|| {
             let session = session.clone();
             let draw = cx.processor(
                 move |pane: &mut Self, range: std::ops::Range<usize>, _, cx| {
                     let session = session.clone();
                     range
                         .filter_map(|row| {
-                            pane.prompt_row(row, *found.get(row)?, row_h, &session, cx)
+                            let Some(at) = row.checked_sub(lead) else {
+                                return Some(pane.earlier_row(earlier?, on == 0, row_h, cx));
+                            };
+                            pane.prompt_row(row == on, *found.get(at)?, row_h, &session, cx)
                         })
                         .collect::<Vec<_>>()
                 },
@@ -236,7 +295,7 @@ impl ChatPane {
             let pane = self.handle.clone();
             crate::chat::composer::edge_scrolled(
                 &measured.clone(),
-                gpui::uniform_list("prompt-rows", count, draw)
+                gpui::uniform_list("prompt-rows", count + lead, draw)
                     .track_scroll(&list.scroll)
                     .size_full(),
             )
@@ -257,7 +316,7 @@ impl ChatPane {
                 .size_full(),
             )
             .mt_1()
-            .h(row_h * count.min(ROWS_SHOWN) as f32)
+            .h(row_h * (count + lead).min(ROWS_SHOWN) as f32)
         });
         let words = match count {
             0 => Some("No prompts match".into()),
@@ -324,11 +383,33 @@ impl ChatPane {
         )
     }
 
+    fn earlier_row(
+        &self,
+        earlier: Earlier,
+        on: bool,
+        row_h: Pixels,
+        cx: &Context<Self>,
+    ) -> gpui::AnyElement {
+        crate::chat::composer::popup_row("prompts-older", on, cx)
+            .debug_selector(|| "prompts-older".into())
+            .h(row_h)
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(crate::tokens::CHROME_TEXT)
+                    .child(super::earlier::WORDS),
+            )
+            .refuses((earlier == Earlier::Reading).then_some("Reading earlier messages"))
+            .on_click(cx.listener(|pane: &mut Self, _, _, cx| pane.take_earlier(cx)))
+            .into_any_element()
+    }
+
     /// One prompt: its first line, then when it was sent and how its turn
     /// ended, where that has to be said.
     fn prompt_row(
         &self,
-        row: usize,
+        on: bool,
         ix: usize,
         row_h: Pixels,
         session: &Entity<ChatSession>,
@@ -343,37 +424,34 @@ impl ChatPane {
             TurnEnding::Finished | TurnEnding::Stopped => crate::theme::meta_ink(cx),
         };
         let sent = user.sent_said(onehand_core::Now::read().secs, &chrono::Local);
-        let row = crate::chat::composer::popup_row(
-            ("prompt-row", ix),
-            row == self.prompt_list.cursor,
-            cx,
-        )
-        .debug_selector(move || format!("prompt-row-{ix}"))
-        .h(row_h)
-        .tooltip(super::marks::said(chat, prompt))
-        .child(
-            div()
-                .debug_selector(move || format!("prompt-words-{ix}"))
-                .min_w_0()
-                .truncate()
-                .text_size(crate::tokens::CHROME_TEXT)
-                .child(super::marks::first_line(user)),
-        )
-        .child(div().flex_1())
-        .when_some(ended, |row, ended| {
-            row.child(div().flex_none().text_xs().text_color(ink).child(ended))
-        })
-        .children(sent.map(|sent| {
-            div()
-                .debug_selector(move || format!("prompt-sent-{ix}"))
-                .flex_none()
-                .text_xs()
-                .text_color(crate::theme::meta_ink(cx))
-                .child(sent)
-        }))
-        .on_click(
-            cx.listener(move |pane: &mut Self, _, window, cx| pane.go_to_prompt(ix, window, cx)),
-        );
+        let row =
+            crate::chat::composer::popup_row(("prompt-row", ix), on, cx)
+                .debug_selector(move || format!("prompt-row-{ix}"))
+                .h(row_h)
+                .tooltip(super::marks::said(chat, prompt))
+                .child(
+                    div()
+                        .debug_selector(move || format!("prompt-words-{ix}"))
+                        .min_w_0()
+                        .truncate()
+                        .text_size(crate::tokens::CHROME_TEXT)
+                        .child(super::marks::first_line(user)),
+                )
+                .child(div().flex_1())
+                .when_some(ended, |row, ended| {
+                    row.child(div().flex_none().text_xs().text_color(ink).child(ended))
+                })
+                .children(sent.map(|sent| {
+                    div()
+                        .debug_selector(move || format!("prompt-sent-{ix}"))
+                        .flex_none()
+                        .text_xs()
+                        .text_color(crate::theme::meta_ink(cx))
+                        .child(sent)
+                }))
+                .on_click(cx.listener(move |pane: &mut Self, _, window, cx| {
+                    pane.go_to_prompt(ix, window, cx)
+                }));
         Some(row.into_any_element())
     }
 }

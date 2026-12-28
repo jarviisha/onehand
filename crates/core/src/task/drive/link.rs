@@ -259,6 +259,7 @@ fn input_of(signal: &Signal, drive: &RunDrive, session: &SessionDrive) -> Option
         // a rename came to move no run.
         Signal::CycleEnded
         | Signal::StopRefused(_)
+        | Signal::EarlierFailed(_)
         | Signal::SaveFailed(_)
         | Signal::CodeFailed(_)
         | Signal::RenameFailed(_)
@@ -288,6 +289,7 @@ fn lane_input_of(
         | Signal::PickRefused(_)
         | Signal::CycleEnded
         | Signal::StopRefused(_)
+        | Signal::EarlierFailed(_)
         | Signal::SaveFailed(_)
         | Signal::CodeFailed(_)
         | Signal::RenameFailed(_)

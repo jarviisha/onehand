@@ -16,6 +16,8 @@ pub const MAX_TERM_BYTES: usize = 64 * 1024;
 /// wrong collection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TranscriptItemId {
+    /// By its position in the conversation as it is kept, those before it
+    /// still on disk counted: reading them in moves nobody's.
     History(usize),
     Live(usize),
     /// An item inside a subagent's card, wherever the card is: the card by

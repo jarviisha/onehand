@@ -755,6 +755,7 @@ impl OffloadDrive {
             | Said::Disconnected(_)
             | Said::PickRefused(_)
             | Said::StopRefused(_)
+            | Said::EarlierFailed(_)
             | Said::SaveFailed(_)
             | Said::CodeFailed(_)
             | Said::RenameFailed(_)
