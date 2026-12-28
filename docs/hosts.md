@@ -57,6 +57,15 @@ A person declares a host once, for every workspace; a project then names it.
   ask is refused as any refused attach is, in the same words, and nothing reaches the host. A
   connection made before the host was declared so is not handed out again.
 
+### A host's row
+
+In Settings ▸ Hosts. *Add a host* takes an SSH alias or `user@machine`, checked before it is kept.
+
+- A declared one says its system, what its check found, *Builds only* on a host that runs no
+  sessions, what is wrong, what puts it at risk, and *Used by <projects>*. *Builds…* on a Linux host
+  that builds; *Check*; *Remove…*.
+- One named and not declared: *Not declared*, and *Check* alone.
+
 ## Builds on a host
 
 Code: `crates/core/src/host/build.rs`, `crates/core/src/host/build/`, `crates/core/src/project/drive.rs`, `crates/app/src/shell/build_hosts.rs`, `crates/app/src/settings/projects.rs`
@@ -256,6 +265,16 @@ routable hosts (the page's chip reads *Builds: <host> (cannot reach)*). Then:
   and until one of the project's routes takes those words; a host's own trouble reads first. Not
   when the folder builds here anyway (*This machine*, builds on hosts off, not Linux), nor for a
   command that builds nothing (`cargo fmt`, `cargo --version`).
+
+### The Builds chip
+
+On a project's page, only for one here that builds on a Linux host, or keeps a pick or pin whose host
+went, and only when this machine runs Linux.
+
+- It reads the pick: *Builds: This machine*, *Builds: <host>*, and after the host *(hosts off)*,
+  *(<host> not answering)*, *(cannot reach)*, *(removed)* or *(<words> ran here)*.
+- Its menu: *This machine*, each Linux build host; *Project folder*, the folder's own pin; then *Build
+  on hosts*, the machine's switch, also the palette's *Toggle builds on hosts*.
 
 ## The host service
 

@@ -182,14 +182,14 @@ Code: `crates/app/src/shell/docks.rs`, `crates/app/src/workbench/panel.rs`, `cra
 - The Workbench's bar: *← Conversation* while it has the area, the modes (Editor, Changes, Markdown, Issues,
   Plugins only where a Claude Code agent is set up when the window opens, Neovim), maximize, hide.
 - The Editor names only the file open now, no tab per file; its name drops down the project's tree,
-  headed by *Close file*, the one way to close a file. No list of open files.
+  headed by *Close file*, the one way to close a file. No list of open files: the trees
+  reach them.
 - Changes: what the checkout differs by, *Uncommitted*, *Against <base>* or *Since the session
   started*, the pick kept for the window; *Collapse all*; *Refresh*. Under them *N files · +a −b*
   (*at least* while some are not counted) and whose changes: the whole checkout's. Then a row a file, by path (200, then how many more), each opening its lines beneath; an
   open one's path opens it in the Editor, and *Copy* takes its diff.
-- It reads only while it shows: at once as it comes to show, a turn ends or the window comes
-  forward, then every 2 seconds, slower where a read is slow or the window is behind. What comes in
-  is shut and moves nothing being read; the file scrolled through keeps its header at the top; one
+- It reads only while it shows, over and over (`crates/core/src/changes/drive.rs`). What comes in is
+  shut and moves nothing being read; the file scrolled through keeps its header at the top; one
   opened before carries a dot once it is written again. `↑`/`↓` go file by file, the page keys scroll.
   A failed read keeps the last answer, and says so.
 - The terminal's bar: the shell's name, `+`, maximize, hide. With more than one shell, a list down
@@ -255,21 +255,13 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   up leaves no session: the page says why, the words kept, *Start in* on the worktree cut. A first
   prompt it could not take returns to that session's composer.
 - A new worktree, here or in its dialog, starts from *From* (`docs/workflows.md`): *Fetching
-  <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists here is
-  refused, with *Open it as it stands*. `crates/core/src/project/split.rs`
+  <branch>…* with *Cancel*, *Start from the last copy* if that fails. A branch that exists offers
+  *Open it as it stands*. `crates/core/src/project/split.rs`
 - *Past conversations*: every one of the project, whichever folder it ran in, ten
   in view and scrolling in place, the next 20 listed as the scroll nears the last; *Resume*, *Continue in
   a new session…* where its sessions run here, *Delete…*. One whose folder is gone says so.
-- *Builds* shows only for a project here that builds on a Linux host, or keeps a pick or pin whose
-  host went, and only when this machine runs Linux. It reads the pick: *Builds: This machine*,
-  *Builds: <host>*, *(hosts off)*, *(<host> not answering)*, *(cannot reach)*, *(removed)*,
-  *(<words> ran here)*.
-  Its menu: *This machine*, each Linux build host; *Project folder*, the folder's own pin (as a
-  worktree's picker); then *Build on hosts*, the machine's switch, also
-  the palette's *Toggle builds on hosts*.
-- *Schedules*: a project picker; a row per schedule, with its switch. Read every minute. A
-  row's text opens the form; *+ New schedule* refuses with no project. The form's back, and Esc, ask first over
-  changes; problems stand along its foot, none on an untouched new form.
+- *Builds*: the pick and its menu, where the project builds on a host ([hosts.md](hosts.md#the-builds-chip)).
+- *Schedules*: [schedules.md](schedules.md#the-page).
 - *Issues*: *Refresh* and *New issue* in the head; search, *Open* and *Closed*, the work picker (as
   the tab's), project and label pickers, *Clear filters*. Columns *Issue*, *Title*, *Labels*,
   *Project*, *Updated*, labels and project dropped first. *Showing N of M open issues*.
@@ -296,31 +288,20 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   unsaved, a session, a shell, a process, another project, a task), each listed;
   judged again when answered.
 - *New branch here…*, also in the branch chip's menu, of a worktree a person made or added that runs
-  here: a branch from *From* in the same folder, for no issue; the old one stays. Refused while an
-  agent or task works there, a session there holds an issue, or files are uncommitted or unsaved.
-  `crates/core/src/project/in_place.rs`
-- *Push…*, in the branch chip's menu of a session that runs here, not a run's: `origin` is read, then
-  the branch, its address, *Goes straight to <branch>* for the base branch, the commits that go (50,
-  then how many more) and how many files stay. *Push* sends the newest listed, not one made since;
-  a toast says what landed. Refused, never forced, while `origin` has commits the branch lacks. An
-  agent may go on working. Under them, on a forge: *Updates #<n>, <title>*, or *Open a draft pull
-  request into <branch>*, off until ticked, its title and text begun from the commits. *Stop* ends it,
-  and `origin` is read to say whether it has it.
-  `crates/core/src/push.rs`
+  here: a branch from *From* in the same folder, for no issue; refused while the folder is in use or
+  holds loose work. `crates/core/src/project/in_place.rs`
+- *Push…*, in the branch chip's menu of a session that runs here, not a run's: the branch, its
+  address, *Goes straight to <branch>* for the base branch, the commits that go (50, then how many
+  more) and how many files stay; on a forge *Updates #<n>, <title>*, or *Open a draft pull request
+  into <branch>*, off until ticked, its title and text begun from the commits. *Push*, *Stop*; a
+  toast says what landed. `crates/core/src/push.rs`
 - *Pull*, under it: what `origin` added to the branch, brought here, and *Stop pulling* while `origin`
-  is asked. Refused while an agent or task works there, a file is unsaved, one not committed is in its
-  way, or both sides have commits of their own. A toast says how it went. `crates/core/src/pull.rs`
+  is asked. A toast says how it went, or why not. `crates/core/src/pull.rs`
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
   An entry naming a preset this build does not know offers only *Delete…*.
 - Workspace: *Name*; *Storage folder*, shown for a backup, never chosen; *Other workspaces*; last
   *Delete workspace*, asking first; its projects and their issues stay kept.
-- Hosts, a row each; *Add a host* takes an SSH alias or `user@machine` and checks it before it is
-  kept:
-
-  | A host | Its row says | Its actions |
-  |---|---|---|
-  | Declared | its system, what its check found, *Builds only* on a host that runs no sessions, what is wrong, what puts it at risk, *Used by <projects>* | *Builds…* on a Linux host that builds; *Check*; *Remove…*, refused while a project of an open window runs or builds on it |
-  | Named but not declared | *Not declared* | *Check* only |
+- Hosts: *Add a host*, then a row each ([hosts.md](hosts.md#a-hosts-row)).
 - Connections: each connector with *Check again*; *Outside control* (`docs/control.md`); *Telegram*:
   its switch, the bridge's state, the token, *Allowed chats* (*No chat is allowed yet; the bot
   answers nobody*), the last five ignored chats with *Allow*. A token saved or deleted restarts the bridge, keeping what each chat pointed
@@ -343,5 +324,4 @@ Where a setting lives is decided by whose it is; what it means stays in its feat
 - What onehand remembers unasked (the workspaces opened, most recent first) is not a setting.
 - A file without the setting still loads, the setting at its default. `onehand.toml` is written
   back as a difference: a person's comments, and keys a newer build wrote, stay.
-- A change shows at once and is saved after, in order, unless a form that writes a file waits on
-  its *Save*; a save that fails puts it back and says so once (`S-04` to `S-06`, saves of one thing).
+- A change is saved as `S-04` to `S-06` say.
