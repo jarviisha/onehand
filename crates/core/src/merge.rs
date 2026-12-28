@@ -1,5 +1,5 @@
-//! A pull request merged by a person, marked ready for it, or closed without: what the forge says of
-//! it now, and what came of it.
+//! A pull request merged by a person, marked ready for it, or closed without:
+//! what the forge says of it now, and what came of it.
 //!
 //! **Exactly what was shown is merged**: the commit read with the form is
 //! named to the forge, which refuses once the branch moved on. No rule of the
@@ -74,7 +74,7 @@ impl Merging {
             PrState::Open => {}
         }
         if self.draft() {
-            return Some("It is a draft: marking it ready asks its reviewers");
+            return Some("It is a draft");
         }
         if self.pull.conflicting {
             return Some("It conflicts with the branch it goes into");
@@ -105,6 +105,18 @@ impl Merging {
             .join(" · ")
     }
 
+    /// What a person should know before they press: what it lacks, and what
+    /// pressing does about it.
+    pub fn warns(&self) -> Option<String> {
+        if self.draft() {
+            let so_far = std::iter::once("It is a draft".to_string()).chain(self.lacks());
+            let so_far = so_far.collect::<Vec<_>>().join(", ");
+            return Some(format!("{so_far}: marking it ready asks its reviewers"));
+        }
+        let lacks = self.lacks().filter(|_| self.refuses().is_none())?;
+        Some(format!("{lacks}: the forge decides whether it takes it"))
+    }
+
     /// How it is merged where there is nothing to pick.
     pub fn only_way(&self) -> Option<String> {
         match &self.ways[..] {
@@ -118,7 +130,8 @@ impl Merging {
     }
 
     /// What it lacks that a person should know of: status checks that did not
-    /// pass, a review, and what the forge does not know yet.
+    /// pass, a review, and what the forge does not know yet. A draft's conflict
+    /// is one of these, as it does not stop it being marked ready.
     pub fn lacks(&self) -> Option<String> {
         const FAILED: Noun = Noun::new("status check failed", "status checks failed");
         const RUNNING: Noun = Noun::new("status check still runs", "status checks still run");
@@ -130,6 +143,8 @@ impl Merging {
         let lacks = [
             said(of(CheckState::Failed), FAILED),
             said(of(CheckState::Pending), RUNNING),
+            (self.draft() && self.pull.conflicting)
+                .then(|| "in conflict with the branch it goes into".to_string()),
             (self.unapproved).then(|| "not approved".to_string()),
             (self.unsettled).then(|| "not known yet whether it conflicts".to_string()),
         ];

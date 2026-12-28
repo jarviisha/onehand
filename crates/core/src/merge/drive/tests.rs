@@ -133,7 +133,8 @@ fn a_draft_is_marked_ready_first_and_merged_by_a_press_of_its_own() {
     drive.pick(Way::Rebase);
     for (readied, found, why) in [
         (Err("no".to_string()), draft, Some("no")),
-        (Ok(()), merging(), None),
+        // Said not to be, and read as ready since.
+        (Err("no".to_string()), merging(), None),
     ] {
         let pressed = drive.press();
         let [Effect::Ready { url, stop, .. }] = &pressed[..] else {
@@ -142,13 +143,19 @@ fn a_draft_is_marked_ready_first_and_merged_by_a_press_of_its_own() {
         assert_eq!(url, URL);
         assert!(drive.press().is_empty());
         drive.cancel();
+        let late = Input::Readied {
+            stop: Stop::default(),
+            readied: Ok(()),
+        };
+        assert!(drive.handle(late).is_empty(), "another form's");
         let again = drive.handle(Input::Readied {
             stop: stop.clone(),
             readied,
         });
-        let [Effect::Read { stop, .. }, Effect::Refresh(_)] = &again[..] else {
+        let [Effect::Read { stop, .. }, Effect::Refresh(at)] = &again[..] else {
             panic!("{again:?}");
         };
+        assert_eq!(at, URL);
         assert!(drive.press().is_empty(), "not until it is read");
         read(&mut drive, stop.clone(), Ok(found));
         assert_eq!(drive.form().unwrap().why(), why);

@@ -126,10 +126,6 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
 
 /// What it is, where it goes, and what the forge says of it.
 fn facts(shown: &Merging, cx: &App) -> gpui::Div {
-    let lacks = shown.lacks().filter(|_| shown.refuses().is_none());
-    let lacks = lacks.map(|words| format!("{words}: the forge decides whether it takes it"));
-    let draft = shown.refuses().filter(|_| shown.draft());
-    let warning = draft.map(str::to_string).or(lacks);
     div()
         .debug_selector(|| "merge-facts".into())
         .v_flex()
@@ -150,7 +146,7 @@ fn facts(shown: &Merging, cx: &App) -> gpui::Div {
                 .only_way()
                 .map(|words| onehand_ui::meta_line(words, cx)),
         )
-        .children(warning.map(|words| {
+        .children(shown.warns().map(|words| {
             div()
                 .debug_selector(|| "merge-warning".into())
                 .text_xs()

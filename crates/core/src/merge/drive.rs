@@ -1,8 +1,9 @@
 //! What happens next as a person merges a pull request: it is read as it
-//! stands, a draft is marked ready, they press, it is merged, and what came of it is said.
+//! stands, a draft is marked ready, they press, it is merged, and what came of
+//! it is said.
 //!
-//! **What is begun is answered**, a merge or marking it ready. Nothing calls it off, and the form stays
-//! until it is known what came of it.
+//! **What is begun is answered**, a merge or marking it ready. Nothing calls it
+//! off, and the form stays until it is known what came of it.
 
 use super::{Came, Merging, Way};
 use crate::base::{Stop, UnderWay};
@@ -247,7 +248,10 @@ impl MergeDrive {
                     Ok(shown) => {
                         let kept = form.way.filter(|way| shown.ways.contains(way));
                         form.way = kept.or(shown.ways.first().copied());
-                        form.why = form.came.take();
+                        // Ready after all, whatever was said as it was marked.
+                        let was_draft = form.shown.as_ref().is_some_and(Merging::draft);
+                        let readied = was_draft && shown.pull.state == PrState::Open;
+                        form.why = form.came.take().filter(|_| !readied || shown.draft());
                         // Whoever still shows it open is behind.
                         let over = shown.pull.state != PrState::Open;
                         form.shown = Some(shown);
