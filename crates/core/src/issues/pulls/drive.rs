@@ -527,12 +527,13 @@ impl PullsDrive {
 
     /// What this turn reads: what a person asked for, then the least recently
     /// tried, one never tried first. One only shown was read as it was opened,
-    /// so it waits for a turn that reads everything.
+    /// so it waits for a turn that reads everything, or to be asked for.
     fn due(&self) -> Vec<Ask> {
         let delivered = (self.named())
             .map(|(pull, project)| (&pull.url, project.root.as_path(), project.forge));
-        let shown = (self.shown.iter().filter(|_| self.all))
-            .filter_map(|s| Some((s.ask.url.as_ref()?, s.ask.repo.as_path(), s.forge)));
+        let shown = (self.shown.iter())
+            .filter_map(|s| Some((s.ask.url.as_ref()?, s.ask.repo.as_path(), s.forge)))
+            .filter(|(url, _, _)| self.all || self.asked.contains(*url));
         let mut due: BTreeMap<&str, (bool, u64, Ask)> = BTreeMap::new();
         for (url, root, forge) in shown.chain(delivered) {
             let Some(forge) = forge else {

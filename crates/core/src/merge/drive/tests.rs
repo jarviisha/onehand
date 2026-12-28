@@ -80,11 +80,20 @@ fn what_refuses_or_fails_keeps_the_form() {
 
     let mut drive = showing(merging());
     let sent = stop(&drive.press());
-    let _ = drive.handle(Input::Came {
+    let again = drive.handle(Input::Came {
         stop: sent,
         came: Came::Failed("no".into()),
     });
+    // Closed meanwhile, it is shown so, with nothing left to press.
+    let mut closed = merging();
+    closed.pull.state = PrState::Closed;
+    let found = Input::Read {
+        stop: stop(&again),
+        found: Ok(closed),
+    };
+    assert_eq!(drive.handle(found), [Effect::Refresh(URL.into())]);
     assert_eq!(drive.form().unwrap().why(), Some("no"));
+    assert!(drive.press().is_empty());
 
     let mut drive = MergeDrive::default();
     let first = stop(&drive.open(Path::new("/p"), URL));

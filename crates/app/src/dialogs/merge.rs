@@ -44,7 +44,8 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         ))
         .content(move |content, window, cx: &mut App| {
             let shown = shown.as_ref().filter(|_| !reading);
-            let ways = shown.filter(|shown| shown.ways.len() > 1).map(|shown| {
+            let picks = |shown: &&Merging| shown.ways.len() > 1 && !merging;
+            let ways = shown.filter(picks).map(|shown| {
                 let labels: Vec<SharedString> =
                     (shown.ways.iter()).map(|way| way.label().into()).collect();
                 let at = shown.ways.iter().position(|of| Some(*of) == way);
@@ -62,7 +63,8 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 )
             });
             let refuses = shown.and_then(Merging::refuses).map(str::to_string);
-            let problem = why.clone().or(refuses).filter(|_| !reading);
+            let problems = [why.clone(), refuses];
+            let problems = problems.into_iter().flatten().filter(|_| !reading);
             let body = div()
                 .track_focus(&keys)
                 .v_flex()
@@ -74,7 +76,7 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     reading.then(|| onehand_ui::waiting_line("Reading the pull request…", cx)),
                 )
                 .children(merging.then(|| onehand_ui::waiting_line("Merging…", cx)))
-                .children(problem.map(|why| onehand_ui::problem_line(why, cx)));
+                .children(problems.map(|why| onehand_ui::problem_line(why, cx)));
             content.form("merge-form", "Merge a pull request", body, window, cx)
         })
         .actions(
@@ -128,6 +130,14 @@ fn facts(shown: &Merging, cx: &App) -> gpui::Div {
             cx,
         ))
         .child(onehand_ui::meta_line(pull_request_said(&shown.pull), cx))
+        .children(match &shown.ways[..] {
+            // With no choice, the one there is is said.
+            [way] => Some(onehand_ui::meta_line(
+                format!("{}, the one way its repository allows", way.label()),
+                cx,
+            )),
+            _ => None,
+        })
         .children(warning.map(|words| {
             div()
                 .debug_selector(|| "merge-warning".into())

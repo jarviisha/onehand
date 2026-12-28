@@ -19,9 +19,9 @@ fn rested(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
 }
 
 /// It shows what it is to merge and holds at the narrowest, Enter leaves it
-/// be, and its button merges, says so and puts it away.
+/// be, and once the forge took it the form is gone; Esc puts one away.
 #[gpui::test]
-fn what_the_form_shows_is_merged_by_its_button(cx: &mut TestAppContext) {
+fn what_the_form_shows_is_handed_to_the_forge_by_its_button(cx: &mut TestAppContext) {
     static FORGE: Fake = Fake {
         pulls: &[(
             "fix/a-branch-named-longer-than-most-are",
@@ -54,7 +54,64 @@ fn what_the_form_shows_is_merged_by_its_button(cx: &mut TestAppContext) {
     assert!(cx.update(|_, cx| shell.read(cx).merge_form().is_some()));
     cx.update(|window, cx| shell.update(cx, |shell, cx| shell.press_merge(window, cx)));
     rested(&shell, cx);
-    // The fake takes it and still lists it open, which is queued.
+    // The fake takes it and still lists it open.
     assert!(cx.update(|_, cx| shell.read(cx).merge_form().is_none()));
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.begin_merge(Path::new("/tmp"), URL, window, cx)
+        })
+    });
+    rested(&shell, cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.update(|_, cx| shell.read(cx).merge_form().is_none()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// At the narrowest and wide, a pull request with much to say gives way to
+/// *Merge…* beside it, which stays whole inside the card.
+#[gpui::test]
+fn the_pull_requests_line_gives_way_to_its_merge(cx: &mut TestAppContext) {
+    use gpui::BorrowAppContext as _;
+    use onehand_core::connector::{Check, CheckState, fake};
+    use onehand_core::issues::pulls::drive::Input;
+    let dir = folder("detail-merge");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    // Of the project the rig's window holds, so the page lists it.
+    let task = onehand_core::issues::work::fixture::done_task("t1", "b", "Forge");
+    let mut said = serde_json::to_value(task).unwrap();
+    said["setup"]["repo"] = "/tmp".into();
+    said["runs"][0]["setup"]["repo"] = "/tmp".into();
+    let task: onehand_core::task::Task = serde_json::from_value(said).unwrap();
+    let url = task.delivered_pull().unwrap().url;
+    let mut pr = fake::pull(PrState::Open, &url);
+    pr.conflicting = true;
+    pr.checks = vec![Check {
+        name: "c".into(),
+        state: CheckState::Failed,
+        link: None,
+    }];
+    cx.update(|window, cx| {
+        crate::task::add(task, cx);
+        shell.update(cx, |shell, cx| shell.show_task("t1", window, cx));
+        let read = Input::Answered {
+            url,
+            read: Ok(Some(pr)),
+            now: onehand_core::Now::read(),
+        };
+        cx.update_global::<crate::state::Shared, _>(|shared, _| drop(shared.pulls.handle(read)));
+    });
+    // From the least the window gets, the rail beside it.
+    for wide in [720., 1400.] {
+        cx.simulate_resize(size(px(wide), px(900.)));
+        cx.run_until_parked();
+        let line = cx.debug_bounds("task-pull-request").expect("its line");
+        let merge = cx.debug_bounds("task-merge").expect("its merge");
+        assert!(line.right() <= merge.left(), "{line:?} {merge:?} at {wide}");
+        assert!(
+            merge.right() <= px(wide) && merge.size.width >= px(40.),
+            "{merge:?}"
+        );
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -54,10 +54,14 @@ impl Shell {
         let forges = self.merge_forges;
         for effect in effects {
             let work: Box<dyn FnOnce() -> Input + Send> = match effect {
-                Effect::Read { root, url, stop } => Box::new(move || Input::Read {
-                    found: read_blocking(&root, &url, forges),
-                    stop,
-                }),
+                Effect::Read { root, url, stop } => {
+                    // What held the keys refuses or leaves while it is read.
+                    self.merge_focus.focus(window, cx);
+                    Box::new(move || Input::Read {
+                        found: read_blocking(&root, &url, forges),
+                        stop,
+                    })
+                }
                 Effect::Merge {
                     root,
                     shown,

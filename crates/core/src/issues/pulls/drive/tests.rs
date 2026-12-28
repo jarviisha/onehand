@@ -574,6 +574,12 @@ fn one_opened_is_kept_read_and_only_so_many() {
         d.known_of(&opened).unwrap().failed.as_deref(),
         Some("offline")
     );
+    // Asked for by a person, it is read then.
+    let _ = d.refresh(&url(1));
+    let fx = d.handle(project(vec![], vec![]));
+    assert_eq!(said(&fx), ["changed", "read 1"]);
+    let _ = land(&mut d, 1, PrState::Open, 15);
+    let _ = d.handle(Input::TurnRead);
     let _ = d.handle(Input::Elapsed { token: 1 });
     let fx = d.handle(project(vec![], vec![]));
     assert_eq!(said(&fx), ["changed", "read 1"]);

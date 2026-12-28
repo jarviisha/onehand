@@ -12,7 +12,10 @@ use crate::task::Row;
 use crate::task::approval::{open_review, open_revise, press_continue};
 use crate::tokens::LEADING_TIGHT;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, Context, FocusHandle, IntoElement, ParentElement, SharedString, Styled, div};
+use gpui::{
+    App, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement, SharedString,
+    Styled, div,
+};
 use onehand_core::chat::now_secs;
 use onehand_core::diff::Row as DiffRow;
 use onehand_core::git::snapshot::{self, Change};
@@ -500,11 +503,15 @@ fn way_out(
             let tip = format!("{said}: {}", Act::OpenPullRequest.label().to_lowercase());
             let line = pull_request_line(said, tip, pr.url.clone());
             let merge = (pr.state == onehand_core::connector::PrState::Open).then(|| {
-                let (root, url) = (task.setup().repo.clone(), pr.url.clone());
+                // By the address it is kept under, so it is read again there.
+                let kept = task.pull_request_ask().and_then(|ask| ask.url);
+                let root = task.setup().repo.clone();
+                let url = kept.unwrap_or_else(|| pr.url.clone());
                 crate::controls::action("task-merge")
                     .short()
-                    .quiet(cx)
+                    .secondary()
                     .flex_none()
+                    .debug_selector(|| "task-merge".into())
                     .label(crate::tasks_page::TaskAct::MergePullRequest.label())
                     .on_click(cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
                         cx.emit(TasksPageEvent::MergePullRequest {
@@ -599,7 +606,9 @@ fn pull_request_line(said: String, tip: String, url: String) -> gpui::Div {
         crate::controls::action("task-pull-request")
             .link()
             .beside_meta()
-            .max_w_full()
+            .min_w_0()
+            .flex_shrink_1()
+            .debug_selector(|| "task-pull-request".into())
             .label(said)
             .tooltip(tip)
             .on_click(move |_, _, cx| cx.open_url(&url)),

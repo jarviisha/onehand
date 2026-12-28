@@ -15,6 +15,7 @@
 use crate::connector::{self, CheckState, Connector, PrState, PullRequest};
 use crate::cut::Noun;
 use std::path::Path;
+use std::time::Duration;
 
 pub mod drive;
 
@@ -91,12 +92,17 @@ impl Merging {
     }
 }
 
+/// How many times one taken is looked at again, and how long between.
+const LOOKS: usize = 2;
+const LOOK_EVERY: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 1500 });
+
 /// What came of merging one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Came {
     Merged,
-    /// The forge took it, and merges it when its rules allow.
-    Queued,
+    /// The forge took it, and does not show it merged yet: it waits for its
+    /// turn there, or for the forge to catch up.
+    Taken,
     /// Its branch moved on since it was shown.
     Moved,
     /// It is not known to be merged, and why.
@@ -135,9 +141,23 @@ pub fn merge_blocking(
     };
     let pull = &shown.pull;
     let asked = forge.merge_blocking(root, &pull.url, way, &pull.head);
-    match (asked, forge.pull_request_at_blocking(root, &pull.url)) {
+    let read = || forge.pull_request_at_blocking(root, &pull.url);
+    let mut now = read();
+    // A forge can be behind its own answer for a moment.
+    for _ in 0..LOOKS {
+        match (&asked, &now) {
+            (Ok(()), Ok(Some(pull))) if pull.state == PrState::Open => {}
+            (Ok(()) | Err(_), _) => break,
+        }
+        std::thread::sleep(LOOK_EVERY);
+        now = read();
+    }
+    match (asked, now) {
         (_, Ok(Some(now))) if now.state == PrState::Merged => Came::Merged,
-        (Ok(()), Ok(_)) => Came::Queued,
+        (Ok(()), Ok(Some(now))) if now.state == PrState::Open => Came::Taken,
+        (Ok(()), Ok(_)) => {
+            Came::Failed("The forge took it, and does not show it merged".to_string())
+        }
         (Ok(()), Err(_)) => Came::Failed(
             "The forge took it, and could not be read since: it may be merged".to_string(),
         ),

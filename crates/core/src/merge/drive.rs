@@ -6,6 +6,7 @@
 
 use super::{Came, Merging, Way};
 use crate::base::{Stop, UnderWay};
+use crate::connector::PrState;
 use std::path::{Path, PathBuf};
 
 /// What the front end carries out, each off the UI loop.
@@ -64,8 +65,8 @@ pub struct Form {
     shown: Option<Merging>,
     way: Option<Way>,
     why: Option<String>,
-    /// The last press found its branch moved on.
-    moved: bool,
+    /// What came of the last press, said once it was read again.
+    came: Option<String>,
     doing: Doing,
 }
 
@@ -136,7 +137,7 @@ impl MergeDrive {
             shown: None,
             way: None,
             why: None,
-            moved: false,
+            came: None,
             doing: Doing::Nothing,
         });
         form.read()
@@ -173,7 +174,7 @@ impl MergeDrive {
         let going = UnderWay::default();
         let stop = going.0.clone();
         form.doing = Doing::Merging(going);
-        form.why = None;
+        (form.why, form.came) = (None, None);
         vec![Effect::Merge {
             root: form.root.clone(),
             shown: Box::new(shown),
@@ -196,13 +197,17 @@ impl MergeDrive {
         match (input, &form.doing) {
             (Input::Read { stop, found }, Doing::Reading(going)) if going.0 == stop => {
                 form.doing = Doing::Nothing;
-                let moved = std::mem::take(&mut form.moved);
                 match found {
                     Ok(shown) => {
                         let kept = form.way.filter(|way| shown.ways.contains(way));
                         form.way = kept.or(shown.ways.first().copied());
-                        form.why = moved.then(|| MOVED.to_string());
+                        form.why = form.came.take();
+                        // Whoever still shows it open is behind.
+                        let over = shown.pull.state != PrState::Open;
                         form.shown = Some(shown);
+                        if over {
+                            return vec![Effect::Refresh(form.url.clone())];
+                        }
                     }
                     Err(why) => (form.shown, form.why) = (None, Some(why)),
                 }
@@ -214,15 +219,16 @@ impl MergeDrive {
                 let named = form.shown.as_ref().map(Merging::named).unwrap_or_default();
                 let said = match came {
                     Came::Merged => format!("Merged {named}"),
-                    Came::Queued => format!("{named} is queued to merge"),
+                    Came::Taken => format!("The forge took {named}, and has not merged it yet"),
+                    // What stands in the way is on the forge: it is read
+                    // again, and the form shows it as it is now.
                     Came::Moved => {
-                        form.moved = true;
+                        form.came = Some(MOVED.to_string());
                         return form.read();
                     }
-                    // Whatever it was, those who show it may be behind.
                     Came::Failed(why) => {
-                        form.why = Some(why);
-                        return vec![Effect::Refresh(url)];
+                        form.came = Some(why);
+                        return form.read();
                     }
                 };
                 self.form = None;

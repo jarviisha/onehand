@@ -114,7 +114,10 @@ fn what_came_of_a_merge_is_read_not_guessed() {
     };
     assert_eq!(came(Ok(()), at(PrState::Merged, "c")), Came::Merged);
     assert_eq!(came(no(), at(PrState::Merged, "c")), Came::Merged);
-    assert_eq!(came(Ok(()), at(PrState::Open, "c")), Came::Queued);
+    assert_eq!(came(Ok(()), at(PrState::Open, "c")), Came::Taken);
+    for odd in [at(PrState::Closed, "c"), Ok(None)] {
+        assert!(matches!(came(Ok(()), odd), Came::Failed(_)));
+    }
     assert_eq!(came(no(), at(PrState::Open, "d")), Came::Moved);
     assert_eq!(
         came(no(), at(PrState::Open, "c")),
