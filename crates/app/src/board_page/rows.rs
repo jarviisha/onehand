@@ -134,6 +134,7 @@ pub(super) fn task_offers(row: &Row) -> Vec<Option<crate::tasks_page::TaskAct>> 
         | TaskAct::Stop
         | TaskAct::Resume
         | TaskAct::OpenPullRequest
+        | TaskAct::MergePullRequest
         | TaskAct::Retry => true,
     };
     std::iter::once(None)

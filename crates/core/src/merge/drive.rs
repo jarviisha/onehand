@@ -1,0 +1,237 @@
+//! What happens next as a person merges a pull request: it is read as it
+//! stands, they press, it is merged, and what came of it is said.
+//!
+//! **A merge begun is answered.** Nothing calls it off, and the form stays
+//! until it is known what came of it.
+
+use super::{Came, Merging, Way};
+use crate::base::{Stop, UnderWay};
+use std::path::{Path, PathBuf};
+
+/// What the front end carries out, each off the UI loop.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Effect {
+    /// Read it ([`super::read_blocking`]), and report [`Input::Read`]. A late
+    /// answer is **dropped** by `stop`: the form was closed.
+    Read {
+        root: PathBuf,
+        url: String,
+        stop: Stop,
+    },
+    /// Merge it ([`super::merge_blocking`]), and report [`Input::Came`]. A
+    /// late answer is **dropped** by `stop`: the window has gone.
+    Merge {
+        root: PathBuf,
+        shown: Box<Merging>,
+        way: Way,
+        stop: Stop,
+    },
+    /// Have whoever shows the pull request at this address read it now.
+    Refresh(String),
+    /// It is merged, or will be: say so, in these words.
+    Say(String),
+}
+
+/// What the front end reports back.
+#[derive(Debug)]
+pub enum Input {
+    Read {
+        stop: Stop,
+        found: Result<Merging, String>,
+    },
+    Came {
+        stop: Stop,
+        came: Came,
+    },
+}
+
+/// Said where the branch moved on as it was merged.
+const MOVED: &str = "Its branch moved on, and nothing was merged: look at it again";
+
+#[derive(Debug, Default)]
+enum Doing {
+    #[default]
+    Nothing,
+    Reading(UnderWay),
+    Merging(UnderWay),
+}
+
+/// The form of one merge.
+#[derive(Debug)]
+pub struct Form {
+    root: PathBuf,
+    url: String,
+    shown: Option<Merging>,
+    way: Option<Way>,
+    why: Option<String>,
+    /// The last press found its branch moved on.
+    moved: bool,
+    doing: Doing,
+}
+
+impl Form {
+    /// The pull request; none until it is read.
+    pub fn shown(&self) -> Option<&Merging> {
+        self.shown.as_ref()
+    }
+
+    /// The way it is to be merged; none until it is read.
+    pub fn way(&self) -> Option<Way> {
+        self.way
+    }
+
+    /// Why the last read or merge came to nothing.
+    pub fn why(&self) -> Option<&str> {
+        self.why.as_deref()
+    }
+
+    pub fn reading(&self) -> bool {
+        match self.doing {
+            Doing::Reading(_) => true,
+            Doing::Nothing | Doing::Merging(_) => false,
+        }
+    }
+
+    pub fn merging(&self) -> bool {
+        match self.doing {
+            Doing::Merging(_) => true,
+            Doing::Nothing | Doing::Reading(_) => false,
+        }
+    }
+
+    fn read(&mut self) -> Vec<Effect> {
+        let going = UnderWay::default();
+        let stop = going.0.clone();
+        self.doing = Doing::Reading(going);
+        self.why = None;
+        vec![Effect::Read {
+            root: self.root.clone(),
+            url: self.url.clone(),
+            stop,
+        }]
+    }
+}
+
+/// One window's merge. See the module header.
+#[derive(Debug, Default)]
+pub struct MergeDrive {
+    form: Option<Form>,
+}
+
+impl MergeDrive {
+    pub fn form(&self) -> Option<&Form> {
+        self.form.as_ref()
+    }
+
+    /// Ask to merge the pull request at `url`, of the project at `root`.
+    /// Nothing while a form is up.
+    #[must_use = "its effects are to be carried"]
+    pub fn open(&mut self, root: &Path, url: &str) -> Vec<Effect> {
+        if self.form.is_some() {
+            return Vec::new();
+        }
+        let form = self.form.insert(Form {
+            root: root.to_path_buf(),
+            url: url.to_string(),
+            shown: None,
+            way: None,
+            why: None,
+            moved: false,
+            doing: Doing::Nothing,
+        });
+        form.read()
+    }
+
+    /// Merge it `way`, one of those its repository allows.
+    pub fn pick(&mut self, way: Way) {
+        let Some(form) = self.form.as_mut() else {
+            return;
+        };
+        let allowed = |shown: &Merging| shown.ways.contains(&way);
+        if !form.merging() && form.shown.as_ref().is_some_and(allowed) {
+            form.way = Some(way);
+        }
+    }
+
+    /// The form's button: merge what it shows, or, where nothing could be
+    /// read, read again.
+    #[must_use = "its effects are to be carried"]
+    pub fn press(&mut self) -> Vec<Effect> {
+        let Some(form) = self.form.as_mut() else {
+            return Vec::new();
+        };
+        match form.doing {
+            Doing::Reading(_) | Doing::Merging(_) => return Vec::new(),
+            Doing::Nothing => {}
+        }
+        let Some(shown) = form.shown.clone() else {
+            return form.read();
+        };
+        let Some(way) = form.way.filter(|_| shown.refuses().is_none()) else {
+            return Vec::new();
+        };
+        let going = UnderWay::default();
+        let stop = going.0.clone();
+        form.doing = Doing::Merging(going);
+        form.why = None;
+        vec![Effect::Merge {
+            root: form.root.clone(),
+            shown: Box::new(shown),
+            way,
+            stop,
+        }]
+    }
+
+    /// Put the form away; nothing while it merges.
+    pub fn cancel(&mut self) {
+        self.form.take_if(|form| !form.merging());
+    }
+
+    /// What the world reports back.
+    #[must_use = "its effects are to be carried"]
+    pub fn handle(&mut self, input: Input) -> Vec<Effect> {
+        let Some(form) = self.form.as_mut() else {
+            return Vec::new();
+        };
+        match (input, &form.doing) {
+            (Input::Read { stop, found }, Doing::Reading(going)) if going.0 == stop => {
+                form.doing = Doing::Nothing;
+                let moved = std::mem::take(&mut form.moved);
+                match found {
+                    Ok(shown) => {
+                        let kept = form.way.filter(|way| shown.ways.contains(way));
+                        form.way = kept.or(shown.ways.first().copied());
+                        form.why = moved.then(|| MOVED.to_string());
+                        form.shown = Some(shown);
+                    }
+                    Err(why) => (form.shown, form.why) = (None, Some(why)),
+                }
+                Vec::new()
+            }
+            (Input::Came { stop, came }, Doing::Merging(going)) if going.0 == stop => {
+                form.doing = Doing::Nothing;
+                let url = form.url.clone();
+                let named = form.shown.as_ref().map(Merging::named).unwrap_or_default();
+                let said = match came {
+                    Came::Merged => format!("Merged {named}"),
+                    Came::Queued => format!("{named} is queued to merge"),
+                    Came::Moved => {
+                        form.moved = true;
+                        return form.read();
+                    }
+                    // Whatever it was, those who show it may be behind.
+                    Came::Failed(why) => {
+                        form.why = Some(why);
+                        return vec![Effect::Refresh(url)];
+                    }
+                };
+                self.form = None;
+                vec![Effect::Say(said), Effect::Refresh(url)]
+            }
+            (Input::Read { .. } | Input::Came { .. }, _) => Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

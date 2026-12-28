@@ -18,7 +18,8 @@ use onehand_core::git::remote::{
     NotPushed, fetch_blocking, fetch_from_blocking, is_gone, push_blocking, push_to_blocking,
 };
 use onehand_core::issues::Snapshot;
-use pulls::{FIELDS, pull_request_at, pull_requests};
+use onehand_core::merge::{Merging, Way};
+use pulls::{FIELDS, MERGING_FIELDS, WAYS_FIELDS, merging, pull_request_at, pull_requests};
 use remote::{github_remote, https_url, origin_url, ssh_resolve_blocking};
 use serde::Deserialize;
 use std::path::Path;
@@ -99,6 +100,26 @@ impl Connector for GitHub {
             Err(why) if why.contains("Could not resolve to a PullRequest") => Ok(None),
             Err(why) => Err(why),
         }
+    }
+
+    fn merging_blocking(&self, root: &Path, url: &str) -> Result<Option<Merging>, String> {
+        let fields = format!("{FIELDS},{MERGING_FIELDS}");
+        let said = match gh(root, &["pr", "view", "--json", &fields, "--", url]) {
+            Ok(said) => said,
+            Err(why) if why.contains("Could not resolve to a PullRequest") => return Ok(None),
+            Err(why) => return Err(why),
+        };
+        // Its own repository's ways, whichever `gh` works on here.
+        let repository = url.split("/pull/").next().unwrap_or(url);
+        let ways = gh(
+            root,
+            &["repo", "view", "--json", WAYS_FIELDS, "--", repository],
+        )?;
+        merging(&said, &ways).map(Some)
+    }
+
+    fn merge_blocking(&self, root: &Path, url: &str, way: Way, head: &str) -> Result<(), String> {
+        gh(root, &merge_args(url, way, head)).map(drop)
     }
 
     fn open_pull_requests_blocking(
@@ -538,6 +559,16 @@ fn both_ways_pushed(over_origin: &NotPushed, over_https: NotPushed) -> NotPushed
     }
 }
 
+/// `gh`'s arguments merging the pull request at `url`, `way`, at `head` alone.
+fn merge_args<'a>(url: &'a str, way: Way, head: &'a str) -> [&'a str; 7] {
+    let way = match way {
+        Way::Squash => "--squash",
+        Way::Merge => "--merge",
+        Way::Rebase => "--rebase",
+    };
+    ["pr", "merge", way, "--match-head-commit", head, "--", url]
+}
+
 /// Whether the remote `url` is of the repository `name`, *owner/name*. By its
 /// path alone: its host may be an alias from the person's ssh settings.
 fn names_repository(url: &str, name: &str) -> bool {
@@ -699,6 +730,28 @@ mod tests {
         assert_eq!(said, lost(both));
         let behind = NotPushed::Behind("[rejected]".to_string());
         assert_eq!(both_ways_pushed(&lost("no key"), behind.clone()), behind);
+    }
+
+    /// At the commit shown, and with nothing that passes over a rule.
+    #[test]
+    fn a_merge_names_its_commit_and_forces_nothing() {
+        let args = merge_args("u", Way::Squash, "c").join(" ");
+        assert_eq!(args, "pr merge --squash --match-head-commit c -- u");
+    }
+
+    #[test]
+    fn a_pull_request_is_read_with_the_ways_to_merge_it() {
+        let said = r#"{"url":"u","number":7,"title":"T","state":"OPEN","isDraft":false,
+            "headRefOid":"c","mergeable":"MERGEABLE","reviewDecision":"REVIEW_REQUIRED",
+            "headRefName":"fix","baseRefName":"main"}"#;
+        let ways = r#"{"mergeCommitAllowed":true,"squashMergeAllowed":true,
+            "rebaseMergeAllowed":false,"viewerDefaultMergeMethod":"SQUASH"}"#;
+        let read = merging(said, ways).unwrap();
+        assert_eq!(read.ways, [Way::Squash, Way::Merge]);
+        assert!(read.unapproved);
+        assert_eq!((read.from.as_str(), read.into.as_str()), ("fix", "main"));
+        let free = said.replace("REVIEW_REQUIRED", "");
+        assert!(!merging(&free, ways).unwrap().unapproved);
     }
 
     #[test]

@@ -42,6 +42,7 @@ mod kept_sessions;
 mod off_screen;
 pub(crate) use off_screen::open_step_session;
 mod link_pull;
+mod merge;
 mod offload;
 mod page_start;
 mod pages;
@@ -335,6 +336,11 @@ pub struct Shell {
     start_task_draft: Option<start_task::StartTaskDraft>,
     /// The *Link pull request…* dialog, while it is up.
     link_pull_draft: Option<link_pull::LinkPullDraft>,
+    /// *Merge…*, on a pull request, what holds the keys in its dialog, and the
+    /// forges it asks; a test puts its own.
+    merge: onehand_core::merge::drive::MergeDrive,
+    merge_focus: gpui::FocusHandle,
+    merge_forges: &'static [&'static dyn onehand_core::connector::Connector],
     /// *Push…*, on the branch of the folder on screen.
     push: onehand_core::push::drive::PushDrive,
     /// What holds the keys in its dialog, which has no field.

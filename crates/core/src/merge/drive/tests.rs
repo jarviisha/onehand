@@ -1,0 +1,96 @@
+use super::super::tests::merging;
+use super::*;
+
+const URL: &str = "https://forge.test/o/r/pull/7";
+
+fn stop(effects: &[Effect]) -> Stop {
+    match effects {
+        [Effect::Read { stop, .. } | Effect::Merge { stop, .. }] => stop.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn read(drive: &mut MergeDrive, stop: Stop, found: Result<Merging, String>) {
+    assert_eq!(drive.handle(Input::Read { stop, found }), Vec::new());
+}
+
+/// A drive whose form shows `shown`.
+fn showing(shown: Merging) -> MergeDrive {
+    let mut drive = MergeDrive::default();
+    let reading = stop(&drive.open(Path::new("/p"), URL));
+    read(&mut drive, reading, Ok(shown));
+    drive
+}
+
+#[test]
+fn one_merged_is_said_and_read_again_by_who_shows_it() {
+    let mut drive = showing(merging());
+    assert_eq!(drive.form().unwrap().way(), Some(Way::Squash));
+    drive.pick(Way::Merge);
+    assert_eq!(
+        drive.form().unwrap().way(),
+        Some(Way::Squash),
+        "not allowed"
+    );
+    drive.pick(Way::Rebase);
+    let pressed = drive.press();
+    assert!(matches!(
+        &pressed[..],
+        [Effect::Merge {
+            way: Way::Rebase,
+            ..
+        }]
+    ));
+    drive.cancel();
+    assert!(drive.form().is_some() && drive.press().is_empty());
+    let said = drive.handle(Input::Came {
+        stop: stop(&pressed),
+        came: Came::Merged,
+    });
+    let words = "Merged #7 Fix login".to_string();
+    assert_eq!(said, [Effect::Say(words), Effect::Refresh(URL.into())]);
+    assert!(drive.form().is_none());
+}
+
+/// Its branch having moved on, what it is now is shown before anything else
+/// is merged, the way picked kept.
+#[test]
+fn one_that_moved_on_is_shown_again_first() {
+    let mut drive = showing(merging());
+    drive.pick(Way::Rebase);
+    let merging_it = stop(&drive.press());
+    let again = drive.handle(Input::Came {
+        stop: merging_it,
+        came: Came::Moved,
+    });
+    let mut moved = merging();
+    moved.pull.head = "d".into();
+    read(&mut drive, stop(&again), Ok(moved));
+    let form = drive.form().unwrap();
+    assert_eq!((form.why(), form.way()), (Some(MOVED), Some(Way::Rebase)));
+    let pressed = drive.press();
+    assert!(matches!(&pressed[..], [Effect::Merge { shown, .. }] if shown.pull.head == "d"));
+}
+
+#[test]
+fn what_refuses_or_fails_keeps_the_form() {
+    let mut draft = merging();
+    draft.pull.draft = true;
+    assert!(showing(draft).press().is_empty());
+
+    let mut drive = showing(merging());
+    let sent = stop(&drive.press());
+    let _ = drive.handle(Input::Came {
+        stop: sent,
+        came: Came::Failed("no".into()),
+    });
+    assert_eq!(drive.form().unwrap().why(), Some("no"));
+
+    let mut drive = MergeDrive::default();
+    let first = stop(&drive.open(Path::new("/p"), URL));
+    read(&mut drive, first.clone(), Err("no network".into()));
+    assert!(matches!(&drive.press()[..], [Effect::Read { .. }]));
+    drive.cancel();
+    read(&mut drive, first, Ok(merging()));
+    assert!(drive.form().is_none(), "closed, it takes no answer");
+}

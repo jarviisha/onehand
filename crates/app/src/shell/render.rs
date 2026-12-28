@@ -357,6 +357,13 @@ impl Render for Shell {
                     .is_some()
                     .then(|| crate::dialogs::link_pull(self, window, cx)),
             )
+            // And *Merge…*, opened from a task.
+            .children(
+                self.merge
+                    .form()
+                    .is_some()
+                    .then(|| crate::dialogs::merge(self, window, cx)),
+            )
             // And *Push…*, opened from the branch chip.
             .children(
                 self.push
@@ -418,6 +425,7 @@ impl Shell {
             || self.start_task_draft.is_some()
             || self.link_pull_draft.is_some()
             || self.push.form().is_some()
+            || self.merge.form().is_some()
             || self.workflow_launcher.is_some()
             || self.agent_form
     }

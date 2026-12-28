@@ -498,7 +498,22 @@ fn way_out(
         (PrSeen::Read(Some(pr)) | PrSeen::Stale(pr, ..), _) => {
             let said = pull_request_said(pr);
             let tip = format!("{said}: {}", Act::OpenPullRequest.label().to_lowercase());
-            Some(pull_request_line(said, tip, pr.url.clone()).into_any_element())
+            let line = pull_request_line(said, tip, pr.url.clone());
+            let merge = (pr.state == onehand_core::connector::PrState::Open).then(|| {
+                let (root, url) = (task.setup().repo.clone(), pr.url.clone());
+                crate::controls::action("task-merge")
+                    .short()
+                    .quiet(cx)
+                    .flex_none()
+                    .label(crate::tasks_page::TaskAct::MergePullRequest.label())
+                    .on_click(cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
+                        cx.emit(TasksPageEvent::MergePullRequest {
+                            root: root.clone(),
+                            url: url.clone(),
+                        })
+                    }))
+            });
+            Some(line.gap_2().children(merge).into_any_element())
         }
         // While it is read: the one its run recorded, which the card's words
         // already number, its state not claimed.

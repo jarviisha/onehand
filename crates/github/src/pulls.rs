@@ -2,6 +2,7 @@
 //! branch, or one by its address, each with its checks and its review.
 
 use onehand_core::connector::{Check, CheckState, PrState, PullRequest};
+use onehand_core::merge::{Merging, Way};
 use serde::Deserialize;
 
 /// What a pull request is read by.
@@ -117,4 +118,61 @@ fn state(said: &str) -> PrState {
         "CLOSED" => PrState::Closed,
         _ => PrState::Open,
     }
+}
+
+/// What merging one asks for besides [`FIELDS`].
+pub(super) const MERGING_FIELDS: &str = "headRefName,baseRefName";
+
+/// What is asked of its repository.
+pub(super) const WAYS_FIELDS: &str =
+    "mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed,viewerDefaultMergeMethod";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Branches {
+    head_ref_name: String,
+    base_ref_name: String,
+    #[serde(default)]
+    review_decision: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ways {
+    merge_commit_allowed: bool,
+    squash_merge_allowed: bool,
+    rebase_merge_allowed: bool,
+    #[serde(default)]
+    viewer_default_merge_method: Option<String>,
+}
+
+/// A pull request `said` by `gh pr view`, with the `ways` its repository
+/// merges one, the person's own first.
+pub(super) fn merging(said: &str, ways: &str) -> Result<Merging, String> {
+    let odd = |err| format!("gh printed something unreadable: {err}");
+    let branches: Branches = serde_json::from_str(said).map_err(odd)?;
+    let ways: Ways = serde_json::from_str(ways).map_err(odd)?;
+    let own = match ways.viewer_default_merge_method.as_deref() {
+        Some("MERGE") => Way::Merge,
+        Some("REBASE") => Way::Rebase,
+        Some(_) | None => Way::Squash,
+    };
+    let mut allowed: Vec<Way> = [
+        (ways.squash_merge_allowed, Way::Squash),
+        (ways.merge_commit_allowed, Way::Merge),
+        (ways.rebase_merge_allowed, Way::Rebase),
+    ]
+    .into_iter()
+    .filter_map(|(allowed, way)| allowed.then_some(way))
+    .collect();
+    allowed.sort_by_key(|way| *way != own);
+    let review = branches.review_decision.as_deref().unwrap_or_default();
+    Ok(Merging {
+        pull: pull_request_at(said)?,
+        from: branches.head_ref_name,
+        into: branches.base_ref_name,
+        // With no rule asking for a review, GitHub says nothing of one.
+        unapproved: !matches!(review, "" | "APPROVED"),
+        ways: allowed,
+    })
 }

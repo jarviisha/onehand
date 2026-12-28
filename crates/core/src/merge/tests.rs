@@ -1,0 +1,162 @@
+use super::*;
+use crate::connector::fake::pull;
+use crate::connector::{Check, RemoteIssue, SyncListing};
+use crate::issues::Snapshot;
+use std::sync::Mutex;
+
+const URL: &str = "https://forge.test/o/r/pull/7";
+
+pub(super) fn merging() -> Merging {
+    Merging {
+        pull: PullRequest {
+            title: "Fix login".into(),
+            head: "c".into(),
+            ..pull(PrState::Open, URL)
+        },
+        from: "fix/login".into(),
+        into: "main".into(),
+        unapproved: false,
+        ways: vec![Way::Squash, Way::Rebase],
+    }
+}
+
+/// A forge that answers a merge with `says`, and reads `then` after it.
+struct Forge {
+    says: Result<(), String>,
+    then: Result<Option<PullRequest>, String>,
+    asked: Mutex<Vec<(String, Way, String)>>,
+}
+
+impl Connector for Forge {
+    fn name(&self) -> &'static str {
+        "Forge"
+    }
+    fn account_blocking(&self) -> Result<String, String> {
+        unreachable!()
+    }
+    fn serves_blocking(&self, _: &Path) -> Result<(), String> {
+        Ok(())
+    }
+    fn default_branch_blocking(&self, _: &Path) -> Result<String, String> {
+        unreachable!()
+    }
+    fn pull_request_for_blocking(&self, _: &Path, _: &str) -> Result<Option<PullRequest>, String> {
+        unreachable!()
+    }
+    fn pull_request_at_blocking(&self, _: &Path, _: &str) -> Result<Option<PullRequest>, String> {
+        self.then.clone()
+    }
+    fn merge_blocking(&self, _: &Path, url: &str, way: Way, head: &str) -> Result<(), String> {
+        let asked = (url.to_string(), way, head.to_string());
+        self.asked.lock().unwrap().push(asked);
+        self.says.clone()
+    }
+    fn open_pull_request_blocking(
+        &self,
+        _: &Path,
+        _: &str,
+        _: Option<&str>,
+        _: &str,
+        _: &str,
+    ) -> Result<(), String> {
+        unreachable!()
+    }
+    fn mark_ready_blocking(&self, _: &Path, _: u64) -> Result<(), String> {
+        unreachable!()
+    }
+    fn issues_for_sync_blocking(
+        &self,
+        _: &Path,
+        _: Option<u64>,
+        _: usize,
+    ) -> Result<SyncListing, String> {
+        unreachable!()
+    }
+    fn issue_blocking(&self, _: &Path, _: &str) -> Result<Option<RemoteIssue>, String> {
+        unreachable!()
+    }
+    fn create_issue_blocking(&self, _: &Path, _: &Snapshot) -> Result<RemoteIssue, String> {
+        unreachable!()
+    }
+    fn update_issue_blocking(
+        &self,
+        _: &Path,
+        _: &str,
+        _: &Snapshot,
+        _: &Snapshot,
+    ) -> Result<(), String> {
+        unreachable!()
+    }
+}
+
+/// What the pull request is afterwards decides, not the forge's answer alone.
+#[test]
+fn what_came_of_a_merge_is_read_not_guessed() {
+    let shown = merging();
+    let at = |state, head: &str| {
+        Ok(Some(PullRequest {
+            state,
+            head: head.into(),
+            ..shown.pull.clone()
+        }))
+    };
+    let no = || Err("no".to_string());
+    let came = |says: Result<(), String>, then| {
+        let forge: &'static Forge = Box::leak(Box::new(Forge {
+            says,
+            then,
+            asked: Mutex::default(),
+        }));
+        let came = merge_blocking(Path::new("/p"), &shown, Way::Squash, &[forge]);
+        let asked = forge.asked.lock().unwrap().clone();
+        assert_eq!(asked, [(URL.to_string(), Way::Squash, "c".to_string())]);
+        came
+    };
+    assert_eq!(came(Ok(()), at(PrState::Merged, "c")), Came::Merged);
+    assert_eq!(came(no(), at(PrState::Merged, "c")), Came::Merged);
+    assert_eq!(came(Ok(()), at(PrState::Open, "c")), Came::Queued);
+    assert_eq!(came(no(), at(PrState::Open, "d")), Came::Moved);
+    assert_eq!(
+        came(no(), at(PrState::Open, "c")),
+        Came::Failed("no".into())
+    );
+    for says in [Ok(()), no()] {
+        let Came::Failed(why) = came(says, Err("no".into())) else {
+            panic!("nobody could tell");
+        };
+        assert!(why.ends_with("it may be merged"), "{why}");
+    }
+}
+
+#[test]
+fn what_stands_in_its_way_refuses_and_what_it_lacks_warns() {
+    let ready = merging();
+    assert_eq!((ready.refuses(), ready.warns()), (None, None));
+    let refused = |change: fn(&mut Merging)| {
+        let mut merging = merging();
+        change(&mut merging);
+        assert!(merging.refuses().is_some());
+    };
+    refused(|m| m.pull.draft = true);
+    refused(|m| m.pull.conflicting = true);
+    refused(|m| m.pull.state = PrState::Closed);
+    refused(|m| m.pull.state = PrState::Merged);
+    refused(|m| m.ways.clear());
+
+    let check = |state| Check {
+        name: "c".into(),
+        state,
+        link: None,
+    };
+    let mut lacking = merging();
+    lacking.unapproved = true;
+    lacking.pull.checks = vec![
+        check(CheckState::Failed),
+        check(CheckState::Pending),
+        check(CheckState::Pending),
+        check(CheckState::Passed),
+    ];
+    assert_eq!(lacking.refuses(), None);
+    let words = "1 check failed, 2 checks still run, not approved";
+    assert_eq!(lacking.warns().as_deref(), Some(words));
+}

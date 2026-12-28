@@ -61,7 +61,7 @@ fn a_merge_closes_the_issue_that_asked(cx: &mut gpui::TestAppContext) {
 }
 
 /// A done task is listed under *To review* while its pull request is read
-/// open, and offers it there; under *Finished* before the read and after the
+/// open, and offers it and its merge there; under *Finished* before the read and after the
 /// merge.
 #[gpui::test]
 fn a_done_task_is_to_review_while_its_pull_request_is_open(cx: &mut gpui::TestAppContext) {
@@ -83,7 +83,7 @@ fn a_done_task_is_to_review_while_its_pull_request_is_open(cx: &mut gpui::TestAp
     };
     assert_eq!(read(cx), (Section::Finished, 0, (0, 0)));
     for (state, section, acts, counts) in [
-        (PrState::Open, Section::ToReview, 1, (0, 1)),
+        (PrState::Open, Section::ToReview, 2, (0, 1)),
         (PrState::Merged, Section::Finished, 0, (0, 0)),
     ] {
         let pr = fake::pull(state, &url);
