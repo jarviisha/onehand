@@ -197,5 +197,9 @@ fn a_close_is_told_by_what_the_pull_request_is() {
     assert_eq!(closed(Ok(()), PrState::Closed), Ok(()));
     assert_eq!(closed(no(), PrState::Closed), Ok(()));
     assert_eq!(closed(no(), PrState::Open), no());
-    assert!(closed(Ok(()), PrState::Merged).is_err());
+    for says in [Ok(()), no()] {
+        let said = closed(says, PrState::Merged);
+        assert_eq!(said, Err("It was merged meanwhile".into()));
+    }
+    assert!(closed(Ok(()), PrState::Open).is_err(), "not closed yet");
 }

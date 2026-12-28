@@ -238,6 +238,8 @@ pub struct PullsDrive {
     armed: u64,
     /// The wait for the next turn is armed.
     waiting: bool,
+    /// The pull requests being closed, by their address.
+    closing: BTreeSet<String>,
     /// The syncs under way, each with the merges it was asked for.
     syncing: BTreeMap<ProjectId, Vec<String>>,
     /// What a lookup left for a person, by the issue and the result it was
@@ -371,6 +373,25 @@ impl PullsDrive {
     pub fn refresh(&mut self, url: &str) -> Vec<Effect> {
         self.asked.insert(url.to_string());
         self.look()
+    }
+
+    /// A person has the pull request at `url` closed: false when that is under
+    /// way already.
+    pub fn close(&mut self, url: &str) -> bool {
+        self.closing.insert(url.to_string())
+    }
+
+    /// Whether the pull request at `url` is being closed.
+    pub fn closing(&self, url: &str) -> bool {
+        self.closing.contains(url)
+    }
+
+    /// The close of the pull request at `url` is over, whatever came of it:
+    /// what it is now is read.
+    #[must_use = "its effects are to be carried"]
+    pub fn close_over(&mut self, url: &str) -> Vec<Effect> {
+        self.closing.remove(url);
+        self.refresh(url)
     }
 
     /// A person opened a task or an issue on the pull request `ask` names, or

@@ -29,6 +29,12 @@ pub(crate) fn refresh(url: &str, cx: &mut App) {
     carry(fx, cx);
 }
 
+/// The close of the pull request at `url` is over: read what it is now.
+pub(crate) fn close_over(url: &str, cx: &mut App) {
+    let fx = cx.update_global::<Shared, _>(|shared, _| shared.pulls.close_over(url));
+    carry(fx, cx);
+}
+
 /// A person opened a task or an issue on the pull request `ask` names, or
 /// asked for it again: read it now, on the one of `connectors` it names.
 pub(crate) fn show(ask: PrAsk, connectors: &'static [&'static dyn Connector], cx: &mut App) {

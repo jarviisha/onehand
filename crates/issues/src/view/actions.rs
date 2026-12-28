@@ -195,7 +195,6 @@ fn tooltip(act: Act) -> Option<&'static str> {
         Act::StartOnBoard => Some("Start it in its column of the board"),
         Act::Edit | Act::HandOn | Act::FinishWork | Act::CloseIssue | Act::ReopenIssue => None,
         Act::LinkPull => Some("Pick which pull request this work opened"),
-        Act::MergePull => Some("Merge its pull request on the forge"),
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -209,6 +208,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
         | Act::CloseWhenMerged
         | Act::KeepWhenMerged
         | Act::OpenPullRequest
+        | Act::MergePull
         | Act::ClosePull
         | Act::OpenBranch
         | Act::Refresh => None,

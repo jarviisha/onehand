@@ -32,14 +32,14 @@ One page answering what is running, what needs me, and what has finished.
   a project's page sets it. The boxes stand two by two while the column holds two. A row's actions
   are in its `⋯`, shown on hover and on a right-click, and stay drawn under *Needs attention* and *To review*. **Every box is capped at 50 rows** and says how many it left out.
 - ***To review* says what is not yet or could not be read**; *Nothing to review* only once all was.
-- ***Merge…*, on a task to review, beside its pull request in its detail, on an issue standing on one
-  and in *Push…***, asks first: the pull
+- ***Merge…*, on a task to review, beside its pull request in its detail, on an issue that waits on
+  its merge and in *Push…***, asks first: the pull
   request read anew, and the way its repository allows, the person's own default first. It merges the
   commit shown and no later one, as the forge's rules let it, never past them; checks that did not
   pass and a missing review are said, a draft, a conflict or a close refuses, as does either on a
   branch with a merge queue, which would merge it later by itself. The branch stays. What a
-  merge means for the issue is what it is when merged on the forge. *Close pull request…*, on such a
-  task or issue, asks, then closes it unmerged; its branch and the issue stay. `crates/core/src/merge.rs`
+  merge means for the issue is what it is when merged on the forge. *Close pull request…*, on the row
+  of such a task and on such an issue, asks, then closes it unmerged; its branch and the issue stay. `crates/core/src/merge.rs`
 - **The project page does not list tasks**; this page narrowed to it does; its head
   offers **Run check** with a check command, and says where it cannot run.
 - **A row says where its task came from** when a person did not start it: a schedule's reads with

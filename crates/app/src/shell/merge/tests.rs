@@ -98,12 +98,18 @@ fn closing_one_is_asked_about_first(cx: &mut TestAppContext) {
         assert_eq!(toasts(cx), 0, "{key}");
         assert!(ask(cx));
     }
-    cx.update(|window, cx| {
-        shell.update(cx, |shell, cx| {
-            shell.close_pull("/tmp".into(), URL.into(), window, cx)
-        })
+    // *Close* is past *Keep*, and pressed by a key as by the pointer.
+    cx.simulate_keystrokes("tab tab");
+    let keystroke = gpui::Keystroke::parse("space").unwrap();
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
     });
-    super::super::drafts::tests::until(cx, |cx| toasts(cx) == 1);
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    // Said as it begins, then as it is over.
+    super::super::drafts::tests::until(cx, |cx| toasts(cx) == 2);
+    assert!(!cx.update(|_, cx| crate::state::Shared::global(cx).pulls.closing(URL)));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -152,5 +158,53 @@ fn the_pull_requests_line_gives_way_to_its_merge(cx: &mut TestAppContext) {
             "{merge:?}"
         );
     }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// *Merge…* in *Push…* takes that form's place, and what held the keys before
+/// both has them again once it is put away.
+#[gpui::test]
+fn merging_from_a_push_gives_the_keys_back(cx: &mut TestAppContext) {
+    use crate::shell::rig::{git, repo_on_a_branch, shown_session};
+    static FORGE: Fake = Fake {
+        pulls: &[("feat/x", PrState::Open, URL)],
+        ..Fake::SERVING
+    };
+    static FORGES: [&dyn Connector; 1] = [&FORGE];
+    let dir = folder("merge-pushed");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![nowhere()]);
+    let repo = repo_on_a_branch(&dir, true);
+    git(&repo, &["push", "-q", "origin", "feat/x"]);
+    let at = repo.clone();
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            (shell.merge_forges, shell.push_forges) = (&FORGES, &FORGES);
+            shell.open_root(at, window, cx)
+        })
+    });
+    let (_, _events, _requests) = shown_session(&shell, repo, nowhere(), cx);
+    let held = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
+    let before = held(cx);
+    assert!(before.is_some());
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.begin_push(window, cx)));
+    super::super::drafts::tests::until(cx, |cx| {
+        cx.update(|_, cx| (shell.read(cx).push_form()).unwrap().standing().is_some())
+    });
+    for wide in [420., 1400.] {
+        cx.simulate_resize(size(px(wide), px(700.)));
+        cx.run_until_parked();
+        let line = cx.debug_bounds("push-updates").expect("what it updates");
+        let merge = cx.debug_bounds("push-merge").expect("its merge");
+        assert!(line.right() <= merge.left() && merge.right() <= px(wide));
+    }
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.merge_pushed(URL, window, cx)));
+    rested(&shell, cx);
+    cx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert!(shell.push_form().is_none() && shell.merge_form().is_some());
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(held(cx), before);
     let _ = std::fs::remove_dir_all(dir);
 }

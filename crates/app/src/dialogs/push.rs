@@ -73,6 +73,7 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
                         into: plan.into.clone(),
                         wanted,
                         locked: busy,
+                        sends: plan.count > 0,
                         title: title.clone(),
                         body: words.clone(),
                     };
@@ -149,6 +150,8 @@ struct Draft {
     into: Option<String>,
     wanted: bool,
     locked: bool,
+    /// There are commits here the push would send.
+    sends: bool,
     title: onehand_ui::TextBox,
     body: onehand_ui::TextArea,
 }
@@ -184,7 +187,13 @@ fn pull_request(
                 .secondary()
                 .flex_none()
                 .tall_label("Merge…")
-                .refuses(draft.locked.then_some("The branch is being pushed"))
+                .debug_selector(|| "push-merge".into())
+                // Merged now, the commits listed would be left behind.
+                .refuses(match (draft.locked, draft.sends) {
+                    (true, _) => Some("The branch is being pushed"),
+                    (false, true) => Some("Push its commits first"),
+                    (false, false) => None,
+                })
                 .on_click(move |_: &ClickEvent, window, cx: &mut App| {
                     let _ = weak.update(cx, |shell, cx| shell.merge_pushed(&merged, window, cx));
                 });

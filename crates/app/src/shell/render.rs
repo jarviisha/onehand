@@ -357,7 +357,7 @@ impl Render for Shell {
                     .is_some()
                     .then(|| crate::dialogs::link_pull(self, window, cx)),
             )
-            // And *Merge…*, opened from a task.
+            // And *Merge…*, opened from a task, an issue or *Push…*.
             .children(
                 self.merge
                     .form()
