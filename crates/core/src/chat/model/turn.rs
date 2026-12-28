@@ -660,7 +660,7 @@ impl Chat {
     /// take a foot of their own and leave the answer's where it is.
     pub fn turn_answer(&self, target: TranscriptItemId) -> Option<TurnAnswer> {
         let items = self.list(target);
-        let idx = target.index();
+        let idx = self.index_of(target);
         if !matches!(items.get(idx), Some(ChatItem::Agent(_))) {
             return None;
         }
@@ -734,7 +734,7 @@ impl Chat {
     /// said on the way is not in it.
     pub fn reply(&self, target: TranscriptItemId) -> String {
         let items = self.list(target);
-        let cycle = Self::cycle_around(items, target.index());
+        let cycle = Self::cycle_around(items, self.index_of(target));
         let end = self.cycle_end(target, &cycle);
         let items = &items[cycle];
         joined(items, super::cycle::reply(items, end).1)

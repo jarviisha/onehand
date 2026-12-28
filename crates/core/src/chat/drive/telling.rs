@@ -43,6 +43,7 @@ impl SessionDrive {
             Signal::Appended
             | Signal::PickRefused(_)
             | Signal::StopRefused(_)
+            | Signal::EarlierFailed(_)
             | Signal::SaveFailed(_)
             | Signal::CodeFailed(_)
             | Signal::RenameFailed(_)

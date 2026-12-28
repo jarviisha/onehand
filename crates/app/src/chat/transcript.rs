@@ -580,16 +580,11 @@ fn notice_detail(
 /// Whether a prompt was sent after `target`, which moves a failure there into
 /// the record.
 fn prompted_after(chat: &onehand_core::chat::Chat, target: TranscriptItemId) -> bool {
-    let prompt = |item: &ChatItem| matches!(item, ChatItem::User(_));
-    match target {
-        TranscriptItemId::History(i) => {
-            chat.history.iter().skip(i + 1).any(prompt) || chat.items.iter().any(prompt)
-        }
-        TranscriptItemId::Live(i) => chat.items.iter().skip(i + 1).any(prompt),
-        // A card holds no prompts, and what follows it in the conversation
-        // is not reached from inside it.
-        TranscriptItemId::InCard { .. } => false,
-    }
+    // A card holds no prompts, and none of its items is found here.
+    chat.addressed()
+        .skip_while(|(at, _)| *at != target)
+        .skip(1)
+        .any(|(_, item)| matches!(item, ChatItem::User(_)))
 }
 
 /// A stable element id per item. History and live indices overlap, so the

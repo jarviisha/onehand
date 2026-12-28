@@ -233,17 +233,7 @@ pub(super) fn closing(
 /// always had, rather than at the place it would have if it had never been
 /// away.
 pub(super) fn addressed(chat: &Chat) -> impl Iterator<Item = (TranscriptItemId, &ChatItem)> {
-    chat.history
-        .iter()
-        .enumerate()
-        .map(|(i, item)| (TranscriptItemId::History(i), item))
-        .chain(
-            chat.items
-                .iter()
-                .enumerate()
-                .map(|(i, item)| (TranscriptItemId::Live(i), item)),
-        )
-        .filter(|(_, item)| !is_pinned(item))
+    chat.addressed().filter(|(_, item)| !is_pinned(item))
 }
 
 /// Whether two runs at the same position draw the same row.
@@ -256,6 +246,7 @@ pub(super) fn draws_the_same(was: &RunPlan, now: &RunPlan) -> bool {
     was.members == now.members
         && was.open == now.open
         && was.kind == now.kind
+        && was.earlier == now.earlier
         && was.strip.as_ref().map(|s| &s.summary) == now.strip.as_ref().map(|s| &s.summary)
         // **Compared in full, unlike a cluster's.** The two rows that carry no
         // members at all -- the line saying a turn is running and the line
@@ -405,14 +396,8 @@ pub(super) fn card_runs(chat: &Chat, plan: &[Rc<RunPlan>], all: bool) -> Vec<usi
 
 /// The item an id addresses.
 ///
-/// A direct index into whichever of the two collections the id names. It used
-/// to be a linear search through the whole addressed sequence, run once per
-/// member of every activity run and once per frame -- quadratic in the length
-/// of the conversation, for a lookup the id already answers.
+/// A direct index into the list the id names, never a search of the whole
+/// conversation: this runs once per member of every run, every frame.
 pub fn item(chat: &Chat, target: TranscriptItemId) -> Option<&ChatItem> {
-    match target {
-        TranscriptItemId::History(i) => chat.history.get(i),
-        TranscriptItemId::Live(i) => chat.items.get(i),
-        TranscriptItemId::InCard { .. } => chat.item_at(target),
-    }
+    chat.item_at(target)
 }

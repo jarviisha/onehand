@@ -136,6 +136,7 @@ impl Pair {
                 | SessionEffect::SendCode { .. }
                 | SessionEffect::WriteHandoff { .. }
                 | SessionEffect::ReadStart
+                | SessionEffect::ReadEarlier { .. }
                 | SessionEffect::PromptAgain
                 | SessionEffect::Unsent(_)
                 | SessionEffect::Request(_)
@@ -170,6 +171,7 @@ fn send(session: &SessionDrive, fx: Vec<SessionEffect>) {
             | SessionEffect::SendCode { .. }
             | SessionEffect::WriteHandoff { .. }
             | SessionEffect::ReadStart
+            | SessionEffect::ReadEarlier { .. }
             | SessionEffect::PromptAgain
             | SessionEffect::Unsent(_)
             | SessionEffect::SaveTitle { .. }
@@ -225,6 +227,7 @@ fn session_name(e: &SessionEffect) -> &'static str {
         SessionEffect::SendCode { .. } => "SendCode",
         SessionEffect::WriteHandoff { .. } => "WriteHandoff",
         SessionEffect::ReadStart => "ReadStart",
+        SessionEffect::ReadEarlier { .. } => "ReadEarlier",
         SessionEffect::PromptAgain => "PromptAgain",
         SessionEffect::Unsent(_) => "Unsent",
         SessionEffect::Request(_) => "Request",
@@ -405,6 +408,7 @@ fn signals_that_move_no_run_are_not_passed_on() {
     for signal in [
         Signal::CycleEnded,
         Signal::StopRefused("no".into()),
+        Signal::EarlierFailed("gone".into()),
         Signal::SaveFailed("disk".into()),
         Signal::CodeFailed("net".into()),
         Signal::RenameFailed("disk".into()),

@@ -416,6 +416,7 @@ fn watch_drain(
                 | S::PickRefused(_)
                 | S::CycleEnded
                 | S::StopRefused(_)
+                | S::EarlierFailed(_)
                 | S::SaveFailed(_)
                 | S::CodeFailed(_)
                 | S::RenameFailed(_)

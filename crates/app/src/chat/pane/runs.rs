@@ -256,6 +256,11 @@ impl ChatPane {
             .is_some()
     }
 
+    #[cfg(test)]
+    pub(in crate::chat) fn travel_for_test(&mut self, to: onehand_ui::Travel) {
+        self.travel(to, gpui::px(20.));
+    }
+
     /// Draw run `ix`. Called by the list, after `render` has returned.
     /// `window` is here for one thing the renderer cannot get any other way:
     /// the rem size in force for this subtree, which is what per-panel zoom
@@ -357,7 +362,13 @@ impl ChatPane {
                             cx,
                         )
                     }
-                    None => self.working_strip(session, cx),
+                    None => match plan.earlier {
+                        Some(earlier) => {
+                            let row = super::earlier::row(session, earlier, cx);
+                            return column(lead, margin, vec![row]).into_any_element();
+                        }
+                        None => self.working_strip(session, cx),
+                    },
                 };
                 return column(rems(BLOCK_GAP.0 * 2.), margin, vec![body]).into_any_element();
             }

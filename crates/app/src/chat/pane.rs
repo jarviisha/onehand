@@ -27,6 +27,7 @@ mod body;
 mod bridge;
 mod build_chip;
 pub(crate) use build_chip::{pin_picker, toggle_host_builds};
+mod earlier;
 mod events;
 mod float;
 pub(crate) use float::CloseSubagent;

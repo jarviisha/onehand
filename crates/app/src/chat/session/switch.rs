@@ -91,6 +91,7 @@ impl ChatSession {
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
             | Effect::ReadStart
+            | Effect::ReadEarlier { .. }
             | Effect::Unsent(_)
             | Effect::Tell { .. }
             | Effect::Disconnect

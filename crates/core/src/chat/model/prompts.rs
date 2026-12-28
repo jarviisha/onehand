@@ -15,9 +15,9 @@ impl Chat {
     pub fn prompts(&self) -> Vec<PromptPlace> {
         type At = fn(usize) -> TranscriptItemId;
         let mut out = Vec::new();
-        for (items, at) in [
-            (&self.history, TranscriptItemId::History as At),
-            (&self.items, TranscriptItemId::Live as At),
+        for (items, at, first) in [
+            (&self.history, TranscriptItemId::History as At, self.first()),
+            (&self.items, TranscriptItemId::Live as At, 0),
         ] {
             let mut end = items.len();
             let from = out.len();
@@ -27,7 +27,7 @@ impl Chat {
                 };
                 if !user.note {
                     out.push(PromptPlace {
-                        at: at(ix),
+                        at: at(first + ix),
                         ending: turn::ending(&items[ix..end]),
                     });
                 }

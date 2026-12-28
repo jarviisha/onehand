@@ -114,6 +114,8 @@ Code: `crates/app/src/chat/pane/marks.rs`, `crates/app/src/chat/pane/prompt_list
   puts it at the top.
 - `Ctrl+P`, *Go to a prompt…* in the dots menu or the arrow where marks are cut lists the
   prompts, at the one read: type to narrow, `Enter` goes.
+- *Show earlier messages*, over the first one and first in that list while more are on disk, reads
+  some 2,000 items before, from the start of a turn; what is read stays.
 - *Fork from here* only for an agent that says it forks; absent on the first prompt and after a turn
   that did not end on an answer whose id is kept (a tool step, an interruption, a failure).
 - A fork opens beside the original, named *Fork: <title>*, the prompt's

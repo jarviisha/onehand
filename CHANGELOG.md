@@ -530,6 +530,9 @@ minor bump may break any of them.
   menu, lists the prompts: type to narrow them, `Enter` goes to one. Where not every mark fits, an
   arrow at that end says how many more there are and opens the same list. A keymap that already
   gives `Ctrl+P` to something else is not read until one of the two moves.
+- A long conversation can be read back to its beginning: *Show earlier messages*, over the first
+  message shown and first in the list of prompts, reads some 2,000 items before in, where the
+  transcript used to say only that older messages are not shown.
 - An opened stretch of work stands no taller than half the pane: its steps scroll inside it, fading
   at the edge where more lies past, with a scrollbar only while the pointer is over it. It follows
   the work while you are at its end and stays put once you scroll up, counting what is new at its

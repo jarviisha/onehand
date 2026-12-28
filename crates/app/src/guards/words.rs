@@ -133,11 +133,10 @@ fn no_local_meta_line_helpers() {
 #[test]
 fn cap_words_are_made_in_one_place() {
     const SAID: &[&str] = &["not shown", "Showing "];
-    // Statements, not a list's cap: no count to agree with (a history kept
-    // short, an index that stopped walking), content cut rather than a list
-    // (a long file's lines), or words to an agent.
+    // Statements, not a list's cap: no count to agree with (an index that
+    // stopped walking), content cut rather than a list (a long file's lines),
+    // or words to an agent.
     const STATEMENTS: &[&str] = &[
-        "Older messages in this conversation are not shown",
         "More documents not shown",
         "Showing the first ",
         "Showing the last ",

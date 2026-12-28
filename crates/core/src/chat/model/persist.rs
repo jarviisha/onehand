@@ -1,5 +1,5 @@
 use super::items::ChatItem;
-use super::{Chat, Replay};
+use super::{Chat, Earlier, Replay, Unread};
 use crate::chat::store;
 use crate::chat::store::{ConversationSnapshot, MetaWrite, PendingWrite};
 use crate::git::start::Began;
@@ -60,7 +60,7 @@ impl Chat {
         write.meta.updated = (!lines.is_empty()).then_some(wall);
         write.lines = lines;
         write.blobs = blobs;
-        write.from = from;
+        write.from = self.first() + from;
         write.rewrite = self.rewrite;
 
         self.persisted = total;
@@ -77,7 +77,10 @@ impl Chat {
     /// so a turn can appear twice; that takes two saves in flight across a disk
     /// failure, and a duplicate is the recoverable half of that trade.
     pub(crate) fn unflush(&mut self, write: &PendingWrite) {
-        self.persisted = self.persisted.min(write.from);
+        // Counted from the conversation's start: earlier messages can have
+        // been read in since the save was built.
+        let from = write.from.saturating_sub(self.first());
+        self.persisted = self.persisted.min(from);
         self.rewrite |= write.rewrite;
     }
 
@@ -149,7 +152,7 @@ impl Chat {
             dir: store::conv_dir(store, &session_id),
             lines: Vec::new(),
             blobs: Vec::new(),
-            from: self.persisted,
+            from: self.first() + self.persisted,
             rewrite: false,
             meta: MetaWrite {
                 session_id,
@@ -260,6 +263,7 @@ impl Chat {
             items: kept,
             written: self.persisted.saturating_sub(dropped_before),
             complete: !self.bounded,
+            unread: self.unread.clone(),
             rewrite: false,
         })
     }
@@ -284,7 +288,7 @@ impl Chat {
     /// same size of read the resume already paid for. Never when the transcript
     /// came back bounded, because then what is on screen is a tail and the file
     /// is longer than it.
-    pub(super) fn settle_replay(&mut self) {
+    pub(in crate::chat) fn settle_replay(&mut self) {
         let Replay::Partial(stash) = std::mem::replace(&mut self.replay, Replay::Settled) else {
             return;
         };
@@ -403,6 +407,8 @@ impl Chat {
     /// conversation is written to its own file a second time.
     pub(crate) fn resume_from(&mut self, snapshot: ConversationSnapshot) {
         self.bounded = !snapshot.complete;
+        self.unread = snapshot.unread;
+        self.earlier = Earlier::Kept;
         self.custom_title = snapshot.title;
         self.last_activity = Some(snapshot.updated);
         self.take_prefs_permissions(&snapshot.prefs);
@@ -426,10 +432,61 @@ impl Chat {
         }
     }
 
+    /// Whether messages before the first one loaded are still on disk, and how
+    /// reading them goes. None while the agent sends the conversation again,
+    /// when what is loaded is not yet known.
+    pub fn earlier(&self) -> Option<Earlier> {
+        let settled = !matches!(self.replay, Replay::Partial(_));
+        (settled && self.first() > 0).then_some(self.earlier)
+    }
+
+    /// Start reading what is on disk before the first item loaded: from where,
+    /// or `None` where there is none, or it is being read.
+    pub(crate) fn begin_earlier(&mut self) -> Option<Unread> {
+        if self.earlier()? == Earlier::Reading {
+            return None;
+        }
+        self.earlier = Earlier::Reading;
+        self.touch();
+        self.unread.clone()
+    }
+
+    /// Put what was read of `dir` before item `before` in front of what is
+    /// loaded; why, where it could not be read.
+    pub(crate) fn put_earlier(
+        &mut self,
+        dir: &std::path::Path,
+        before: usize,
+        read: Result<Vec<ChatItem>, String>,
+    ) -> Option<String> {
+        let unread = self.unread.as_mut()?;
+        // Read for a conversation, or a place in it, that is not this one's.
+        if self.earlier != Earlier::Reading || unread.dir != dir || unread.items != before {
+            return None;
+        }
+        self.earlier = Earlier::Kept;
+        self.revision = self.revision.wrapping_add(1);
+        // The agent is sending the conversation again, and what is loaded is
+        // put aside until it is done: asked for later.
+        if matches!(self.replay, Replay::Partial(_)) {
+            return None;
+        }
+        let mut items = match read {
+            Ok(items) => items,
+            Err(why) => return Some(why),
+        };
+        unread.items = unread.items.saturating_sub(items.len());
+        // Lines of the file, every one, so they count as written.
+        self.persisted += items.len();
+        items.append(&mut self.history);
+        self.history = items;
+        None
+    }
+
     /// Take the loaded history off the screen the first time real replayed
     /// content arrives — and keep hold of it, because "the replay has begun" is
     /// not "the replay has finished". See [`Replay`].
-    pub(super) fn consume_replay(&mut self) {
+    pub(in crate::chat) fn consume_replay(&mut self) {
         if matches!(self.replay, Replay::Armed) {
             self.replay = Replay::Partial(std::mem::take(&mut self.history));
         }

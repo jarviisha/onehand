@@ -60,6 +60,7 @@ fn requests(fx: Vec<Effect>) -> Vec<AcpRequest> {
             | Effect::SendCode { .. }
             | Effect::WriteHandoff { .. }
             | Effect::ReadStart
+            | Effect::ReadEarlier { .. }
             | Effect::PromptAgain
             | Effect::Unsent(_)
             | Effect::SaveTitle { .. }

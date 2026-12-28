@@ -165,7 +165,7 @@ impl Chat {
 
     /// The item `target` addresses, wherever it is.
     pub fn item_at(&self, target: TranscriptItemId) -> Option<&ChatItem> {
-        self.list(target).get(target.index())
+        self.list(target).get(self.index_of(target))
     }
 
     /// How `card` stands: whether it waits on the person, has failed, works
