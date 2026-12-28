@@ -513,6 +513,9 @@ impl Shell {
             E::RemoveWorktree(id) => self.remove_worktree(id.clone(), window, cx),
             E::OpenPullRequest(url) => cx.open_url(url),
             E::MergePullRequest { root, url } => self.begin_merge(root, url, window, cx),
+            E::ClosePullRequest { root, url } => {
+                self.ask_close_pull(root.clone(), url.clone(), window, cx)
+            }
             E::StopTask(id) => {
                 let id = id.clone();
                 cx.defer(move |cx| crate::task::stop_task(&id, cx));

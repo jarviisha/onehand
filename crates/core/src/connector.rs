@@ -163,6 +163,12 @@ pub trait Connector: Send + Sync + 'static {
         Err(format!("{} merges no pull request.", self.name()))
     }
 
+    /// Close the pull request at `url` without merging it, its branch left as
+    /// it is.
+    fn close_pull_blocking(&self, _root: &Path, _url: &str) -> Result<(), String> {
+        Err(format!("{} closes no pull request.", self.name()))
+    }
+
     /// The open pull requests from `branch` of this repository itself, a
     /// fork's on a branch of the same name left out.
     fn open_pull_requests_blocking(
@@ -406,6 +412,9 @@ pub mod fake {
             }))
         }
         fn merge_blocking(&self, _: &Path, _: &str, _: Way, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn close_pull_blocking(&self, _: &Path, _: &str) -> Result<(), String> {
             Ok(())
         }
         fn open_pull_requests_blocking(

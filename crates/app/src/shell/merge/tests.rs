@@ -68,6 +68,45 @@ fn what_the_form_shows_is_handed_to_the_forge_by_its_button(cx: &mut TestAppCont
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// *Close pull request…* asks first, and neither Esc nor Enter answers for the
+/// person; answered, it is closed and said so.
+#[gpui::test]
+fn closing_one_is_asked_about_first(cx: &mut TestAppContext) {
+    static FORGE: Fake = Fake {
+        pulls: &[("fix/x", PrState::Closed, URL)],
+        ..Fake::SERVING
+    };
+    static FORGES: [&dyn Connector; 1] = [&FORGE];
+    let dir = folder("close-pull");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), vec![nowhere()]);
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.merge_forges = &FORGES;
+                shell.ask_close_pull("/tmp".into(), URL.into(), window, cx);
+            })
+        });
+        cx.run_until_parked();
+        cx.debug_bounds("dialog-0").is_some()
+    };
+    let toasts = |cx: &mut VisualTestContext| cx.update(onehand_ui::toasts_shown);
+    assert!(ask(cx), "it asks");
+    for key in ["escape", "enter"] {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("dialog-0").is_none(), "{key}");
+        assert_eq!(toasts(cx), 0, "{key}");
+        assert!(ask(cx));
+    }
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.close_pull("/tmp".into(), URL.into(), window, cx)
+        })
+    });
+    super::super::drafts::tests::until(cx, |cx| toasts(cx) == 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// At the narrowest and wide, a pull request with much to say gives way to
 /// *Merge…* beside it, which stays whole inside the card.
 #[gpui::test]

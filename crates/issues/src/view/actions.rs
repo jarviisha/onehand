@@ -145,6 +145,7 @@ pub(super) fn actions(
                         | Act::FinishWork
                         | Act::CloseIssue
                         | Act::ReopenIssue
+                        | Act::ClosePull
                         | Act::LinkPull
                         | Act::CloseWhenMerged
                         | Act::KeepWhenMerged
@@ -194,6 +195,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
         Act::StartOnBoard => Some("Start it in its column of the board"),
         Act::Edit | Act::HandOn | Act::FinishWork | Act::CloseIssue | Act::ReopenIssue => None,
         Act::LinkPull => Some("Pick which pull request this work opened"),
+        Act::MergePull => Some("Merge its pull request on the forge"),
         Act::OpenSession
         | Act::AnswerInSession
         | Act::Review
@@ -207,6 +209,7 @@ fn tooltip(act: Act) -> Option<&'static str> {
         | Act::CloseWhenMerged
         | Act::KeepWhenMerged
         | Act::OpenPullRequest
+        | Act::ClosePull
         | Act::OpenBranch
         | Act::Refresh => None,
     }
@@ -363,6 +366,23 @@ impl Pressed {
                         ));
                         cx.notify();
                     }
+                }
+            }
+            // Offered on one read open, whose address is known.
+            Act::MergePull => {
+                if let Some(url) = self.url {
+                    view.tell_later(window, cx, |root| IssuesEvent::MergePull {
+                        root: root.to_path_buf(),
+                        url,
+                    })
+                }
+            }
+            Act::ClosePull => {
+                if let Some(url) = self.url {
+                    view.tell_later(window, cx, |root| IssuesEvent::ClosePull {
+                        root: root.to_path_buf(),
+                        url,
+                    })
                 }
             }
             Act::Refresh => view.refresh_pr(self.stands_on, window, cx),

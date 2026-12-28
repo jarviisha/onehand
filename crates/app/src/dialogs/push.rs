@@ -177,10 +177,21 @@ fn pull_request(
             line(format!("Its pull request could not be read: {why}"), cx)
         }
         Some(Standing::Open { number, title, url }) => {
-            let url = url.clone();
+            let (url, merged) = (url.clone(), url.clone());
+            let weak = weak.clone();
+            let merge = crate::controls::action("push-merge")
+                .tall()
+                .secondary()
+                .flex_none()
+                .tall_label("Merge…")
+                .refuses(draft.locked.then_some("The branch is being pushed"))
+                .on_click(move |_: &ClickEvent, window, cx: &mut App| {
+                    let _ = weak.update(cx, |shell, cx| shell.merge_pushed(&merged, window, cx));
+                });
             Some(
                 div()
                     .h_flex()
+                    .gap_2()
                     .min_w_0()
                     .child(
                         crate::controls::action("push-pull-request")
@@ -192,6 +203,7 @@ fn pull_request(
                             .tooltip(format!("Open #{number} on the forge: {title}"))
                             .on_click(move |_: &ClickEvent, _, cx: &mut App| cx.open_url(&url)),
                     )
+                    .child(merge)
                     .into_any_element(),
             )
         }

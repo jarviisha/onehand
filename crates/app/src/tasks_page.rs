@@ -78,6 +78,12 @@ pub(crate) enum TasksPageEvent {
         root: std::path::PathBuf,
         url: String,
     },
+    /// Close the pull request at `url`, of the project at `root`, without
+    /// merging it, asking first.
+    ClosePullRequest {
+        root: std::path::PathBuf,
+        url: String,
+    },
     /// Stop task `id`, queued or running.
     StopTask(String),
     /// Give task `id`'s run, which ran out of time, its timeout again.
@@ -488,6 +494,7 @@ pub(super) type Press = Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 pub(crate) enum TaskAct {
     OpenPullRequest,
     MergePullRequest,
+    ClosePullRequest,
     Extend,
     OpenSession,
     Stop,
@@ -501,6 +508,7 @@ impl TaskAct {
         match self {
             Self::OpenPullRequest => "Open pull request",
             Self::MergePullRequest => "Merge…",
+            Self::ClosePullRequest => "Close pull request…",
             Self::Extend => "Extend",
             Self::OpenSession => "Open session",
             Self::Stop => "Stop",
@@ -517,13 +525,13 @@ impl TaskAct {
             Self::Dismiss => Some("Let this task go; it is kept as history and its work stays"),
             Self::Extend => Some("Give it its timeout again and carry on in the same session"),
             Self::MergePullRequest => Some("Merge its pull request on the forge"),
-            Self::OpenPullRequest | Self::OpenSession | Self::Stop => None,
+            Self::OpenPullRequest | Self::ClosePullRequest | Self::OpenSession | Self::Stop => None,
         }
     }
 
     /// What it asks of the window about the task `row`: none for *Open
-    /// session* on a task with no session, nor for *Open pull request* and
-    /// *Merge…* on one with none to review.
+    /// session* on a task with no session, nor for what is done with
+    /// a pull request on one with none to review.
     pub(crate) fn event(self, row: &Row) -> Option<TasksPageEvent> {
         let id = row.id.clone();
         Some(match self {
@@ -533,6 +541,10 @@ impl TaskAct {
             }
             Self::OpenPullRequest => TasksPageEvent::OpenPullRequest(row.to_review.clone()?),
             Self::MergePullRequest => TasksPageEvent::MergePullRequest {
+                root: row.project.clone(),
+                url: row.to_review.clone()?,
+            },
+            Self::ClosePullRequest => TasksPageEvent::ClosePullRequest {
                 root: row.project.clone(),
                 url: row.to_review.clone()?,
             },
@@ -669,6 +681,7 @@ pub(crate) fn task_acts(row: &Row, retry_finished: bool) -> Vec<TaskAct> {
             if row.to_review.is_some() && !retry_finished {
                 acts.push(TaskAct::OpenPullRequest);
                 acts.push(TaskAct::MergePullRequest);
+                acts.push(TaskAct::ClosePullRequest);
             }
             if retry_finished {
                 acts.push(TaskAct::Retry);

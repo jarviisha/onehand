@@ -124,6 +124,11 @@ impl Form {
         self.plan.as_ref()
     }
 
+    /// The folder its branch is checked out in.
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
     /// Why the last read or push came to nothing.
     pub fn why(&self) -> Option<&str> {
         self.why.as_deref()

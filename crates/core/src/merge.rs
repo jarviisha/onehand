@@ -1,5 +1,5 @@
-//! A pull request merged by a person: what the forge says of it now, and what
-//! came of merging it.
+//! A pull request merged by a person, or closed without: what the forge says of
+//! it now, and what came of it.
 //!
 //! **Exactly what was shown is merged**: the commit read with the form is
 //! named to the forge, which refuses once the branch moved on. No rule of the
@@ -221,6 +221,27 @@ pub fn merge_blocking(
         (Err(why), Err(_)) => Came::Failed(format!(
             "{why}. The forge could not be read since, so it may be merged"
         )),
+    }
+}
+
+/// Close the pull request at `url`, of the project at `root`, without merging
+/// it. What it is afterwards decides, so one that was merged or closed
+/// meanwhile is said as it is. Blocking, on the network.
+pub fn close_blocking(
+    root: &Path,
+    url: &str,
+    connectors: &[&'static dyn Connector],
+) -> Result<(), String> {
+    let forge = forge(root, connectors)?;
+    let asked = forge.close_pull_blocking(root, url);
+    match (asked, forge.pull_request_at_blocking(root, url)) {
+        (_, Ok(Some(now))) if now.state == PrState::Closed => Ok(()),
+        (_, Ok(Some(now))) if now.state == PrState::Merged => {
+            Err("It was merged meanwhile".to_string())
+        }
+        // The forge can be behind its own answer for a moment.
+        (Ok(()), _) => Ok(()),
+        (Err(why), _) => Err(why),
     }
 }
 

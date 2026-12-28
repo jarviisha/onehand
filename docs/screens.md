@@ -301,8 +301,8 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   `crates/core/src/project/in_place.rs`
 - *Push…*, in the branch chip's menu of a session that runs here, not a run's: `origin` is read, then
   the branch, its address, *Goes straight to <branch>* for the base branch, the commits that go (50,
-  then how many more) and how many files stay. *Push* sends the newest listed, not one made since;
-  a toast says what landed. Refused, never forced, while `origin` has commits the branch lacks. An
+  then how many more) and how many files stay. *Push* sends the newest listed, no later one.
+  Refused, never forced, while `origin` has commits the branch lacks. An
   agent may go on working. Under them, on a forge: *Updates #<n>, <title>*, or *Open a draft pull
   request into <branch>*, off until ticked, its title and text begun from the commits. *Stop* ends it,
   and `origin` is read to say whether it has it.

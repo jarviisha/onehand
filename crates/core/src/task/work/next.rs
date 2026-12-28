@@ -515,7 +515,10 @@ fn delivered(work: Option<&Work>, done: Delivered<'_>, pr: PrSeen<'_>, now: u64)
                     let draft = if pr.draft { ", a draft" } else { "" };
                     let does = if pr.mergeable() { "Merge" } else { "Review" };
                     let said = format!("{does} #{number}{on}{draft}");
-                    row(Some(said), Some(Act::OpenPullRequest), back)
+                    let mut next = row(Some(said), Some(Act::OpenPullRequest), back);
+                    next.secondary
+                        .splice(0..0, [Act::MergePull, Act::ClosePull]);
+                    next
                 }
                 PrState::Merged => {
                     let still = match done.still_open {

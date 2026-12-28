@@ -83,7 +83,7 @@ fn a_done_task_is_to_review_while_its_pull_request_is_open(cx: &mut gpui::TestAp
     };
     assert_eq!(read(cx), (Section::Finished, 0, (0, 0)));
     for (state, section, acts, counts) in [
-        (PrState::Open, Section::ToReview, 2, (0, 1)),
+        (PrState::Open, Section::ToReview, 3, (0, 1)),
         (PrState::Merged, Section::Finished, 0, (0, 0)),
     ] {
         let pr = fake::pull(state, &url);
