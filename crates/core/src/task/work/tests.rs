@@ -411,7 +411,14 @@ fn a_done_run_with_its_pull_request_open_is_reviewed_on_the_forge() {
         acts(&next),
         (
             Some(Act::OpenPullRequest),
-            vec![Act::ShowTask, Act::WorkOnIssue, Act::StartTask, Act::Edit]
+            vec![
+                Act::MergePull,
+                Act::ClosePull,
+                Act::ShowTask,
+                Act::WorkOnIssue,
+                Act::StartTask,
+                Act::Edit
+            ]
         )
     );
 }

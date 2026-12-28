@@ -410,6 +410,10 @@ pub enum Act {
     /// Press the board's *Start* on it.
     StartOnBoard,
     OpenPullRequest,
+    /// Merge what was delivered on its forge, asking first.
+    MergePull,
+    /// Close its pull request without merging, asking first.
+    ClosePull,
     /// Name the pull request of what was delivered, or another in its place.
     LinkPull,
     /// Have the merge of what was delivered close the issue.
@@ -447,6 +451,8 @@ impl Act {
             Self::ShowOnBoard => "Show on board",
             Self::StartOnBoard => "Start",
             Self::OpenPullRequest => "Open pull request",
+            Self::MergePull => "Merge…",
+            Self::ClosePull => "Close pull request…",
             Self::LinkPull => "Link pull request…",
             Self::CloseWhenMerged => "Close issue when merged",
             Self::KeepWhenMerged => "Keep issue open when merged",
@@ -635,6 +641,8 @@ pub fn way_out(work: &Work, pr: PrSeen<'_>, now: u64) -> Option<WayOut> {
             | Act::ShowOnBoard
             | Act::StartOnBoard
             | Act::OpenPullRequest
+            | Act::MergePull
+            | Act::ClosePull
             | Act::LinkPull
             | Act::CloseWhenMerged
             | Act::KeepWhenMerged

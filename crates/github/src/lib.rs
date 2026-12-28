@@ -120,6 +120,10 @@ impl Connector for GitHub {
         Ok(Some(read))
     }
 
+    fn close_pull_blocking(&self, root: &Path, url: &str) -> Result<(), String> {
+        gh(root, &["pr", "close", "--", url]).map(drop)
+    }
+
     fn merge_blocking(&self, root: &Path, url: &str, way: Way, head: &str) -> Result<(), String> {
         (gh(root, &merge_args(url, way, head)).map(drop)).map_err(|said| merge_refused(&said))
     }

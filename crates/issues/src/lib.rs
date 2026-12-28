@@ -56,6 +56,11 @@ pub enum IssuesEvent {
     /// Read the pull request at `url` again, an issue being opened on it or
     /// a person having asked.
     ReadPull { url: String },
+    /// Merge the pull request at `url`, of project `root`, asking first.
+    MergePull { root: PathBuf, url: String },
+    /// Close the pull request at `url`, of project `root`, without merging it,
+    /// asking first.
+    ClosePull { root: PathBuf, url: String },
     /// Read the pull request of a task now, its issue being opened or a person
     /// having asked: one its issue does not stand on.
     ShowPull(onehand_core::task::PrAsk),

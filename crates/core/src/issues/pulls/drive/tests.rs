@@ -636,3 +636,15 @@ fn one_on_a_forge_not_set_up_here_says_so() {
         );
     }
 }
+
+/// One close at a time, and what it left is read once it is over.
+#[test]
+fn a_close_is_made_once_and_read_after() {
+    let mut d = turned(&[of(1, false, false)], PrState::Open);
+    assert!(d.close(&url(1)));
+    assert!(!d.close(&url(1)) && d.closing(&url(1)));
+    assert_eq!(said(&d.close_over(&url(1))), ["gather"]);
+    assert!(!d.closing(&url(1)));
+    let fx = d.handle(project(vec![of(1, false, false)], vec![]));
+    assert_eq!(said(&fx), ["changed", "read 1"]);
+}

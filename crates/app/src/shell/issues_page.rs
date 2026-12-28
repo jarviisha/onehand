@@ -110,6 +110,8 @@ impl Shell {
                 crate::board::queue_all(found, lost, window, cx);
             }
             E::ReadPull { url } => crate::pulls::refresh(&url, cx),
+            E::MergePull { root, url } => self.begin_merge(&root, &url, window, cx),
+            E::ClosePull { root, url } => self.ask_close_pull(root, url, window, cx),
             E::ShowPull(ask) => crate::pulls::show(ask, crate::features::connectors(), cx),
             E::LookAtPulls => crate::pulls::look(cx),
             E::LookUpPull {
@@ -218,6 +220,8 @@ impl Shell {
             | Act::ReopenIssue
             | Act::ShowOnBoard
             | Act::StartOnBoard
+            | Act::MergePull
+            | Act::ClosePull
             | Act::LinkPull
             | Act::CloseWhenMerged
             | Act::KeepWhenMerged

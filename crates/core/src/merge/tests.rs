@@ -48,6 +48,9 @@ impl Connector for Forge {
     fn pull_request_at_blocking(&self, _: &Path, _: &str) -> Result<Option<PullRequest>, String> {
         self.then.clone()
     }
+    fn close_pull_blocking(&self, _: &Path, _: &str) -> Result<(), String> {
+        self.says.clone()
+    }
     fn merge_blocking(&self, _: &Path, url: &str, way: Way, head: &str) -> Result<(), String> {
         let asked = (url.to_string(), way, head.to_string());
         self.asked.lock().unwrap().push(asked);
@@ -177,4 +180,26 @@ fn what_stands_in_its_way_refuses_and_what_it_lacks_warns() {
     assert_eq!(passed.refuses(), None);
     assert_eq!(passed.said(), "#7 · status checks passed · approved");
     assert!(passed.only_way().is_some());
+}
+
+/// Closed is what it is afterwards, and one merged meanwhile is not.
+#[test]
+fn a_close_is_told_by_what_the_pull_request_is() {
+    let closed = |says: Result<(), String>, state| {
+        let forge: &'static Forge = Box::leak(Box::new(Forge {
+            says,
+            then: Ok(Some(pull(state, URL))),
+            asked: Mutex::default(),
+        }));
+        close_blocking(Path::new("/p"), URL, &[forge])
+    };
+    let no = || Err("no".to_string());
+    assert_eq!(closed(Ok(()), PrState::Closed), Ok(()));
+    assert_eq!(closed(no(), PrState::Closed), Ok(()));
+    assert_eq!(closed(no(), PrState::Open), no());
+    for says in [Ok(()), no()] {
+        let said = closed(says, PrState::Merged);
+        assert_eq!(said, Err("It was merged meanwhile".into()));
+    }
+    assert!(closed(Ok(()), PrState::Open).is_err(), "not closed yet");
 }

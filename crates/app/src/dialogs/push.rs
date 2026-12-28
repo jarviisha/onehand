@@ -73,6 +73,7 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
                         into: plan.into.clone(),
                         wanted,
                         locked: busy,
+                        sends: plan.count > 0,
                         title: title.clone(),
                         body: words.clone(),
                     };
@@ -149,6 +150,8 @@ struct Draft {
     into: Option<String>,
     wanted: bool,
     locked: bool,
+    /// There are commits here the push would send.
+    sends: bool,
     title: onehand_ui::TextBox,
     body: onehand_ui::TextArea,
 }
@@ -177,10 +180,27 @@ fn pull_request(
             line(format!("Its pull request could not be read: {why}"), cx)
         }
         Some(Standing::Open { number, title, url }) => {
-            let url = url.clone();
+            let (url, merged) = (url.clone(), url.clone());
+            let weak = weak.clone();
+            let merge = crate::controls::action("push-merge")
+                .tall()
+                .secondary()
+                .flex_none()
+                .tall_label("Merge…")
+                .debug_selector(|| "push-merge".into())
+                // Merged now, the commits listed would be left behind.
+                .refuses(match (draft.locked, draft.sends) {
+                    (true, _) => Some("The branch is being pushed"),
+                    (false, true) => Some("Push its commits first"),
+                    (false, false) => None,
+                })
+                .on_click(move |_: &ClickEvent, window, cx: &mut App| {
+                    let _ = weak.update(cx, |shell, cx| shell.merge_pushed(&merged, window, cx));
+                });
             Some(
                 div()
                     .h_flex()
+                    .gap_2()
                     .min_w_0()
                     .child(
                         crate::controls::action("push-pull-request")
@@ -192,6 +212,7 @@ fn pull_request(
                             .tooltip(format!("Open #{number} on the forge: {title}"))
                             .on_click(move |_: &ClickEvent, _, cx: &mut App| cx.open_url(&url)),
                     )
+                    .child(merge)
                     .into_any_element(),
             )
         }

@@ -1,5 +1,5 @@
-//! A pull request merged by a person: what the forge says of it now, and what
-//! came of merging it.
+//! A pull request merged by a person, or closed without: what the forge says of
+//! it now, and what came of it.
 //!
 //! **Exactly what was shown is merged**: the commit read with the form is
 //! named to the forge, which refuses once the branch moved on. No rule of the
@@ -197,16 +197,7 @@ pub fn merge_blocking(
     let pull = &shown.pull;
     let asked = forge.merge_blocking(root, &pull.url, way, &pull.head);
     let read = || forge.pull_request_at_blocking(root, &pull.url);
-    let mut now = read();
-    // A forge can be behind its own answer for a moment.
-    for _ in 0..LOOKS {
-        match (&asked, &now) {
-            (Ok(()), Ok(Some(pull))) if pull.state == PrState::Open => {}
-            (Ok(()) | Err(_), _) => break,
-        }
-        std::thread::sleep(LOOK_EVERY);
-        now = read();
-    }
+    let now = settled(&asked, read);
     match (asked, now) {
         (_, Ok(Some(now))) if now.state == PrState::Merged => Came::Merged,
         (Ok(()), Ok(Some(now))) if now.state == PrState::Open => Came::Taken,
@@ -222,6 +213,53 @@ pub fn merge_blocking(
             "{why}. The forge could not be read since, so it may be merged"
         )),
     }
+}
+
+/// Close the pull request at `url`, of the project at `root`, without merging
+/// it. What it is afterwards decides, so one that was merged or closed
+/// meanwhile is said as it is. Blocking, on the network.
+pub fn close_blocking(
+    root: &Path,
+    url: &str,
+    connectors: &[&'static dyn Connector],
+) -> Result<(), String> {
+    let forge = forge(root, connectors)?;
+    let asked = forge.close_pull_blocking(root, url);
+    let read = || forge.pull_request_at_blocking(root, url);
+    let now = settled(&asked, read);
+    match (asked, now) {
+        (_, Ok(Some(now))) if now.state == PrState::Closed => Ok(()),
+        (_, Ok(Some(now))) if now.state == PrState::Merged => {
+            Err("It was merged meanwhile".to_string())
+        }
+        (Ok(()), Ok(_)) => Err("The forge took it, and does not show it closed yet".to_string()),
+        (Ok(()), Err(_)) => {
+            Err("The forge took it, and could not be read since: it may be closed".to_string())
+        }
+        (Err(why), Ok(_)) => Err(why),
+        (Err(why), Err(_)) => Err(format!(
+            "{why}. The forge could not be read since, so it may be closed"
+        )),
+    }
+}
+
+/// The pull request as `read` finds it after what was `asked` of the forge,
+/// looked at again while one it took is open still: a forge can be behind its
+/// own answer for a moment.
+fn settled(
+    asked: &Result<(), String>,
+    read: impl Fn() -> Result<Option<PullRequest>, String>,
+) -> Result<Option<PullRequest>, String> {
+    let mut now = read();
+    for _ in 0..LOOKS {
+        match (asked, &now) {
+            (Ok(()), Ok(Some(pull))) if pull.state == PrState::Open => {}
+            (Ok(()) | Err(_), _) => break,
+        }
+        std::thread::sleep(LOOK_EVERY);
+        now = read();
+    }
+    now
 }
 
 #[cfg(test)]

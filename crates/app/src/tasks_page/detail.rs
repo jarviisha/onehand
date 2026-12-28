@@ -591,6 +591,8 @@ fn way_pressed(page: &mut TasksPage, act: Act, id: &str, cx: &mut Context<TasksP
         | Act::ReopenIssue
         | Act::ShowOnBoard
         | Act::StartOnBoard
+        | Act::MergePull
+        | Act::ClosePull
         | Act::LinkPull
         | Act::CloseWhenMerged
         | Act::KeepWhenMerged

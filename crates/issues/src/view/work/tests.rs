@@ -292,6 +292,33 @@ fn the_pull_request_opens_at_the_kept_address_while_it_is_not_read(cx: &mut Test
     }
 }
 
+/// Both are of the pull request read open, and of the project shown.
+#[gpui::test]
+fn merging_and_closing_name_the_pull_request_and_its_project(cx: &mut TestAppContext) {
+    cx.update(onehand_ui::init);
+    let mut work = fixture::done("t1", "b1", "Forge");
+    let read = "https://forge/kept/1";
+    work.known = known(Ok(PrState::Open));
+    let rig = rig("merge-close", TWO_OPEN, [(1, on(work))].into(), &[], cx);
+    let doing = select(&rig, 1, cx);
+    let window = cx.add_empty_window();
+    let root = rig
+        .view
+        .read_with(window, |view, _| view.root.clone().unwrap());
+    press(&rig, Act::MergePull, &doing, window);
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::MergePull { root: at, url }) if *at == root && url == read
+    ));
+    press(&rig, Act::ClosePull, &doing, window);
+    window.run_until_parked();
+    assert!(matches!(
+        rig.told.borrow().last(),
+        Some(IssuesEvent::ClosePull { root: at, url }) if *at == root && url == read
+    ));
+}
+
 #[gpui::test]
 fn a_pull_request_with_no_address_known_says_so(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::running("t1")))].into();
