@@ -10,7 +10,7 @@ use onehand_ui::Layout;
 use onehand_ui::Paint as _;
 
 /// The gap between the overlay's slots: the cards and the composer.
-const COLUMN_GAP: gpui::Rems = gpui::rems(0.5);
+pub(super) const COLUMN_GAP: gpui::Rems = gpui::rems(0.5);
 
 impl ChatPane {
     /// The composer and everything stacked on it, floating over the transcript.

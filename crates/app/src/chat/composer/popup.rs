@@ -93,9 +93,9 @@ pub(super) const POPUP_INSET: Rems = rems(0.25);
 /// The frame reaches back through the surface's inset, so the thumb runs down
 /// the popup's edge rather than over the right end of a row. The rows give way
 /// only while there is a thumb, read off last frame's layout.
-pub(super) fn edge_scrolled(
+pub(crate) fn edge_scrolled(
     scroll: &gpui::ScrollHandle,
-    list: gpui::Stateful<gpui::Div>,
+    list: impl gpui::Styled + gpui::IntoElement,
 ) -> gpui::Div {
     let scrolls = scroll.max_offset().y > gpui::px(0.);
     div()

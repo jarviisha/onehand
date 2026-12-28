@@ -88,6 +88,7 @@ gpui::actions!(
         SwitchTranscript,
         PreviousPrompt,
         NextPrompt,
+        ShowPrompts,
         ToggleTerminal,
         OpenNeovim,
         FocusComposer,

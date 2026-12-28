@@ -1,8 +1,8 @@
 use super::{
     CloseSession, FocusComposer, NewSession, NextPrompt, NextSession, OpenNeovim, OpenSettings,
-    PrevSession, PreviousPrompt, RestartSession, RunWorkflow, SaveFile, ShowBoard, ShowSchedules,
-    ShowTasks, SwitchTranscript, ToggleMarkdown, ToggleMaximize, ToggleRail, ToggleTerminal,
-    ToggleWorkbench, ToggleWorkbenchVisibility, ZoomIn, ZoomOut, ZoomReset,
+    PrevSession, PreviousPrompt, RestartSession, RunWorkflow, SaveFile, ShowBoard, ShowPrompts,
+    ShowSchedules, ShowTasks, SwitchTranscript, ToggleMarkdown, ToggleMaximize, ToggleRail,
+    ToggleTerminal, ToggleWorkbench, ToggleWorkbenchVisibility, ZoomIn, ZoomOut, ZoomReset,
 };
 use super::{FocusedPanel, SelectSession, Shell, ZoomStep};
 use crate::state::Shared;
@@ -116,6 +116,19 @@ impl Render for Shell {
                 cx.listener(|_: &mut Self, _: &SwitchTranscript, window, cx| {
                     let other = Shared::global(cx).settings.transcript.other();
                     crate::saves::set_transcript(other, window, cx);
+                }),
+            )
+            .on_action(
+                cx.listener(|shell: &mut Self, _: &ShowPrompts, window, cx| {
+                    // Another panel fills the window: the list would take the
+                    // keyboard to where nobody sees it.
+                    let filled = shell.app_maximized;
+                    if filled.is_some_and(|panel| panel != FocusedPanel::Chat) {
+                        return;
+                    }
+                    shell
+                        .chat
+                        .update(cx, |pane, cx| pane.toggle_prompts(window, cx));
                 }),
             )
             .on_action(cx.listener(|shell: &mut Self, _: &PreviousPrompt, _, cx| {
@@ -409,12 +422,23 @@ impl Shell {
             || self.agent_form
     }
 
+    /// What has the keyboard, for whatever opens over it to give it back to.
+    pub(crate) fn lasting_focus(
+        &self,
+        window: &Window,
+        cx: &gpui::App,
+    ) -> Option<gpui::FocusHandle> {
+        self.chat.read(cx).lasting_focus(window, cx)
+    }
+
     /// Note what holds the keyboard as one of the shell's own dialogs opens.
     /// A dialog opened over another keeps the first one's, so closing both
     /// lands where the first was opened from.
     pub(super) fn remember_focus(&mut self, window: &Window, cx: &gpui::App) {
         if !self.dialog_up() {
-            self.dialog_return = window.focused(cx).map(|focus| focus.downgrade());
+            self.dialog_return = self
+                .lasting_focus(window, cx)
+                .map(|focus| focus.downgrade());
         }
     }
 

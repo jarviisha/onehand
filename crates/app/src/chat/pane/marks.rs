@@ -8,8 +8,8 @@ use gpui::{
     Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Rems,
     Styled as _, div, rems,
 };
-use onehand_core::chat::{ChatItem, PromptPlace, TurnEnding};
-use onehand_ui::{Layout as _, Paint as _};
+use onehand_core::chat::{Chat, ChatItem, PromptPlace, TurnEnding, UserMsg};
+use onehand_ui::{Icon, Layout as _, Paint as _};
 
 /// From one mark to the next, and the least that closes to where the panel is
 /// too short for them all: still tall enough to press.
@@ -88,8 +88,8 @@ impl ChatPane {
         // Whole pixels: a part of one is rounded up mark by mark, and many
         // marks then run past the room they were given.
         let least = MARK_PITCH_LEAST.to_pixels(rem).ceil();
-        // ponytail: past what fits, only the marks round the one read are
-        // drawn, and nothing says so yet: the list behind the cut ends does.
+        // Past what fits, the marks round the one read are drawn, and a cut
+        // end leads to the list of them all.
         let fits = ((tall / least).max(0.) as usize).min(count);
         if fits == 0 {
             return None;
@@ -110,7 +110,39 @@ impl ChatPane {
         let ink = cx.palette();
         let danger = onehand_ui::status_ink(cx).danger;
         let chat = session.read(cx).chat();
-        let marks = (from..from + fits).map(|ix| {
+        let to = from + fits;
+        // It stands in a mark's place, so that mark's prompt is counted too.
+        let cut = |ix: usize| match ix {
+            // No room for both ends and the mark being read.
+            _ if fits < 3 => None,
+            _ if ix == from && from > 0 => Some((Icon::ChevronUp, from + 1, "earlier")),
+            _ if ix + 1 == to && to < count => Some((Icon::ChevronDown, count - ix, "later")),
+            _ => None,
+        };
+        let marks = (from..to).map(|ix| {
+            if let Some((icon, beyond, which)) = cut(ix) {
+                let words = onehand_core::cut::Noun::new("prompt", "prompts").count(beyond, which);
+                return crate::controls::action(("prompts-cut", ix))
+                    .words_only()
+                    .pointer_only()
+                    .debug_selector(move || format!("prompts-{which}"))
+                    .w(hit_w)
+                    .h(pitch)
+                    .accessibility_label(words.clone())
+                    .tooltip_with_action(words, &crate::shell::ShowPrompts, Some("Shell"))
+                    .capture_any_mouse_down(
+                        cx.listener(|pane: &mut Self, _, _, _| pane.cut_pressed()),
+                    )
+                    .on_click(
+                        cx.listener(|pane: &mut Self, _, window, cx| pane.cut_clicked(window, cx)),
+                    )
+                    .child(
+                        div()
+                            .text_color(ink.muted_foreground)
+                            .child(onehand_ui::glyph(icon).beside_meta()),
+                    )
+                    .into_any_element();
+            }
             let prompt = prompts[ix];
             let here = ix == read;
             let failed = prompt.ending == TurnEnding::Failed;
@@ -131,7 +163,7 @@ impl ChatPane {
                 .accessibility_label(format!(
                     "Prompt {} of {count}{}",
                     ix + 1,
-                    ended(prompt.ending)
+                    ended(prompt.ending).map_or(String::new(), |ended| format!(", {ended}"))
                 ))
                 .tooltip(said(chat, prompt))
                 .on_click(cx.listener(move |pane: &mut Self, _, _, cx| {
@@ -176,38 +208,49 @@ impl ChatPane {
     }
 }
 
-fn ended(ending: TurnEnding) -> &'static str {
+/// How a turn ended, where that has to be said.
+pub(super) fn ended(ending: TurnEnding) -> Option<&'static str> {
     match ending {
-        TurnEnding::Finished => "",
-        TurnEnding::Failed => ", failed",
-        TurnEnding::Stopped => ", stopped",
+        TurnEnding::Finished => None,
+        TurnEnding::Failed => Some("failed"),
+        TurnEnding::Stopped => Some("stopped"),
     }
+}
+
+pub(super) fn prompt_of(chat: &Chat, prompt: PromptPlace) -> Option<&UserMsg> {
+    match crate::chat::viewport::item(chat, prompt.at)? {
+        ChatItem::User(user) => Some(user),
+        _ => None,
+    }
+}
+
+/// A prompt's first line, cut, with a mark where there is more of it.
+pub(super) fn first_line(user: &UserMsg) -> String {
+    let text = user.text.trim();
+    let line = text.lines().next().unwrap_or_default();
+    let mut words: String = line.chars().take(PROMPT_SAID).collect();
+    if words.is_empty() {
+        return "Attachments only".into();
+    }
+    if words.len() < text.len() {
+        words.push('…');
+    }
+    words
 }
 
 /// What a mark's tooltip says: the prompt's first line, then when it was sent,
 /// how long its turn took and how that ended.
-fn said(chat: &onehand_core::chat::Chat, prompt: PromptPlace) -> String {
-    let Some(ChatItem::User(user)) = crate::chat::viewport::item(chat, prompt.at) else {
+pub(super) fn said(chat: &Chat, prompt: PromptPlace) -> String {
+    let Some(user) = prompt_of(chat, prompt) else {
         return String::new();
     };
-    let line = user.text.trim().lines().next().unwrap_or_default();
-    let mut words: String = line.chars().take(PROMPT_SAID).collect();
-    if words.len() < user.text.trim().len() {
-        words.push('…');
-    }
-    if words.is_empty() {
-        words = "Attachments only".into();
-    }
     let facts: Vec<String> = user
         .sent_said(onehand_core::Now::read().secs, &chrono::Local)
         .into_iter()
         .chain(user.took().map(onehand_core::duration))
-        .chain(match prompt.ending {
-            TurnEnding::Finished => None,
-            TurnEnding::Failed => Some("failed".to_string()),
-            TurnEnding::Stopped => Some("stopped".to_string()),
-        })
+        .chain(ended(prompt.ending).map(String::from))
         .collect();
+    let words = first_line(user);
     match facts.is_empty() {
         true => words,
         false => format!("{words}\n{}", facts.join(" · ")),
