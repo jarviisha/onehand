@@ -288,7 +288,9 @@ pub(crate) fn work_digest_blocking(dir: &Path) -> Result<String, String> {
         let _ = std::fs::copy(&index, copy);
         let mut diff = look(dir);
         diff.env("GIT_INDEX_FILE", copy)
-            .args(["diff", "HEAD", "--binary"]);
+            // git's own words alone: a program of the person's may say the
+            // same of two changes, or take long over each.
+            .args(["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--binary"]);
         output_within(&mut diff, LOCAL_LIMIT)
     });
     for out in [status, diff] {
@@ -518,6 +520,33 @@ u UU N... 100644 100644 100644 100644 abc def ghi conflict.rs\0\
             Some(FileChange::Modified)
         );
         assert_eq!(st.dir_change(Path::new("tests")), None);
+    }
+
+    /// A diff program or a text converter of the person's is not run, whose
+    /// words may be the same for two changes.
+    #[test]
+    fn the_work_digest_runs_no_diff_program() {
+        let base = crate::project::testing::scratch("digest-own-diff");
+        let git = crate::project::testing::git;
+        git(&base, &["init", "-q", "-b", "main"]);
+        git(&base, &["config", "user.email", "t@example.com"]);
+        git(&base, &["config", "user.name", "T"]);
+        std::fs::write(base.join(".gitattributes"), "a diff=same\n").unwrap();
+        std::fs::write(base.join("a"), "1").unwrap();
+        git(&base, &["add", "."]);
+        git(&base, &["commit", "-qm", "one"]);
+        for (key, program) in [
+            ("diff.external", "echo"),
+            ("diff.same.textconv", "echo same #"),
+        ] {
+            git(&base, &["config", key, program]);
+            std::fs::write(base.join("a"), "2").unwrap();
+            let two = work_digest_blocking(&base).unwrap();
+            std::fs::write(base.join("a"), "3").unwrap();
+            assert_ne!(two, work_digest_blocking(&base).unwrap(), "{key}");
+            git(&base, &["config", "--unset", key]);
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// The digest moves with any change no commit holds, a new file included,
