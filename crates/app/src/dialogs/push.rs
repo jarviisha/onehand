@@ -168,6 +168,11 @@ fn pull_request(
         Some(Standing::Several(n)) => {
             line(format!("{n} pull requests are open from this branch"), cx)
         }
+        Some(Standing::Elsewhere) => line(
+            "Its pull requests are in another repository than origin: open one from there"
+                .to_string(),
+            cx,
+        ),
         Some(Standing::Unread(why)) => {
             line(format!("Its pull request could not be read: {why}"), cx)
         }
@@ -181,8 +186,10 @@ fn pull_request(
                         crate::controls::action("push-pull-request")
                             .link()
                             .min_w_0()
+                            .flex_shrink_1()
+                            .debug_selector(|| "push-updates".into())
                             .label(format!("Updates #{number}, {title}"))
-                            .tooltip(format!("Open #{number} on the forge"))
+                            .tooltip(format!("Open #{number} on the forge: {title}"))
                             .on_click(move |_: &ClickEvent, _, cx: &mut App| cx.open_url(&url)),
                     )
                     .into_any_element(),
@@ -191,7 +198,7 @@ fn pull_request(
         Some(Standing::None { .. }) => {
             let label = match &draft.into {
                 Some(into) => format!("Open a draft pull request into {into}"),
-                None => "Open a draft pull request".to_string(),
+                None => "Open a draft pull request into the forge's default branch".to_string(),
             };
             let weak = weak.clone();
             let tick = onehand_ui::labelled_toggle(

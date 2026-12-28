@@ -182,16 +182,26 @@ pub fn branch_commits_blocking(
 ) -> Result<Vec<Commit>, String> {
     // Matched as `--remotes` names them: without `refs/remotes/`.
     let own = format!("--exclude=*/{branch}");
+    commits(root, &[tip, "--not", &own, "--remotes"])
+}
+
+/// The commits at `root` up to `tip` that `base` does not have, oldest first:
+/// what a pull request from one into the other holds. Blocking.
+pub(crate) fn commits_past_blocking(
+    root: &Path,
+    tip: &str,
+    base: &str,
+) -> Result<Vec<Commit>, String> {
+    commits(root, &[tip, "--not", base])
+}
+
+fn commits(root: &Path, range: &[&str]) -> Result<Vec<Commit>, String> {
     let mut asked = look(root);
-    asked.args([
-        "log",
-        "--reverse",
-        "--format=%s%x1f%b%x1e",
-        tip,
-        "--not",
-        &own,
-        "--remotes",
-    ]);
+    asked
+        .args(["log", "--reverse", "--no-show-signature"])
+        .arg("--format=%s%x1f%b%x1e")
+        .args(range)
+        .arg("--");
     let out = output_within(&mut asked, LOCAL_LIMIT).map_err(|err| format!("git log {err}"))?;
     if !out.status.success() {
         return Err(git_message(&out.stderr));

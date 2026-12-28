@@ -14,6 +14,7 @@ struct Forge {
     open: Mutex<Vec<PullRequest>>,
     asked: Mutex<Vec<(Option<String>, String, String)>>,
     mute: bool,
+    elsewhere: bool,
 }
 
 impl Connector for Forge {
@@ -31,6 +32,9 @@ impl Connector for Forge {
     }
     fn pull_request_for_blocking(&self, _: &Path, _: &str) -> Result<Option<PullRequest>, String> {
         unreachable!()
+    }
+    fn pulls_elsewhere_blocking(&self, _: &Path) -> Result<bool, String> {
+        Ok(self.elsewhere)
     }
     fn open_pull_requests_blocking(&self, _: &Path, _: &str) -> Result<Vec<PullRequest>, String> {
         Ok(self.open.lock().unwrap().clone())
@@ -124,5 +128,25 @@ fn a_branch_gets_one_draft_worded_from_its_commits() {
         look_blocking(&wt, &plan, &forges),
         Standing::Open { .. }
     ));
+
+    // Renamed since it was pushed, it still adds what it adds to its base;
+    // and a base somebody chose is named to the forge.
+    git(&wt, &["push", "-q", "origin", "w"]);
+    git(&wt, &["branch", "-q", "-m", "w", "renamed"]);
+    let chosen = StartFrom::Branch(crate::base::Base::origin("main".into()));
+    let plan = read_plan_blocking(&wt, &chosen, &[], &never).unwrap();
+    let fresh: &'static Forge = Box::leak(Box::default());
+    let forges: [&'static dyn Connector; 1] = [fresh];
+    assert!(matches!(
+        look_blocking(&wt, &plan, &forges),
+        Standing::None { title, .. } if title == "Begin it"
+    ));
+    open_blocking(&wt, &plan, ("T", ""), &forges).unwrap();
+    assert_eq!(fresh.asked.lock().unwrap()[0].0.as_deref(), Some("main"));
+    let fork: &'static Forge = Box::leak(Box::new(Forge {
+        elsewhere: true,
+        ..Forge::default()
+    }));
+    assert_eq!(look_blocking(&wt, &plan, &[fork]), Standing::Elsewhere);
     let _ = std::fs::remove_dir_all(main.parent().unwrap());
 }

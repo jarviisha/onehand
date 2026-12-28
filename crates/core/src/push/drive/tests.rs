@@ -181,12 +181,12 @@ fn a_draft_not_opened_is_tried_again_alone() {
     });
     let _ = drive.handle(Input::Opened {
         stop: stop(&opening),
-        opened: Err("no network".into()),
+        opened: Err("It was not opened".into()),
     });
     let form = drive.form().unwrap();
     assert_eq!(
         form.why(),
-        Some("Pushed 2 commits to origin/x. The pull request was not opened: no network")
+        Some("Pushed 2 commits to origin/x. It was not opened")
     );
     assert!(matches!(&press(&mut drive)[..], [Effect::Open { .. }]));
 }
@@ -216,4 +216,33 @@ fn a_draft_is_opened_only_where_it_is_wanted_and_can_be() {
         sent: Sent::Landed { newer: 0 },
     });
     assert!(matches!(&said[..], [Effect::Say(_)]));
+}
+
+/// Read again after `origin` moved, the fields keep what the person wrote;
+/// and a button that said *Push* only pushes, whatever is read meanwhile.
+#[test]
+fn a_form_read_again_keeps_the_words_and_the_press() {
+    let mut drive = wanting(plan(1));
+    let sending = stop(&press(&mut drive));
+    let again = drive.handle(Input::Sent {
+        stop: sending,
+        sent: Sent::Behind,
+    });
+    let looking = read(&mut drive, stop(&again), Ok(plan(1))).unwrap();
+    assert!(!drive.form().unwrap().wanted(), "not known yet");
+    let sending = stop(&press(&mut drive));
+    let standing = Standing::None {
+        title: "Other".into(),
+        body: String::new(),
+    };
+    let filled = drive.handle(Input::Looked {
+        stop: looking,
+        standing,
+    });
+    assert_eq!(filled, []);
+    let said = drive.handle(Input::Sent {
+        stop: sending,
+        sent: Sent::Landed { newer: 0 },
+    });
+    assert!(matches!(&said[..], [Effect::Say(_)]), "{said:?}");
 }

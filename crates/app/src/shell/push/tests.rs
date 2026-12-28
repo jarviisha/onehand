@@ -84,8 +84,8 @@ fn what_the_form_shows_is_sent_by_its_button(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Ticked, the draft's fields come begun from the commits, and the form holds
-/// at the narrowest with them; with nothing left to send it opens it alone.
+/// Ticked, the draft's fields come begun from the commits, the title holding
+/// the keys, and the form holds at the narrowest with them.
 #[gpui::test]
 fn a_draft_is_offered_with_its_words(cx: &mut TestAppContext) {
     use onehand_core::connector::Connector;
@@ -113,7 +113,8 @@ fn a_draft_is_offered_with_its_words(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
             assert_eq!(shell.push_title.value(cx).to_string(), "mine");
-            shell.want_pull_request(true, window, cx)
+            shell.want_pull_request(true, window, cx);
+            assert!(shell.push_title.focus_handle(cx).is_focused(window));
         })
     });
     for wide in [420., 1400.] {

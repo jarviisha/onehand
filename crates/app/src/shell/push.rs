@@ -74,10 +74,14 @@ impl Shell {
         let forges = self.push_forges;
         for effect in effects {
             let work: Box<dyn FnOnce() -> Input + Send> = match effect {
-                Effect::Read { folder, base, stop } => Box::new(move || Input::Read {
-                    found: read_plan_blocking(&folder, &base, forges, &stop),
-                    stop,
-                }),
+                Effect::Read { folder, base, stop } => {
+                    // The draft's fields leave the form while it is read.
+                    self.push_focus.focus(window, cx);
+                    Box::new(move || Input::Read {
+                        found: read_plan_blocking(&folder, &base, forges, &stop),
+                        stop,
+                    })
+                }
                 Effect::Send { folder, plan, stop } => Box::new(move || Input::Sent {
                     sent: send_blocking(&folder, &plan, forges, &stop),
                     stop,

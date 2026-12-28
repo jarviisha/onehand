@@ -73,7 +73,7 @@ pub enum Input {
         stop: Stop,
         standing: Standing,
     },
-    /// The number of the pull request, or why there is none.
+    /// The number of the pull request, or a sentence saying what came of it.
     Opened {
         stop: Stop,
         opened: Result<u64, String>,
@@ -109,8 +109,11 @@ pub struct Form {
     looking: Option<UnderWay>,
     /// A draft is to be opened once the push landed.
     wanted: bool,
-    /// The words of the draft, as the push was pressed.
-    words: (String, String),
+    /// The branch the draft's fields were filled for: once, as what a person
+    /// wrote there since is theirs.
+    filled: Option<String>,
+    /// What the press asked for after the push: a draft of these words.
+    asked: Option<(String, String)>,
     /// What the push that landed came to, its pull request still to open.
     landed: Option<String>,
 }
@@ -155,7 +158,17 @@ impl Form {
 
     /// A draft can be opened from here, and is to be.
     pub fn wanted(&self) -> bool {
-        self.wanted && matches!(self.standing, Some(Standing::None { .. }))
+        match &self.standing {
+            Some(Standing::None { .. }) => self.wanted,
+            Some(
+                Standing::NotOffered
+                | Standing::Open { .. }
+                | Standing::Several(_)
+                | Standing::Elsewhere
+                | Standing::Unread(_),
+            )
+            | None => false,
+        }
     }
 
     /// Why the button refuses, the draft's title being `title`.
@@ -169,14 +182,13 @@ impl Form {
         }
     }
 
-    fn open(&mut self) -> Vec<Effect> {
+    fn open(&mut self, (title, body): (String, String)) -> Vec<Effect> {
         let Some(plan) = self.plan.clone() else {
             return Vec::new();
         };
         let going = UnderWay::default();
         let stop = going.0.clone();
         self.doing = Doing::Opening(going);
-        let (title, body) = self.words.clone();
         vec![Effect::Open {
             folder: self.folder.clone(),
             plan: Box::new(plan),
@@ -233,7 +245,8 @@ impl PushDrive {
             standing: None,
             looking: None,
             wanted: false,
-            words: Default::default(),
+            filled: None,
+            asked: None,
             landed: None,
         });
         form.read()
@@ -264,11 +277,16 @@ impl PushDrive {
         if form.refuses(&title).is_some() {
             return Vec::new();
         }
-        form.words = (title.trim().to_string(), body.trim().to_string());
+        let words = (title.trim().to_string(), body.trim().to_string());
+        // Settled by what the button said as it was pressed.
+        form.asked = form.wanted().then_some(words);
         // Everything is there already: the draft alone is left.
         if plan.refuses().is_some() {
             form.why = None;
-            return form.open();
+            return match form.asked.take() {
+                Some(words) => form.open(words),
+                None => Vec::new(),
+            };
         }
         let going = UnderWay::default();
         let stop = going.0.clone();
@@ -330,18 +348,18 @@ impl PushDrive {
                 form.stopping = false;
                 match sent {
                     Sent::Landed { newer } => {
-                        let wanted = form.wanted();
+                        let asked = form.asked.take();
                         let Some(plan) = form.plan.as_mut() else {
                             return Vec::new();
                         };
                         let said = landed(plan, newer);
-                        if !wanted {
+                        let Some(words) = asked else {
                             self.form = None;
                             return vec![Effect::Say(said)];
-                        }
+                        };
                         plan.sent();
                         form.landed = Some(said);
-                        form.open()
+                        form.open(words)
                     }
                     // What stands in the way is on `origin`: read it.
                     Sent::Behind => {
@@ -358,14 +376,21 @@ impl PushDrive {
                 if (form.looking.as_ref()).is_some_and(|going| going.0 == stop) =>
             {
                 form.looking = None;
+                let branch = form.plan.as_ref().map(|plan| plan.branch.clone());
+                let filled = form.filled.is_some() && form.filled == branch;
                 let fill = match &standing {
-                    Standing::None { title, body } => vec![Effect::Fill {
-                        title: title.clone(),
-                        body: body.clone(),
-                    }],
+                    Standing::None { .. } if filled => Vec::new(),
+                    Standing::None { title, body } => {
+                        form.filled = branch;
+                        vec![Effect::Fill {
+                            title: title.clone(),
+                            body: body.clone(),
+                        }]
+                    }
                     Standing::NotOffered
                     | Standing::Open { .. }
                     | Standing::Several(_)
+                    | Standing::Elsewhere
                     | Standing::Unread(_) => Vec::new(),
                 };
                 form.standing = Some(standing);
@@ -378,17 +403,14 @@ impl PushDrive {
                         let pull = format!("pull request #{number}");
                         let said = match form.landed.take() {
                             Some(landed) => format!("{landed} · {pull} is open"),
-                            None => format!("Draft {pull} is open"),
+                            None => format!("Pull request #{number} is open"),
                         };
                         self.form = None;
                         vec![Effect::Say(said)]
                     }
                     Err(why) => {
                         let landed = form.landed.as_ref().map(|landed| format!("{landed}. "));
-                        form.why = Some(format!(
-                            "{}The pull request was not opened: {why}",
-                            landed.unwrap_or_default()
-                        ));
+                        form.why = Some(format!("{}{why}", landed.unwrap_or_default()));
                         Vec::new()
                     }
                 }
