@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub mod drive;
+pub mod request;
 
 /// How many commits are listed; the count is of all of them.
 pub const COMMITS_SHOWN: usize = 50;
@@ -54,6 +55,11 @@ pub struct Plan {
     uncommitted: usize,
     /// It is the branch the project's work goes into.
     pub base: bool,
+    /// The branch of `origin` its pull request goes into, where known.
+    pub into: Option<String>,
+    /// That branch where somebody chose it: the default is the forge's to
+    /// know, which on a fork is that of the repository forked.
+    chosen: Option<String>,
 }
 
 impl Plan {
@@ -78,6 +84,12 @@ impl Plan {
         }
         (!self.new && self.count == 0)
             .then(|| format!("Every commit of {} is on origin already", self.branch))
+    }
+
+    /// It landed: nothing of it is left to send.
+    fn sent(&mut self) {
+        self.commits.clear();
+        (self.count, self.new) = (0, false);
     }
 
     /// Whether what refuses it is commits on `origin` rather than nothing
@@ -159,7 +171,16 @@ pub fn read_plan_blocking(
         // Picked for one piece of new work, never a project's own.
         StartFrom::Current | StartFrom::Kept(_) => None,
     };
+    let of_origin = |into: &Base| into.remote.as_deref() == Some(ORIGIN);
+    let onto = (into.as_ref())
+        .filter(|into| of_origin(into))
+        .map(|into| into.branch.clone());
     Ok(Plan {
+        chosen: match base {
+            StartFrom::Branch(_) => onto.clone(),
+            StartFrom::Default | StartFrom::Current | StartFrom::Kept(_) => None,
+        },
+        into: onto,
         address: without_sign_in(&address),
         commits: commits
             .lines()

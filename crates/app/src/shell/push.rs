@@ -5,6 +5,7 @@
 use super::Shell;
 use gpui::{Context, Window};
 use onehand_core::push::drive::{Effect, Form, Input};
+use onehand_core::push::request::{look_blocking, open_blocking};
 use onehand_core::push::{read_plan_blocking, send_blocking};
 use onehand_ui::Overlays as _;
 
@@ -36,8 +37,30 @@ impl Shell {
 
     /// The form's button.
     pub(crate) fn press_push(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let effects = self.push.press();
+        let (title, body) = (self.push_title.value(cx), self.push_body.value(cx));
+        let effects = self.push.press(title.to_string(), body.to_string());
         self.carry_push(effects, window, cx);
+    }
+
+    /// The fields of the draft: its title and its text.
+    pub(crate) fn push_words(&self) -> (&onehand_ui::TextBox, &onehand_ui::TextArea) {
+        (&self.push_title, &self.push_body)
+    }
+
+    /// *Open a draft pull request* is ticked, or no longer.
+    pub(crate) fn want_pull_request(
+        &mut self,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.push.want(on);
+        match on {
+            true => self.push_title.focus(window, cx),
+            // The field leaves the form with it.
+            false => self.push_focus.focus(window, cx),
+        }
+        cx.notify();
     }
 
     /// Put the form away, or stop what it sends.
@@ -48,16 +71,40 @@ impl Shell {
 
     /// Carry out the drive's effects, in order, and report what each came to.
     fn carry_push(&mut self, effects: Vec<Effect>, window: &mut Window, cx: &mut Context<Self>) {
+        let forges = self.push_forges;
         for effect in effects {
             let work: Box<dyn FnOnce() -> Input + Send> = match effect {
-                Effect::Read { folder, base, stop } => Box::new(move || Input::Read {
-                    found: read_plan_blocking(&folder, &base, crate::features::connectors(), &stop),
-                    stop,
-                }),
+                Effect::Read { folder, base, stop } => {
+                    // The draft's fields leave the form while it is read.
+                    self.push_focus.focus(window, cx);
+                    Box::new(move || Input::Read {
+                        found: read_plan_blocking(&folder, &base, forges, &stop),
+                        stop,
+                    })
+                }
                 Effect::Send { folder, plan, stop } => Box::new(move || Input::Sent {
-                    sent: send_blocking(&folder, &plan, crate::features::connectors(), &stop),
+                    sent: send_blocking(&folder, &plan, forges, &stop),
                     stop,
                 }),
+                Effect::Look { folder, plan, stop } => Box::new(move || Input::Looked {
+                    standing: look_blocking(&folder, &plan, forges),
+                    stop,
+                }),
+                Effect::Open {
+                    folder,
+                    plan,
+                    title,
+                    body,
+                    stop,
+                } => Box::new(move || Input::Opened {
+                    opened: open_blocking(&folder, &plan, (&title, &body), forges),
+                    stop,
+                }),
+                Effect::Fill { title, body } => {
+                    self.push_title.set_value(title, window, cx);
+                    self.push_body.set_value(body, window, cx);
+                    continue;
+                }
                 Effect::Say(words) => {
                     window.toast(onehand_ui::toast::success(words), cx);
                     continue;

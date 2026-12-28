@@ -154,6 +154,13 @@ pub trait Connector: Send + Sync + 'static {
         Err(format!("{} lists no pull requests.", self.name()))
     }
 
+    /// Whether the pull requests of the project at `root` are another
+    /// repository's than its `origin`, as those of a fork may be: a branch
+    /// pushed there is then none this connector finds or opens one from.
+    fn pulls_elsewhere_blocking(&self, _root: &Path) -> Result<bool, String> {
+        Ok(false)
+    }
+
     /// Put `commit` on the forge as `branch`. Plain `git push` to `origin`
     /// unless a connector knows another way in. For `limit` at most, until
     /// `cancel` is set.
