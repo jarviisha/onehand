@@ -152,3 +152,39 @@ fn a_menu_open_on_a_part_left_out_closes(cx: &mut TestAppContext) {
     assert!(at(&page, 900., cx).contains(&"first"));
     assert!(cx.debug_bounds("row").is_none(), "the menu is back");
 }
+
+/// Going into a submenu keeps the menu it hangs from.
+#[gpui::test]
+fn a_submenu_taking_the_keyboard_keeps_its_menu(cx: &mut TestAppContext) {
+    struct One;
+    impl Render for One {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let row = |name: &'static str| {
+                crate::menu_row(move |_, _| div().debug_selector(move || name.into()).child(name))
+            };
+            div().h_flex().child(crate::menu_below(
+                "menu",
+                chip("button", "More"),
+                move |menu, window, cx| {
+                    menu.item(row("own"))
+                        .submenu("Others", window, cx, move |menu, _, _| {
+                            menu.item(row("inner"))
+                        })
+                },
+            ))
+        }
+    }
+    cx.update(crate::init);
+    let (_, cx) = cx.add_window_view(|_, _| One);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let on = cx.debug_bounds("button").expect("the button").center();
+    cx.simulate_click(on, gpui::Modifiers::default());
+    cx.simulate_keystrokes("up right");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("inner").is_some(), "the submenu");
+    assert!(cx.debug_bounds("own").is_some(), "its menu");
+    cx.simulate_keystrokes("left");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("own").is_some(), "its menu, come back to");
+}

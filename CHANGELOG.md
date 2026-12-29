@@ -691,6 +691,8 @@ minor bump may break any of them.
   always offers the effort and *Fast* too.
 - A button or a tag says its words in a tooltip only where they are cut; one drawn whole no longer
   repeats itself on a hover. The issue a project's page works says its title whole.
+- A menu whose button leaves the window as it narrows closes, rather than coming back by itself when
+  there is room again.
 - The way back from a detail shown alone (*← Issues*, *← Settings*) is a filled button, so it
   starts on the edge the content under it does.
 
