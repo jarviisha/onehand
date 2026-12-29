@@ -122,7 +122,7 @@ pub(crate) fn base_picker(
             chip_name(picked, choices),
         ),
     };
-    let trigger = onehand_ui::picker((id.clone(), "trigger"), words.clone(), set, size, cx)
+    let trigger = onehand_ui::picker((id.clone(), "trigger"), words, set, size, cx)
         // Its words are cut where its place is narrower than they are.
         .gives_way()
         .debug_selector(|| "base-picker".into());
@@ -139,7 +139,7 @@ pub(crate) fn base_picker(
         })
         .collect();
     let then = Rc::new(then);
-    crate::controls::menu_below((id, "menu"), trigger.tooltip(words), move |menu, _, _| {
+    crate::controls::menu_below((id, "menu"), trigger, move |menu, _, _| {
         // Longer than a small window is tall.
         let mut menu = menu.scrollable(true);
         for (row, label, checked) in &rows {

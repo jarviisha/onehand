@@ -41,15 +41,20 @@ pub(crate) fn whole(
 ) -> Whole {
     Whole {
         strip,
-        child: gpui::div()
-            .flex_none()
-            .track_focus(&holder)
-            .child(child)
-            .into_any_element(),
+        child: held(&holder, child),
         mark: None,
         keys: Some((holder, back)),
         drawn: Drawn::Out,
     }
+}
+
+/// `child` in a box of its own width tracking `holder`.
+fn held(holder: &FocusHandle, child: impl IntoElement) -> AnyElement {
+    gpui::div()
+        .flex_none()
+        .track_focus(holder)
+        .child(child)
+        .into_any_element()
 }
 
 /// `child`, drawn only where the strip whose bounds `strip` records holds all
@@ -75,8 +80,9 @@ enum Drawn {
 pub(crate) struct Whole {
     strip: StripBounds,
     child: AnyElement,
-    /// What stands in the child's place where only it fits.
-    mark: Option<AnyElement>,
+    /// What stands in the child's place where only it fits, and what tracks
+    /// the keyboard on it.
+    mark: Option<(FocusHandle, AnyElement)>,
     /// What tracks the keyboard on the child, and where it goes when the
     /// child is left out; none for a part the keyboard never reaches.
     keys: Option<(FocusHandle, FocusHandle)>,
@@ -142,17 +148,21 @@ impl Element for Whole {
         if fits(bounds) {
             self.drawn = Drawn::Child;
             self.child.prepaint(window, cx);
-            return;
-        }
-        if let Some(mark) = &mut self.mark {
+        } else if let Some((_, mark)) = &mut self.mark {
             let size = mark.layout_as_root(AvailableSpace::min_size(), window, cx);
             if fits(Bounds::new(bounds.origin, size)) {
                 self.drawn = Drawn::Mark;
                 mark.prepaint_at(bounds.origin, window, cx);
             }
         }
-        if let Some((holder, back)) = &self.keys
-            && holder.contains_focused(window, cx)
+        let Some((holder, back)) = &self.keys else {
+            return;
+        };
+        let left = |drawn, holder: &FocusHandle| {
+            self.drawn != drawn && holder.contains_focused(window, cx)
+        };
+        if left(Drawn::Child, holder)
+            || (self.mark.as_ref()).is_some_and(|(holder, _)| left(Drawn::Mark, holder))
         {
             // The keyboard was on it in the frame before: it goes back to the
             // row, which stays in this one, so it is never on what is not
@@ -175,7 +185,7 @@ impl Element for Whole {
     ) {
         match (self.drawn, &mut self.mark) {
             (Drawn::Child, _) => self.child.paint(window, cx),
-            (Drawn::Mark, Some(mark)) => mark.paint(window, cx),
+            (Drawn::Mark, Some((_, mark))) => mark.paint(window, cx),
             (Drawn::Mark, None) | (Drawn::Out, _) => {}
         }
     }
@@ -226,14 +236,21 @@ impl RenderOnce for FitRow {
         let strip = StripBounds::default();
         let parts: Vec<_> = (self.parts.into_iter().enumerate())
             .map(|(i, (part, mark))| {
-                let key = SharedString::from(format!("{}-holder-{i}", self.id));
-                let holder = window
-                    .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
-                    .read(cx)
-                    .clone();
+                let mut holder = |of: &str| {
+                    let key = SharedString::from(format!("{}-{of}-{i}", self.id));
+                    window
+                        .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
+                        .read(cx)
+                        .clone()
+                };
+                let mark = mark.map(|mark| {
+                    let holder = holder("mark");
+                    let mark = held(&holder, mark);
+                    (holder, mark)
+                });
                 Whole {
                     mark,
-                    ..whole(strip.clone(), holder, self.back.clone(), part)
+                    ..whole(strip.clone(), holder("part"), self.back.clone(), part)
                 }
             })
             .collect();

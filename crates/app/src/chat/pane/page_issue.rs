@@ -7,7 +7,7 @@ use super::{Carried, ChatPane, ChatPaneEvent, FromIssue, StartIn};
 use crate::controls::{Quiet as _, Short as _};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    SharedString, Styled as _, Window, div,
 };
 use onehand_core::issues::LocalIssue;
 use onehand_core::issues::prompt::{Place, branch_for, work_prompt};

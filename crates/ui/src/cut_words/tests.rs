@@ -10,10 +10,12 @@ use std::time::Duration;
 
 const LONG: &str = "Give this session's branch back to the workspace";
 
+type Draw = fn() -> AnyElement;
+
 /// `one` at the start of a row `width` wide, which says something of its own.
 struct Row {
     width: f32,
-    one: fn() -> AnyElement,
+    one: Draw,
 }
 
 impl Render for Row {
@@ -38,7 +40,7 @@ impl Render for Row {
 
 /// Whether a tooltip shows, and whether it is the row's, with the pointer
 /// resting on `one` in a row `width` wide.
-fn said(width: f32, one: fn() -> AnyElement, cx: &mut TestAppContext) -> (bool, bool) {
+fn said(width: f32, one: Draw, cx: &mut TestAppContext) -> (bool, bool) {
     cx.update(crate::init);
     let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(move |_, _| Row { width, one });
     let draw = |cx: &mut VisualTestContext| {
@@ -64,7 +66,7 @@ fn button(make: fn(Action) -> Action) -> AnyElement {
 
 #[gpui::test]
 fn cut_words_are_said_whole_and_whole_ones_leave_the_rows_tooltip(cx: &mut TestAppContext) {
-    let parts: [(&str, fn() -> AnyElement); 3] = [
+    let parts: [(&str, Draw); 3] = [
         ("a button that gives way", || button(|b| b.gives_way())),
         ("a button as wide as its row", || button(|b| b.fills())),
         ("a badge", || {

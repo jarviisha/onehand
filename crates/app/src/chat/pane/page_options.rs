@@ -230,6 +230,8 @@ fn offers_menu(
 ) -> AnyElement {
     let (pane, at) = (cx.entity().downgrade(), root.to_path_buf());
     super::page_draft::page_menu(SharedString::from(id), trigger, true, move |menu, _, _| {
+        // Longer than a small window is tall, with every group in it.
+        let menu = menu.scrollable(true);
         offers.iter().enumerate().fold(menu, |menu, (i, group)| {
             let menu = match i {
                 0 => menu,

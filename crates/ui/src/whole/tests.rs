@@ -29,7 +29,11 @@ impl Render for Page {
                 .child(
                     fit_row("fit", self.field.clone())
                         .part_or(
-                            chip("first", "Opus 4.8"),
+                            crate::menu_below("menu", chip("first", "Opus 4.8"), |menu, _, _| {
+                                menu.item(crate::menu_row(|_, _| {
+                                    div().debug_selector(|| "row".into()).child("Sonnet")
+                                }))
+                            }),
                             action("mark")
                                 .icon(Icon::Settings2)
                                 .debug_selector(|| "mark".into()),
@@ -115,4 +119,36 @@ fn the_keyboard_on_a_part_left_out_goes_back(cx: &mut TestAppContext) {
     cx.update(|window, cx| assert!(window.focused(cx).is_some_and(|on| on != field)));
     at(&page, 300., cx);
     cx.update(|window, _| assert!(field.is_focused(window)));
+}
+
+/// The same from a mark its part takes the place of again.
+#[gpui::test]
+fn the_keyboard_on_a_mark_goes_back_too(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    assert!(at(&page, 150., cx).contains(&"mark"));
+    let field = page.read_with(cx, |page, _| page.field.clone());
+    cx.update(|window, cx| {
+        field.focus(window, cx);
+        window.focus_prev(cx);
+    });
+    cx.update(|window, _| assert!(!field.is_focused(window)));
+    at(&page, 900., cx);
+    cx.update(|window, _| assert!(field.is_focused(window)));
+}
+
+/// A menu open on a part left out closes with it, and does not come back
+/// when the part does.
+#[gpui::test]
+fn a_menu_open_on_a_part_left_out_closes(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let on = cx.debug_bounds("first").expect("the first").center();
+    cx.simulate_click(on, gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("row").is_some(), "the menu opens");
+    assert!(at(&page, 150., cx).contains(&"mark"));
+    assert!(cx.debug_bounds("row").is_none());
+    assert!(at(&page, 900., cx).contains(&"first"));
+    assert!(cx.debug_bounds("row").is_none(), "the menu is back");
 }

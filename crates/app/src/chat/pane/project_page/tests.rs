@@ -617,7 +617,7 @@ fn the_composers_chips_go_one_by_one_and_none_is_cut(_: &mut TestAppContext) {
         options: vec![
             option("fast", ["off", "on"]),
             option("effort", ["Default", "High"]),
-            option("model", ["Opus 4.8 (1M context)", "Sonnet 5.6"]),
+            option("model", ["Opus 4.8 with a context of 1M", "Sonnet 5.6"]),
         ],
         ..Default::default()
     };
@@ -673,6 +673,22 @@ fn the_composers_chips_go_one_by_one_and_none_is_cut(_: &mut TestAppContext) {
             stood < 3,
             "every chip still fits at {zoom}%: no strain here"
         );
+        if steps != TO_150 {
+            app.quit();
+            continue;
+        }
+        // Down to the mark, its menu still offers all the rest: the last row
+        // is the fast switch's other side.
+        assert_eq!(stood, 0, "the model's words still fit at {zoom}%");
+        let mark = bounds(cx, "page-group-model-mark").center();
+        cx.simulate_click(mark, Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("up enter");
+        let picks = cx.update(|_, cx| {
+            let pane = shell.read(cx).chat_pane().read(cx);
+            pane.page_picks(&pane.page_root().expect("a page"))
+        });
+        assert_eq!(picks, [("fast".to_string(), "on".to_string())]);
         app.quit();
     }
 }
