@@ -31,7 +31,7 @@ const TABLE_SCALE: f32 = 14. / 15.;
 /// A cell's sides, as measured, unless its style pads them otherwise.
 const CELL_PAD: Pixels = px(24.);
 /// A cell's room above and below its words.
-const CELL_PAD_Y: Pixels = px(7.);
+const CELL_PAD_Y: Pixels = px(6.);
 /// No column is measured narrower.
 const CELL_LEAST: Pixels = px(48.);
 /// The line between two columns.

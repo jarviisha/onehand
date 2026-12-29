@@ -236,8 +236,8 @@ impl TerminalThemeKey {
                 // they are watched because a key blind to one would let every
                 // live grid keep painting the old surface after a change that
                 // moved only that one.
-                theme.sidebar,
-                theme.muted,
+                theme.window,
+                theme.well,
                 theme.background,
                 theme.foreground,
                 theme.muted_foreground,

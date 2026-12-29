@@ -619,7 +619,7 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
             gpui::StyleRefinement::default()
                 .p(CODE_INSET)
                 .text_size(CODE_TEXT)
-                .bg(theme.muted)
+                .bg(theme.well)
                 .border_0(),
         )
         // Inline code on the well, the quiet fill, rather than the renderer's
@@ -628,7 +628,7 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
         // code through a highlight, which carries colour and background but
         // no font family and no padding, so those two are out of reach here.
         .inline_code(HighlightStyle {
-            background_color: Some(theme.muted),
+            background_color: Some(theme.well),
             ..HighlightStyle::default()
         })
 }

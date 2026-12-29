@@ -368,7 +368,8 @@ impl MenuView {
             Item::Heading(label) | Item::Submenu { label, .. } => Some(label.clone()),
             Item::Separator | Item::Row(_) => None,
         };
-        let lit = |this: gpui::StyleRefinement| this.bg(p.accent).text_color(p.accent_foreground);
+        let lit =
+            |this: gpui::StyleRefinement| this.bg(p.selected).text_color(p.selected_foreground);
         let row = div()
             .id(ix)
             .role(Role::MenuItem)
@@ -408,7 +409,7 @@ impl MenuView {
             }))
             .when(!still, |this| {
                 this.hover(lit).when(selected, |this| {
-                    this.bg(p.accent).text_color(p.accent_foreground)
+                    this.bg(p.selected).text_color(p.selected_foreground)
                 })
             })
             .when(still, |this| this.text_color(p.muted_foreground));

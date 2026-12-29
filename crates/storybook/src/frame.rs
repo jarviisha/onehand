@@ -399,7 +399,7 @@ impl Storybook {
             .flex_none()
             .w(VIEWS_W)
             .h_full()
-            .bg(cx.palette().sidebar)
+            .bg(cx.palette().window)
             .border_r_1()
             .border_color(cx.palette().border)
             .child(

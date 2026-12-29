@@ -313,9 +313,9 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
     div()
         .v_flex()
         .size_full()
-        .bg(cx.palette().sidebar)
+        .bg(cx.palette().window)
         .text_size(crate::tokens::CHROME_TEXT)
-        .text_color(cx.palette().sidebar_foreground)
+        .text_color(cx.palette().window_foreground)
         // The first of the rail's rows, a breath under the title bar's
         // workspace so the two do not read as one block.
         .child(

@@ -384,7 +384,7 @@ impl AskForm<'_> {
                 .border_1()
                 .border_color(match cursor {
                     true => cx.palette().ring,
-                    false => cx.palette().input,
+                    false => cx.palette().border_strong,
                 })
                 .child(
                     div().flex_1().min_w_0().child(

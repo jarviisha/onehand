@@ -81,7 +81,7 @@ pub(crate) struct Step {
 
 /// What a press fills a plain button or a ghost with: the edge's grey, thinned.
 fn plain_active(p: &Palette) -> Hsla {
-    p.input.mix_oklab(gpui::transparent_black(), 0.7)
+    p.border_strong.mix_oklab(gpui::transparent_black(), 0.7)
 }
 
 /// The danger fill, and its steps under the pointer and pressed: the danger
@@ -104,7 +104,7 @@ impl Variant {
     fn fill(self, p: &Palette) -> Hsla {
         match self {
             Self::Plain => match p.dark {
-                true => p.input.mix_oklab(gpui::transparent_black(), 0.3),
+                true => p.border_strong.mix_oklab(gpui::transparent_black(), 0.3),
                 false => p.background,
             },
             Self::Primary => p.primary,
@@ -138,7 +138,7 @@ impl Variant {
 
     fn edge(self, p: &Palette) -> Hsla {
         match self {
-            Self::Plain => p.input,
+            Self::Plain => p.border_strong,
             Self::Secondary => p.border,
             Self::Primary => p.primary,
             Self::Danger => danger(p, 0.2),
@@ -164,21 +164,21 @@ impl Variant {
     /// Under the pointer.
     pub(crate) fn hovered(self, p: &Palette) -> Step {
         let bg = match self {
-            Self::Plain => p.input.mix_oklab(gpui::transparent_black(), 0.5),
+            Self::Plain => p.border_strong.mix_oklab(gpui::transparent_black(), 0.5),
             Self::Primary => p.primary_hover,
             Self::Secondary => p.secondary_hover,
             Self::Danger => danger(p, 0.3),
             Self::Own(c) => c.hover,
             Self::Ghost => match p.dark {
-                true => p.accent.opacity(0.5),
-                false => p.accent,
+                true => p.selected.opacity(0.5),
+                false => p.selected,
             },
             Self::Link | Self::Text => p.transparent,
         };
         let fg = match self {
             Self::Link => p.link_hover,
             Self::Text => p.foreground,
-            Self::Ghost => p.accent_foreground,
+            Self::Ghost => p.selected_foreground,
             _ => self.ink(p),
         };
         self.step(bg, fg, p)
@@ -225,7 +225,7 @@ impl Variant {
         let (bg, border) = match self {
             Self::Plain => (
                 crate::field::field_fill(p).opacity(0.5),
-                p.input.opacity(0.5),
+                p.border_strong.opacity(0.5),
             ),
             Self::Ghost | Self::Link | Self::Text => (p.transparent, p.transparent),
             Self::Primary => (faded(p.primary), faded(p.primary)),

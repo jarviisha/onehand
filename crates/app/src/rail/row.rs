@@ -34,7 +34,7 @@ pub(super) const NAME_MIN_W: Rems = rems(6.);
 /// The fill a hovered rail row takes: the ramp's step the rail owns, whole.
 /// Thinned, it sank into the rail it lies on.
 pub(super) fn hover_fill(cx: &App) -> Hsla {
-    cx.palette().sidebar_accent
+    cx.palette().window_hover
 }
 
 /// The fill of the row that is chosen, the session on screen or the project
@@ -58,7 +58,7 @@ pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &A
         false => {
             let hover = hover_fill(cx);
             row.hover(move |row| row.bg(hover))
-                .text_color(cx.palette().sidebar_foreground)
+                .text_color(cx.palette().window_foreground)
         }
     }
 }
@@ -75,7 +75,7 @@ pub(super) fn row_inks(chosen: bool, cx: &App) -> (Hsla, Hsla) {
             let ink = onehand_ui::chosen_ink(cx);
             (ink, onehand_ui::middle_ink(ink, muted))
         }
-        false => (cx.palette().sidebar_foreground, muted),
+        false => (cx.palette().window_foreground, muted),
     }
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn key_ring(cx: &App) -> Div {
 pub(super) fn row_surfaces(chosen: bool, cx: &App) -> (Hsla, Hsla) {
     match chosen {
         true => (chosen_fill(cx), chosen_fill(cx)),
-        false => (cx.palette().sidebar, hover_fill(cx)),
+        false => (cx.palette().window, hover_fill(cx)),
     }
 }
 

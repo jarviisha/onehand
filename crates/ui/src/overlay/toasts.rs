@@ -33,13 +33,13 @@ const SHOWN: usize = 10;
 /// apart its toasts, and how far one slides.
 const COLUMN_W: Pixels = px(382.);
 const COLUMN_EDGE: Pixels = px(16.);
-const TOAST_GAP: Pixels = px(14.);
+const TOAST_GAP: Pixels = px(12.);
 const TRAVEL: Pixels = px(96.);
 /// Where a toast's mark stands from its top.
-const MARK_TOP: Pixels = px(18.);
+const MARK_TOP: Pixels = px(16.);
 /// A toast's inset top and bottom, and its way out's room on the right.
-const TOAST_PAD_Y: Pixels = px(14.);
-const WAY_OUT_RIGHT: Pixels = px(14.);
+const TOAST_PAD_Y: Pixels = px(12.);
+const WAY_OUT_RIGHT: Pixels = px(12.);
 
 /// How much black a toast's two shadows take.
 const SHADOW_INK: f32 = 0.1;

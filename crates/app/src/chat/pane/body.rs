@@ -67,7 +67,7 @@ impl ChatPane {
                 .p_1p5()
                 .bg(crate::theme::raised(cx))
                 .border_1()
-                .border_color(cx.palette().input)
+                .border_color(cx.palette().border_strong)
                 .shadow(crate::theme::composer_lift(cx))
                 .rounded(cx.palette().radius_lg)
                 .children(lines)

@@ -60,7 +60,7 @@ fn unset(button: Action, ink: gpui::Hsla, cx: &App) -> Action {
 /// choices with this; a choice inside a track is a [`segment`].
 ///
 /// A [`Quiet`](crate::Quiet) ghost, so a selected choice and a hovered one share the
-/// selected step, the one `accent` is too; selected, it has no edge and no
+/// selected step, the one `selected` is too; selected, it has no edge and no
 /// reaction to the pointer: a fill that differs lifts by itself, and pressing
 /// what is already chosen changes nothing.
 pub fn choice(
@@ -139,9 +139,9 @@ pub struct SegmentFills {
 /// [`SegmentFills`] from a palette.
 pub(crate) fn segment_fills(theme: &crate::Palette) -> SegmentFills {
     SegmentFills {
-        track: theme.muted,
+        track: theme.well,
         pick: match theme.dark {
-            true => theme.accent,
+            true => theme.selected,
             false => theme.background,
         },
     }

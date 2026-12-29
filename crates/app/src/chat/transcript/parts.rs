@@ -599,7 +599,7 @@ pub(super) fn card_head(
         .gap_2()
         .w_full()
         .px(CARD_PAD)
-        .py_2p5()
+        .py_2()
         .border_b_1()
         .border_color(cx.palette().border)
         .children(mark.map(|mark| mark.beside_chrome().flex_none()))

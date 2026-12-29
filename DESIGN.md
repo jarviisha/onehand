@@ -396,7 +396,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - When: two parts inside one region have to be told apart.
 - Then: a 1px `border`: under a strip; down a list's side facing its detail; under a page's head.
   A list page's line over its foot is `faint_rule`, so the edge-to-edge list reads as one
-  surface. A box on a page takes `input`; a settings group keeps the hairline.
+  surface. A box on a page takes `border_strong`; a settings group keeps the hairline.
 - Unless: a folding block has no edge (*Transcript*).
 - Checked by: review.
 
@@ -447,16 +447,16 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | Token | Use |
 |---|---|
 | `background` / `foreground` | every region's box and its text |
-| `sidebar` | the window's fill: title bar, rail, gaps between boxes |
-| `muted` / `muted_foreground` | quiet fills (every well), meta text |
+| `window` | the window's fill: title bar, rail, gaps between boxes |
+| `well` / `muted_foreground` | quiet fills (every well), meta text |
 | `bubble_fill` / `said` | a prompt's bubble; what was said in a conversation |
 | `border` | every hairline: a region's box, a settings group |
-| `input` | a field's edge, a box's on a page |
+| `border_strong` | a field's edge, a box's on a page |
 | `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
-| `accent` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
+| `selected` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
 | `link` | a link button's words; a link in prose takes the ink round it |
 | `info` | what runs |
-| `list_hover` | hover on a pickable row (on the rail `sidebar_accent`); a whole drop target (an empty board column, the Backlog, Done) |
+| `list_hover` | hover on a pickable row (on the rail `window_hover`); a whole drop target (an empty board column, the Backlog, Done) |
 | `primary` | the single primary action in a view |
 | `status_ink()` | danger, warning and success text; `closed` for what is over and settled |
 | `popover` | floating surfaces |
@@ -464,13 +464,12 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - `theme::dock_surface`, `theme::meta_ink`, `theme::raised`, `chosen_fill` and `chosen_ink` say
   their roles in their doc comments.
-- Checked by: review. Several palette slot names mislead (`accent` is the selected grey, `muted`
-  the well, `link` the prose ink): the table says what each holds.
+- Checked by: review.
 
 #### T-22 Hover is a fill, a neutral step from the surface under it
 
 - When: the pointer is over something pickable.
-- Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost its own hover step; a
+- Then: a row takes `list_hover` (rail: `window_hover`); a ghost its own hover step; a
   secondary button its pointed-at step, the selected step being a chosen row's alone. Hover
   changes a fill, never an ink or a layout ([`K-04`](docs/ui-patterns.md#k-04-hover-changes-a-fill-never-an-ink-or-a-layout)).
 - Checked by: test `hover_stays_neutral`; look.
@@ -479,14 +478,14 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: one item among several is chosen, or the keys rest on a row inside a popup.
 - Then: `chosen_fill`, solid and a step past hover (a row's fade and its controls are painted in
-  it), its name in `chosen_ink`; in a popup `accent`. A hovered selected row stays recognisable.
+  it), its name in `chosen_ink`; in a popup `selected`. A hovered selected row stays recognisable.
 - Checked by: test `the_chosen_row_reads_and_stands_off_a_hovered_one`; look.
 
 #### T-24 Keyboard focus is the ring, drawn only when the keyboard moved it
 
 - When: a control holds keyboard focus.
 - Then: `ring`, inside the control's edge, only while the keyboard was the last thing used.
-- Unless: a field and the input surface show focus by the caret alone, their `input` edge
+- Unless: a field and the input surface show focus by the caret alone, their `border_strong` edge
   unchanged; a list whose arrow keys move the selection draws no ring ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
 - Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `the_ring_stays_inside_the_button`; look.
 
@@ -511,7 +510,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-27 One control carries a lift
 
 - When: a pick-one track is drawn.
-- Then: a sunk `muted` fill with no edge, the pick raised a step lighter under a tight lift (the
+- Then: a sunk `well` fill with no edge, the pick raised a step lighter under a tight lift (the
   page fill by day, the selected step by night). No
   other control is lifted.
 - Checked by: test `a_segment_pick_is_raised_off_its_track`.
@@ -542,7 +541,7 @@ Code: `crates/ui/`
 #### C-03 A field is unchanged by focus
 
 - When: a field stands in a form, a dialog, a page's top or a search.
-- Then: edged in `input` on the page's fill, unchanged by focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); a search adds its mark and
+- Then: edged in `border_strong` on the page's fill, unchanged by focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); a search adds its mark and
   a clear mark, which takes the pointer only.
 - Unless: a search standing on a bar is drawn as that bar's entry.
 - Checked by: look.

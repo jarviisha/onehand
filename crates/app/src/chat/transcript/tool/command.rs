@@ -79,7 +79,7 @@ impl RenderOnce for CommandBlock {
         let more_below = scroll.max_offset().y - scroll.offset().y.abs() > SCROLL_SLACK;
 
         // Every well's fill, a step off the card it sits in.
-        let well = cx.palette().muted;
+        let well = cx.palette().well;
         let toggle = (overflows || open).then(|| {
             crate::controls::action(("perm-command-all", key))
                 .quiet(cx)

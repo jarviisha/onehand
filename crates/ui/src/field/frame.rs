@@ -229,7 +229,7 @@ impl RenderOnce for Field {
                     .bg(fill)
                     .rounded(p.radius)
                     .border_1()
-                    .border_color(p.input)
+                    .border_color(p.border_strong)
             })
             .children(self.lead.map(|lead| {
                 div()
@@ -315,7 +315,7 @@ impl RenderOnce for AreaField {
             .w_full()
             .bg(super::field_fill(&p))
             .border_1()
-            .border_color(p.input)
+            .border_color(p.border_strong)
             .rounded(p.radius)
             .line_height(LINE)
             .px(PAD_X)

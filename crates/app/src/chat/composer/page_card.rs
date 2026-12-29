@@ -101,7 +101,7 @@ impl Composer {
             )
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.palette().input)
+            .border_color(cx.palette().border_strong)
             .shadow(lift.clone())
             .rounded(cx.palette().radius_lg)
             // A file dragged onto what is being written goes with it, as on a

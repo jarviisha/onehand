@@ -131,7 +131,7 @@ const CONTROL_FILL: f32 = 0.8;
 /// beside the hovered rows it has to stand out from.
 pub fn control_fill(cx: &App) -> Hsla {
     let theme = cx.palette();
-    control_fill_of(theme.list_hover, theme.accent)
+    control_fill_of(theme.list_hover, theme.selected)
 }
 
 /// [`control_fill`] from the two steps it lies between. `pub` for the reason
@@ -146,7 +146,7 @@ pub fn control_fill_of(hover: Hsla, selected: Hsla) -> Hsla {
 /// the chosen row's weight. Solid, as a row's fade and the controls laid over
 /// a row are painted in its fill and have to cover what is under them.
 pub fn chosen_fill(cx: &App) -> Hsla {
-    cx.palette().accent
+    cx.palette().selected
 }
 
 /// The ink of the chosen item's name, on [`chosen_fill`]: the content ink. A quieter ink beside it is [`middle_ink`]

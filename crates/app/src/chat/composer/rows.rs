@@ -47,7 +47,7 @@ pub(super) const OPTION_MAX_W: Rems = rems(9.);
 /// looked exactly like a second candidate. A mark cannot be confused with a
 /// fill however the two move.
 ///
-/// The fill is `accent`, solid, with the ink that goes on it, the one spelling
+/// The fill is `selected`, solid, with the ink that goes on it, the one spelling
 /// a selected thing takes everywhere in this window -- a tab, a mode chip, a
 /// rail row. The pointer moves the fill as the arrows do, so the ghost's hover,
 /// the same step, never stands beside it as a second one.
@@ -72,8 +72,8 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
         // keyboard is somewhere else entirely, would be claiming otherwise.
         .border_0()
         .when(highlighted, |el| {
-            el.bg(cx.palette().accent)
-                .text_color(cx.palette().accent_foreground)
+            el.bg(cx.palette().selected)
+                .text_color(cx.palette().selected_foreground)
         })
 }
 
@@ -108,7 +108,7 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
     // that could never share — the detail and the *name lying beside it on the
     // same line* — is now two whole steps apart.
     let name_ink = match highlighted {
-        true => cx.palette().accent_foreground,
+        true => cx.palette().selected_foreground,
         false => cx.palette().foreground,
     };
     // The middle step, for the detail and for the type icon. Both are context
@@ -291,7 +291,7 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Ac
 fn detail_ink(highlighted: bool, cx: &App) -> gpui::Hsla {
     match highlighted {
         true => middle_ink(
-            cx.palette().accent_foreground,
+            cx.palette().selected_foreground,
             cx.palette().muted_foreground,
         ),
         false => crate::theme::meta_ink(cx),

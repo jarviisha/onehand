@@ -15,9 +15,9 @@ impl Render for DragGhost {
             .py_0p5()
             .rounded(cx.palette().radius)
             // Solid, as the ghost floats over whatever it is dragged across.
-            .bg(cx.palette().sidebar_accent)
+            .bg(cx.palette().window_hover)
             .text_size(crate::tokens::CHROME_TEXT)
-            .text_color(cx.palette().sidebar_accent_foreground)
+            .text_color(cx.palette().window_hover_foreground)
             .child(self.0.clone())
     }
 }

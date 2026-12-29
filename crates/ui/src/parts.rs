@@ -74,7 +74,7 @@ impl RenderOnce for KeyCap {
         let mut cap = gpui::div()
             .debug_selector(move || format!("kbd:{named}"))
             .text_color(theme.muted_foreground)
-            .bg(theme.muted)
+            .bg(theme.well)
             .py_0p5()
             .px_1()
             .min_w_5()

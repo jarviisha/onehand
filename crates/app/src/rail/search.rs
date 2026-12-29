@@ -49,10 +49,10 @@ pub(crate) fn workspace_control(
             .items_center()
             .justify_center()
             .rounded(theme.radius)
-            .bg(theme.accent)
+            .bg(theme.selected)
             .text_xs()
             .font_semibold()
-            .text_color(theme.accent_foreground)
+            .text_color(theme.selected_foreground)
             .child(initial)
     });
     let label = div()

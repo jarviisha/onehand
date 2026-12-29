@@ -116,7 +116,7 @@ impl RenderOnce for TitleBar {
             .pl(BAR_INSET)
             .border_b_1()
             .border_color(palette.border)
-            .bg(fill(palette.sidebar, palette.background));
+            .bg(fill(palette.window, palette.background));
         bar.style().refine(&self.style);
         div().flex_shrink_0().child(
             bar.on_click(|event, window, _| {

@@ -103,7 +103,7 @@ impl Composer {
             .p_1p5()
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.palette().input)
+            .border_color(cx.palette().border_strong)
             .shadow(lift.clone())
             .rounded(cx.palette().radius_lg)
             // Held always, so the card's keys reach the input wherever the

@@ -102,8 +102,8 @@ fn hsl(hue: f32, saturation: f32, lightness: f32) -> Hsla {
 ///
 /// **One blue.** The primary is the one hue among the surfaces and inks: the
 /// action to press. The item chosen among several stands on the selected
-/// grey (`accent`), a step past what the pointer rests on (`list_hover`,
-/// `sidebar_accent`), as VS Code marks a selection in a list that does not
+/// grey (`selected`), a step past what the pointer rests on (`list_hover`,
+/// `window_hover`), as VS Code marks a selection in a list that does not
 /// hold the keys.
 ///
 /// **The hues** are Tailwind's: the 400 step on the dark page and the 600 on
@@ -134,29 +134,29 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         // between the boxes: a step off the reading surface, over it in the
         // dark palette and under it in the light one, so the boxes are the
         // brighter surface by day.
-        sidebar: "#1f1f1f", "#f8f8f8";
+        window: "#1f1f1f", "#f8f8f8";
         // A floating surface: a step over it.
         popover: "#252526", "#ffffff";
         // The well, the step past it, and what rests under the pointer.
-        muted: "#2b2b2b", "#f3f3f3";
+        well: "#2b2b2b", "#f3f3f3";
         bubble_fill: "#37373d", "#e4e4e4";
         // A switch's track while off.
         switch_track: "#4d4d4d", "#c4c4c4";
         secondary: "#313131", "#e5e5e5";
-        accent: "#37373d", "#e4e4e4";
+        selected: "#37373d", "#e4e4e4";
         list_hover: "#2a2d2e", "#f2f2f2";
-        sidebar_accent: "#2a2d2e", "#ebebeb";
+        window_hover: "#2a2d2e", "#ebebeb";
         // Lines.
         border: "#333333", "#e5e5e5";
-        input: "#3c3c3c", "#cecece";
+        border_strong: "#3c3c3c", "#cecece";
         // Inks.
         foreground: "#cccccc", "#3b3b3b";
         said: "#f2f2f2", "#111111";
         popover_foreground: "#cccccc", "#3b3b3b";
-        accent_foreground: "#cccccc", "#3b3b3b";
+        selected_foreground: "#cccccc", "#3b3b3b";
         secondary_foreground: "#cccccc", "#3b3b3b";
-        sidebar_foreground: "#cccccc", "#3b3b3b";
-        sidebar_accent_foreground: "#cccccc", "#3b3b3b";
+        window_foreground: "#cccccc", "#3b3b3b";
+        window_hover_foreground: "#cccccc", "#3b3b3b";
         tab_foreground: "#9d9d9d", "#616161";
         tab_active_foreground: "#ffffff", "#3b3b3b";
         caret: "#cccccc", "#3b3b3b";
@@ -438,7 +438,7 @@ mod tests {
             let p = installed(mode);
             // The title bar stands on the rail's fill at its foot.
             assert!(
-                contrast(p.sidebar, p.background) >= 1.04,
+                contrast(p.window, p.background) >= 1.04,
                 "{name}: the rail, gaps and bars are the reading surface"
             );
         }
@@ -464,7 +464,7 @@ mod tests {
     fn a_box_stands_apart_from_the_window() {
         for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
             let p = installed(mode);
-            let ratio = contrast(p.background, p.sidebar);
+            let ratio = contrast(p.background, p.window);
             assert!(ratio >= BOX_ON_WINDOW, "{name}: box on window {ratio:.3}");
         }
     }
@@ -521,7 +521,7 @@ mod tests {
             let middle = crate::middle_ink(p.foreground, p.muted_foreground);
             for (surface, fill) in [
                 ("page", p.background),
-                ("rail", p.sidebar),
+                ("rail", p.window),
                 ("floating surface", p.popover),
             ] {
                 for (ink, colour) in [
@@ -536,7 +536,7 @@ mod tests {
                     );
                 }
             }
-            let ratio = contrast(p.foreground, p.muted);
+            let ratio = contrast(p.foreground, p.well);
             assert!(ratio >= AA, "{name}: content ink in a well is {ratio:.2}");
         }
     }
@@ -548,9 +548,9 @@ mod tests {
         for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
             let p = installed(mode);
             for (slot, fill) in [
-                ("accent", p.accent),
+                ("accent", p.selected),
                 ("list_hover", p.list_hover),
-                ("sidebar_accent", p.sidebar_accent),
+                ("sidebar_accent", p.window_hover),
             ] {
                 assert!(fill.s < 0.1, "{name}: {slot} carries a hue: {fill:?}");
             }
@@ -564,7 +564,7 @@ mod tests {
     fn the_chosen_row_reads_and_stands_off_a_hovered_one() {
         for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
             let p = installed(mode);
-            let fill = p.accent;
+            let fill = p.selected;
             let ink = p.foreground;
             let quiet = crate::middle_ink(ink, p.muted_foreground);
             for (what, colour) in [("name", ink), ("quieter ink", quiet)] {
@@ -573,10 +573,10 @@ mod tests {
             }
             for (surface, under) in [
                 ("page", p.background),
-                ("rail", p.sidebar),
+                ("rail", p.window),
                 ("floating surface", p.popover),
                 ("hovered row", p.list_hover),
-                ("hovered rail row", p.sidebar_accent),
+                ("hovered rail row", p.window_hover),
             ] {
                 assert!(
                     contrast(fill, under) >= 1.05,
@@ -596,10 +596,10 @@ mod tests {
             let card = raised_of(&p);
             for (what, fill) in [
                 ("hairline", p.border),
-                ("field edge", p.input),
-                ("well", p.muted),
+                ("field edge", p.border_strong),
+                ("well", p.well),
                 ("keyboard row", p.list_hover),
-                ("taken row", p.accent),
+                ("taken row", p.selected),
             ] {
                 assert!(
                     (card.l - fill.l).abs() >= 0.03,
@@ -607,7 +607,7 @@ mod tests {
                 );
             }
             assert!(
-                (p.accent.l - p.list_hover.l).abs() >= 0.02,
+                (p.selected.l - p.list_hover.l).abs() >= 0.02,
                 "{name}: the keyboard's row reads as the taken one"
             );
         }
@@ -633,8 +633,8 @@ mod tests {
                 let ink = crate::status_hue(base, p.foreground);
                 let mut on = vec![
                     ("surface", p.background),
-                    ("well", p.muted),
-                    ("rail", p.sidebar),
+                    ("well", p.well),
+                    ("rail", p.window),
                 ];
                 // A removal on a secondary button is its word in the danger
                 // ink, on the button's own fill.
@@ -691,9 +691,9 @@ mod tests {
         for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
             let p = installed(mode);
             for (side, base) in [("added", p.green), ("removed", p.red)] {
-                let wash = crate::tint_over(base, p.muted, p.foreground);
+                let wash = crate::tint_over(base, p.well, p.foreground);
                 assert!(
-                    contrast(wash.fill, p.muted) > 1.0,
+                    contrast(wash.fill, p.well) > 1.0,
                     "{name}: the {side} wash is the well"
                 );
                 for (label, ink, floor) in
@@ -750,8 +750,8 @@ mod tests {
 
             // On the keys' highlight in a popup the step is taken under that
             // fill's own ink.
-            let picked = middle_ink(p.accent_foreground, p.muted_foreground);
-            let on_picked = contrast(picked, p.accent);
+            let picked = middle_ink(p.selected_foreground, p.muted_foreground);
+            let on_picked = contrast(picked, p.selected);
             assert!(
                 on_picked >= AA,
                 "{name}: the middle ink on the highlight is {on_picked:.2}, under {AA}"
@@ -829,7 +829,7 @@ mod tests {
                 ink.s,
                 p.blue.s
             );
-            for (surface, fill) in [("surface", p.background), ("well", p.muted)] {
+            for (surface, fill) in [("surface", p.background), ("well", p.well)] {
                 let (before, after) = (contrast(p.blue, fill), contrast(ink, fill));
                 assert!(
                     after >= AA,

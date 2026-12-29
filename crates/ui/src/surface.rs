@@ -19,7 +19,7 @@ pub fn well(cx: &App) -> Div {
         .min_w_0()
         .overflow_hidden()
         .rounded(theme.radius_lg)
-        .bg(theme.muted)
+        .bg(theme.well)
         .font_family(theme.mono_font_family.clone())
         .text_size(tokens::CODE_TEXT)
 }
@@ -267,7 +267,7 @@ pub fn card_box(cx: &App) -> Div {
         .p_3()
         .rounded(cx.palette().radius_lg)
         .border_1()
-        .border_color(cx.palette().input)
+        .border_color(cx.palette().border_strong)
 }
 
 /// The band over a field's trailing edge: nothing fading to the box's fill
