@@ -4,6 +4,8 @@
 #   make run                 # run with the current dir as the project root
 #   make run ROOT=~/code/x   # run with a specific project root
 #   make test T=changed_line # run tests matching a name substring
+#   make test PKG=onehand-core T=workflow # the same, in one crate
+#   make check PKG=onehand-core # type-check one crate
 #   make smoke ACP_CMD="node crates/core/examples/mock_terminal_agent.js"
 #   make dev                 # a debug build beside the app in use, on ~/onehand-dev
 #   make showcase            # the app as it is, on scratch projects and the Mock UI agent
@@ -13,6 +15,11 @@
 CARGO ?= cargo
 ROOT  ?=
 T     ?=
+
+# One crate, or several, for `check` and `test`: PKG=onehand-core. Empty is the
+# whole workspace. Not `?=`: a PKG left in the shell would narrow a run unseen.
+PKG  =
+ONLY = $(addprefix -p ,$(PKG))
 
 # Extra arguments for clippy — CI passes `-- -D warnings` through here.
 #
@@ -90,11 +97,11 @@ build: ## Debug build
 release: ## Release build (LTO on; binary at target/release/onehand)
 	$(CARGO) build --release
 
-check: ## Fast type-check
-	$(CARGO) check
+check: ## Fast type-check (PKG=crate for one)
+	$(CARGO) check $(ONLY)
 
-test: ## Run tests (T=substring runs a subset, e.g. make test T=changed_line_only)
-	$(CARGO) test $(T)
+test: ## Run tests (PKG=crate for one, T=substring for a subset, e.g. make test T=changed_line_only)
+	$(CARGO) test $(ONLY) $(T)
 
 fmt: ## Format onehand's crates (never vendor/ — see OURS above)
 	$(CARGO) fmt $(OURS)
