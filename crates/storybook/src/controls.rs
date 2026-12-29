@@ -30,6 +30,8 @@ pub(crate) struct Fields {
     /// Apart, for the reason `page_search` is: one drawn open, one locked.
     code: CodeBuffer,
     code_locked: CodeBuffer,
+    /// A field over an area, one pair drawn open and one locked.
+    pairs: [(TextBox, TextArea); 2],
 }
 
 impl Fields {
@@ -46,6 +48,15 @@ impl Fields {
             }),
             code: CodeBuffer::new(CODE, "rust", window, cx),
             code_locked: CodeBuffer::new(CODE, "rust", window, cx),
+            pairs: std::array::from_fn(|_| {
+                (
+                    TextBox::new(window, cx, |spec| spec.default_value("Fix the build")),
+                    TextArea::new(window, cx, |spec| {
+                        spec.auto_grow(2, 4)
+                            .default_value("It fails on a clean checkout")
+                    }),
+                )
+            }),
         }
     }
 }
@@ -273,6 +284,16 @@ fn fields(fields: &Fields, cx: &App) -> AnyElement {
                 ),
                 cx,
             ),
+            cx,
+        ))
+        .child(state(
+            "A field over an area",
+            crate::roles::pair(&fields.pairs[0], false, cx),
+            cx,
+        ))
+        .child(state(
+            "The same, locked",
+            crate::roles::pair(&fields.pairs[1], true, cx),
             cx,
         ))
         .child(state(

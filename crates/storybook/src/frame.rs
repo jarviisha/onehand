@@ -27,6 +27,7 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum View {
     Rows,
+    Roles,
     Strips,
     Controls,
     Containers,
@@ -39,8 +40,9 @@ pub(crate) enum View {
 }
 
 impl View {
-    pub(crate) const ALL: [View; 10] = [
+    pub(crate) const ALL: [View; 11] = [
         View::Rows,
+        View::Roles,
         View::Strips,
         View::Controls,
         View::Containers,
@@ -55,6 +57,7 @@ impl View {
     fn label(self) -> &'static str {
         match self {
             View::Rows => "Rows",
+            View::Roles => "Roles and states",
             View::Strips => "Heads and strips",
             View::Controls => "Controls",
             View::Containers => "Boxes and surfaces",
@@ -71,6 +74,7 @@ impl View {
     pub(crate) fn slug(self) -> String {
         match self {
             View::Rows => "rows",
+            View::Roles => "roles",
             View::Strips => "strips",
             View::Controls => "controls",
             View::Containers => "boxes",
@@ -413,6 +417,7 @@ impl Storybook {
     fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.view {
             View::Rows => crate::rows::rows(&cx.entity(), &self.scenes, &self.handles, cx),
+            View::Roles => crate::roles::roles(cx),
             View::Strips => crate::strips::strips(cx),
             View::Controls => {
                 let fields = self.fields.get_or_insert_with(|| Fields::new(window, cx));
