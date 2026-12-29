@@ -64,7 +64,6 @@ pub(super) fn open(
         );
         dialog
             .size(onehand_ui::DialogSize::Viewer, window)
-            .p_4()
             .close_button(false)
             // A press beside it would throw the prompt being written away
             // without asking.

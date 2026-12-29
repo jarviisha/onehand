@@ -103,7 +103,7 @@ mod looks {
             ("selected", variant.held(Held::Selected, p)),
             ("open", variant.held(Held::Open, p)),
             ("highlighted", variant.held(Held::Highlighted, p)),
-            ("refusing", variant.refusing(p)),
+            ("refusing", variant.refusing(None, p)),
         ]
     }
 
@@ -149,11 +149,13 @@ mod looks {
                     let mut seen = vec![
                         ("rest", variant.rest(&p)),
                         ("hovered", variant.hovered(&p)),
-                        ("refusing", variant.refusing(&p)),
+                        ("refusing", variant.refusing(None, &p)),
                     ];
                     // A link is never held, and a tab's name, held, stands on
                     // its tab's fill.
                     if !variant.bare() {
+                        assert_ne!(variant.pressed(&p), variant.rest(&p), "{mode:?} {name}");
+                        assert_ne!(variant.pressed(&p), variant.hovered(&p), "{mode:?} {name}");
                         seen.push(("held", variant.held(Held::Selected, &p)));
                     }
                     for (i, (a, one)) in seen.iter().enumerate() {
@@ -266,7 +268,7 @@ mod room {
     #[gpui::test]
     fn busy_keeps_the_box(cx: &mut TestAppContext) {
         type Make = fn(Action) -> Action;
-        let makes: [(&str, Make); 9] = [
+        let makes: [(&str, Make); 13] = [
             ("short", |b| b.label("Save")),
             ("short with an icon", |b| b.icon(Icon::Plus).label("Save")),
             ("short icon", |b| b.icon(Icon::Plus)),
@@ -278,10 +280,16 @@ mod room {
                 b.icon(Icon::Plus).label(LONG).gives_way()
             }),
             ("wrapped", |b| b.label(LONG).wraps()),
+            ("caret", |b| b.label("Model").dropdown_caret(true)),
+            ("cut with a caret", |b| {
+                b.label(LONG).dropdown_caret(true).gives_way()
+            }),
+            ("plate", |b| b.icon(Icon::Plus).on_plate()),
+            ("link", |b| b.link().label("Open")),
         ];
         for rem in [16., 24.] {
             for (name, make) in makes {
-                let mut room = [false, true].map(|busy| {
+                let room = [false, true].map(|busy| {
                     let cx = drawn(
                         rem,
                         move |_| in_row(8., make(action("busy")).loading(busy)),
@@ -289,7 +297,6 @@ mod room {
                     );
                     bounds(cx, "button")
                 });
-                room.reverse();
                 assert_eq!(room[0], room[1], "{name} at {rem}");
             }
         }

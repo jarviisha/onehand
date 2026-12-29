@@ -391,6 +391,7 @@ impl ChatPane {
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
         onehand_ui::picker_row("prompts-older", on, cx)
+            .acts()
             .debug_selector(|| "prompts-older".into())
             .height(row_h)
             .child(

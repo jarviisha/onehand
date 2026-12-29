@@ -3,14 +3,12 @@
 use super::super::detail::moment;
 use super::super::detail::priority::{priority, priority_icon, priority_name};
 use super::super::detail::work::work_mark;
-use super::super::list::chip;
 use super::IssuesView;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement, Rems,
     SharedString, StatefulInteractiveElement as _, Styled, div, relative, rems,
 };
-use onehand_core::issues::LabelKind;
 use onehand_core::task::work::list::Row;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
@@ -205,25 +203,19 @@ pub(super) fn issue_row(
         .cloned()
         .collect::<Vec<_>>()
         .join(", ");
-    // A neutral label is drawn on the bubble's grey; on the picked row it
-    // takes the well instead, a step clearer of that row's fill.
-    let well = theme.well;
     let labels = div()
         .h_flex()
         .flex_none()
         .w(LABELS_W)
         .overflow_hidden()
         .gap_1()
-        .children(issue.labels().iter().take(ROW_LABELS).map(|label| {
-            let neutral = LabelKind::of(label) == LabelKind::Category;
-            chip(label.clone(), cx)
-                .flex_initial()
-                .min_w_0()
-                .truncate()
-                // Its edge stays: it is drawn from the label's ink, which the
-                // well does not change.
-                .when(place.picked && neutral, |chip| chip.bg(well))
-        }))
+        .children(
+            issue
+                .labels()
+                .iter()
+                .take(ROW_LABELS)
+                .map(|label| onehand_ui::label_badge(label.clone()).gives_way()),
+        )
         .when(more > 0, |labels| {
             labels.child(
                 div()

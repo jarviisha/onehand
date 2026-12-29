@@ -84,6 +84,13 @@ impl Alert {
 }
 
 impl DialogBody {
+    /// Giving way to a window too short for it, for a body whose own part
+    /// scrolls.
+    fn shrinking(mut self) -> Self {
+        self.shrinks = true;
+        self
+    }
+
     /// Its title row: the name a step over the chrome, as a page's title is,
     /// and the close mark, muted and named, at its end.
     ///
@@ -115,7 +122,7 @@ impl DialogBody {
             .read(cx)
             .clone();
         let lane = tokens::SCROLLBAR_W;
-        self.min_h_0().titled(name, cx).child(
+        self.shrinking().titled(name, cx).child(
             div()
                 .relative()
                 .flex()

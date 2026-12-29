@@ -157,8 +157,9 @@ fn whole_where_they_do_not(
     for (i, (answer, roomy)) in answers.iter().zip(&roomy).enumerate() {
         let whole = same(answer.size.height, roomy.size.height)
             && same(answer.size.width, roomy.size.width);
-        let wrapped =
-            answer.size.width < roomy.size.width && answer.size.height > roomy.size.height + px(8.);
+        // One that wraps has a line of the foot to itself, less the foot's inset.
+        let wrapped = answer.size.height > roomy.size.height + px(8.)
+            && answer.size.width > foot.size.width * 0.9;
         assert!(
             whole || wrapped,
             "answer {i} was cut or broken: {answer:?}, against {roomy:?} in a wide window"

@@ -67,6 +67,22 @@ fn the_value_in_force_is_checked_under_the_keys_or_not(cx: &mut TestAppContext) 
     }
 }
 
+/// The keys' row is held as one, and stays so while it refuses.
+#[gpui::test]
+fn the_keys_row_keeps_its_fill_while_it_refuses(cx: &mut TestAppContext) {
+    use crate::button::{Held, Variant};
+    cx.update(|cx| {
+        crate::init(cx);
+        assert!(picker_row("on", true, cx).row.is_highlighted());
+        assert!(!picker_row("off", false, cx).row.is_highlighted());
+        let p = crate::Paint::palette(cx);
+        let keys = Variant::Ghost.held(Held::Highlighted, &p).bg;
+        let refusing = |held| Variant::Ghost.refusing(held, &p).bg;
+        assert_eq!(refusing(Some(Held::Highlighted)), keys);
+        assert_eq!(refusing(None), p.transparent);
+    });
+}
+
 /// Its check keeps its whole room inside the row, the words giving way to it.
 #[gpui::test]
 fn a_long_name_leaves_the_check_its_room(cx: &mut TestAppContext) {

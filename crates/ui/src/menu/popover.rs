@@ -15,8 +15,8 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Anchor, AnyElement, App, Bounds, Context, DismissEvent, ElementId, EventEmitter, FocusHandle,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement as _, Pixels,
-    Point, Refineable as _, Render, RenderOnce, Role, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Subscription, Window, canvas, deferred, div, point, px,
+    Point, Rems, Render, RenderOnce, Role, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window, canvas, deferred, div, point, px,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -154,8 +154,10 @@ pub(crate) struct Popover {
     press_out_closes: bool,
     open: Option<bool>,
     changed: Option<Changed>,
-    /// The content box's style.
-    style: StyleRefinement,
+    /// The box's width; its content's without one.
+    width: Option<Rems>,
+    /// Whether the content reaches the surface's edges.
+    flush: bool,
 }
 
 impl Popover {
@@ -169,7 +171,8 @@ impl Popover {
             press_out_closes: true,
             open: None,
             changed: None,
-            style: StyleRefinement::default(),
+            width: None,
+            flush: false,
         }
     }
 
@@ -186,6 +189,16 @@ impl Popover {
         self
     }
 
+    pub(crate) fn width(mut self, width: Rems) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    pub(crate) fn flush(mut self) -> Self {
+        self.flush = true;
+        self
+    }
+
     pub(crate) fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -197,12 +210,6 @@ impl Popover {
     ) -> Self {
         self.changed = Some(Rc::new(changed));
         self
-    }
-}
-
-impl Styled for Popover {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
     }
 }
 
@@ -299,15 +306,17 @@ impl RenderOnce for Popover {
             return root;
         }
         let focus = state.read(cx).focus.clone();
-        let (content, surface, style) = (self.content, self.surface, self.style);
-        let mut inner = div()
+        let (content, surface, flush) = (self.content, self.surface, self.flush);
+        let inner = div()
             .id("content")
             .v_flex()
             .occlude()
             .tab_group()
-            .when(surface, |this| this.floating_surface(cx).p_3())
+            .when(surface, |this| {
+                this.floating_surface(cx).when(!flush, |this| this.p_3())
+            })
+            .when_some(self.width, |this, width| this.w(width))
             .child(state.update(cx, |_, cx| content(window, cx)));
-        inner.style().refine(&style);
         let held = div()
             .id("content")
             .role(Role::Dialog)

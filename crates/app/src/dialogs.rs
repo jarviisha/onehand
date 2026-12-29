@@ -297,7 +297,6 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
 
     Dialog::new(cx)
         .size(onehand_ui::DialogSize::Form, window)
-        .p_4()
         .close_button(false)
         .on_ok(enter_presses(
             cx.entity().downgrade(),

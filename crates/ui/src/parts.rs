@@ -1,6 +1,6 @@
 //! The small parts the app draws with, in onehand's own types: a key cap, a
-//! waiting mark, a meter's ring, a prompt's bubble, a badge and the surface a
-//! popup floats on.
+//! waiting mark, a meter's ring, a prompt's bubble and the surface a popup
+//! floats on.
 
 use crate::Paint as _;
 use gpui::{
@@ -13,16 +13,24 @@ use gpui::{
 #[derive(IntoElement)]
 pub struct KeyCap {
     stroke: Keystroke,
-    bare: bool,
-    style: StyleRefinement,
+    face: Face,
+}
+
+/// What a key stands on.
+enum Face {
+    /// A cap of its own.
+    Cap,
+    /// Nothing, at a cap's size and in its ink: the key at a row's end.
+    Hint,
+    /// Nothing, lettered as the words it stands among.
+    Bare,
 }
 
 /// `stroke` drawn as a key cap.
 pub fn key_cap(stroke: Keystroke) -> KeyCap {
     KeyCap {
         stroke,
-        bare: false,
-        style: StyleRefinement::default(),
+        face: Face::Cap,
     }
 }
 
@@ -44,7 +52,13 @@ pub fn key_cap_for(
 impl KeyCap {
     /// With no fill or edge of its own: a key in a line of words.
     pub fn bare(mut self) -> Self {
-        self.bare = true;
+        self.face = Face::Bare;
+        self
+    }
+
+    /// With no fill, edge or inset, in a cap's quiet ink and small size.
+    pub(crate) fn hint(mut self) -> Self {
+        self.face = Face::Hint;
         self
     }
 
@@ -54,37 +68,34 @@ impl KeyCap {
     }
 }
 
-impl Styled for KeyCap {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
 impl RenderOnce for KeyCap {
-    /// The key's words, bare as they are; or in a cap of the muted fill at
-    /// half the theme's corner, the caller's style over it.
+    /// The key's words, bare as they are; or in a cap of the well's fill at
+    /// half the theme's corner. A key is never cut nor broken over lines.
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        use gpui::{InteractiveElement as _, Refineable as _};
+        use gpui::{InteractiveElement as _, prelude::FluentBuilder as _};
         let words = key_label(&self.stroke);
-        if self.bare {
-            return words.into_any_element();
-        }
+        let caps = match self.face {
+            Face::Bare => return words.into_any_element(),
+            Face::Cap => true,
+            Face::Hint => false,
+        };
         let theme = cx.palette();
         let named = self.stroke.unparse();
-        let mut cap = gpui::div()
+        let cap = gpui::div()
             .debug_selector(move || format!("kbd:{named}"))
             .text_color(theme.muted_foreground)
-            .bg(theme.well)
-            .py_0p5()
-            .px_1()
-            .min_w_5()
-            .text_center()
-            .rounded(theme.radius / 2.)
+            .when(caps, |cap| {
+                cap.bg(theme.well)
+                    .py_0p5()
+                    .px_1()
+                    .min_w_5()
+                    .text_center()
+                    .rounded(theme.radius / 2.)
+            })
             .line_height(gpui::relative(1.))
             .text_xs()
-            .whitespace_normal()
+            .whitespace_nowrap()
             .flex_shrink_0();
-        cap.style().refine(&self.style);
         cap.child(words).into_any_element()
     }
 }
@@ -262,85 +273,6 @@ impl RenderOnce for PromptBubble {
     }
 }
 
-/// A small label: what [`crate::badge`] and its neighbours make.
-#[derive(IntoElement)]
-pub struct Badge {
-    fill: Hsla,
-    ink: Hsla,
-    edge: Hsla,
-    small: bool,
-    style: StyleRefinement,
-    children: Vec<AnyElement>,
-}
-
-/// The line height a badge's words stand in, as a share of their size.
-const BADGE_LEADING: f32 = 1.25;
-/// A small badge's words.
-const BADGE_SMALL_TEXT: gpui::Rems = gpui::rems(0.625);
-
-impl Badge {
-    /// A badge in `fill` and `ink`, edged in `edge`, at the plain step.
-    pub(crate) fn new(fill: Hsla, ink: Hsla, edge: Hsla) -> Self {
-        Self {
-            fill,
-            ink,
-            edge,
-            small: false,
-            style: StyleRefinement::default(),
-            children: Vec::new(),
-        }
-    }
-}
-
-/// A tag in `fill` and `ink` edged in `edge`, at the small step, the caller
-/// shaping it: a pill answering a card.
-pub fn outlined_tag(fill: Hsla, ink: Hsla, edge: Hsla) -> Badge {
-    Badge {
-        small: true,
-        ..Badge::new(fill, ink, edge)
-    }
-}
-
-impl Styled for Badge {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
-impl ParentElement for Badge {
-    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.children.extend(elements)
-    }
-}
-
-impl RenderOnce for Badge {
-    /// Words on the fill inside the edge, at the step's size and inset, its
-    /// corner half the theme's when small; the caller's style over all that.
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        use gpui::{InteractiveElement as _, Refineable as _, prelude::FluentBuilder as _};
-        let radius = cx.palette().radius;
-        let mut tag = gpui::div()
-            .flex()
-            .items_center()
-            .border_1()
-            .line_height(gpui::relative(BADGE_LEADING))
-            .map(|tag| match self.small {
-                true => tag.text_size(BADGE_SMALL_TEXT).px_1p5().py_0p5(),
-                false => tag.text_xs().px_2p5().py_1(),
-            })
-            .bg(self.fill)
-            .text_color(self.ink)
-            .border_color(self.edge)
-            .rounded(match self.small {
-                true => radius / 2.,
-                false => radius,
-            })
-            .hover(|tag| tag.opacity(0.9));
-        tag.style().refine(&self.style);
-        tag.children(self.children)
-    }
-}
-
 /// The surface a popup floats on: the popover's fill, ink and corner, and no
 /// border: its edge is the hairline ring in [`floating_lift`].
 pub trait FloatingSurface: Styled + Sized {
@@ -350,7 +282,7 @@ pub trait FloatingSurface: Styled + Sized {
         self.bg(palette.popover)
             .text_color(palette.popover_foreground)
             .shadow(floating_lift(palette.foreground))
-            .rounded(palette.radius)
+            .rounded(palette.radius_lg)
     }
 }
 

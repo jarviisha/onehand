@@ -95,8 +95,5 @@ impl IssuesView {
 /// the quieter ink for every label, since a hue picked against the reading
 /// surface is not held to that fill.
 fn label_ink(label: &str, cx: &App) -> PartInk {
-    match issues::LabelKind::of(label) == issues::LabelKind::Category {
-        true => PartInk::Facts,
-        false => PartInk::Own(onehand_ui::label_tint(label, cx).ink),
-    }
+    onehand_ui::label_ink(label, cx).map_or(PartInk::Facts, PartInk::Own)
 }

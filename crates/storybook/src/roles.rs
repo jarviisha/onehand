@@ -15,7 +15,7 @@ use onehand_ui::{
 const NAME_W: Rems = rems(6.);
 const CELL_W: Rems = rems(5.);
 /// A box too narrow for the words in it.
-const TIGHT_W: Rems = rems(6.);
+pub(crate) const TIGHT_W: Rems = rems(6.);
 
 /// How wide the list of picker rows stands.
 const PICKER_W: Rems = rems(18.);

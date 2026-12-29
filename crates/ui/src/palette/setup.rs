@@ -453,6 +453,15 @@ mod tests {
                     apart >= 1.1,
                     "{name}: {variant:?} held is {apart:.2} from rest"
                 );
+                // Told apart on whatever it stands on, a well and a bar too.
+                for under in [p.background, p.popover, p.window, p.well] {
+                    let on = |step: crate::button::Step| over(step.bg, under);
+                    let (rest, hover) = (on(variant.rest(&p)), on(variant.hovered(&p)));
+                    for (a, b) in [(rest, hover), (hover, on(variant.pressed(&p)))] {
+                        let step = contrast(a, b);
+                        assert!(step >= 1.05, "{name}: {variant:?} steps by {step:.3}");
+                    }
+                }
                 for (state, step) in [
                     ("rest", variant.rest(&p)),
                     ("hover", variant.hovered(&p)),
@@ -722,6 +731,44 @@ mod tests {
                     "{name}: the {hue} tint is the surface"
                 );
             }
+        }
+    }
+
+    /// A neutral badge has no fill: its words and its edge show on every fill
+    /// a row stands on.
+    #[test]
+    fn a_neutral_badge_reads_on_every_row_fill() {
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            for (fill, under) in [
+                ("page", p.background),
+                ("popover", p.popover),
+                ("window", p.window),
+                ("hovered row", over(p.list_hover, p.background)),
+                ("chosen row", p.selected),
+            ] {
+                let words = contrast(p.muted_foreground, under);
+                assert!(
+                    words >= 4.,
+                    "{name}: its words on the {fill} are {words:.2}"
+                );
+                let ink = p.muted_foreground.opacity(crate::badge::NEUTRAL_EDGE);
+                let edge = contrast(over(ink, under), under);
+                assert!(edge >= 1.4, "{name}: its edge on the {fill} is {edge:.2}");
+            }
+        }
+    }
+
+    /// A field in a dialog is told from the dialog's own fill by its edge.
+    #[test]
+    fn a_field_stands_off_a_dialogs_fill() {
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            let edge = contrast(over(p.border_strong, p.popover), p.popover);
+            assert!(
+                edge >= 1.3,
+                "{name}: a field's edge is {edge:.2} on a dialog"
+            );
         }
     }
 

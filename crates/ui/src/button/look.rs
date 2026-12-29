@@ -128,13 +128,25 @@ const HELD_FILL: f32 = 0.88;
 /// How much of the danger hue its words keep on its tint.
 const DANGER_INK: f32 = 0.45;
 
+/// How much of the content ink a quiet button lays over what it stands on,
+/// under the pointer and pressed. A wash rather than a grey of its own: it
+/// stands on a page, a bar, a well and a hovered row alike, and a fixed grey
+/// is lost on whichever of them it matches.
+const QUIET_HOVER: f32 = 0.08;
+const QUIET_PRESSED: f32 = 0.14;
+
+/// A quiet control's fill under the pointer.
+pub(crate) fn quiet_hover(p: &Palette) -> Hsla {
+    p.foreground.opacity(QUIET_HOVER)
+}
+
 impl Variant {
     /// Words with no padding: a link, or words alone.
     pub(crate) fn bare(self) -> bool {
         matches!(self, Self::Link | Self::Text)
     }
 
-    /// On no fill of its own at rest, and on the hover grey under the pointer.
+    /// On no fill of its own at rest, and on a wash of ink under the pointer.
     fn quiet(self) -> bool {
         matches!(self, Self::Ghost | Self::QuietMuted | Self::QuietWarning)
     }
@@ -197,7 +209,7 @@ impl Variant {
             Self::Secondary | Self::Removes => p.secondary_hover,
             Self::Danger => danger(p, 0.25),
             Self::Own(c) => c.hover,
-            Self::Ghost | Self::QuietMuted | Self::QuietWarning => p.list_hover,
+            Self::Ghost | Self::QuietMuted | Self::QuietWarning => quiet_hover(p),
             Self::Link | Self::Text => p.transparent,
         };
         let fg = match self {
@@ -213,7 +225,9 @@ impl Variant {
         let bg = match self {
             Self::Primary => p.primary_active,
             Self::Secondary | Self::Removes => p.secondary_active,
-            Self::Ghost | Self::QuietMuted | Self::QuietWarning => p.secondary_active,
+            Self::Ghost | Self::QuietMuted | Self::QuietWarning => {
+                p.foreground.opacity(QUIET_PRESSED)
+            }
             Self::Danger => danger(p, 0.3),
             Self::Own(c) => c.active,
             Self::Link | Self::Text => p.transparent,
@@ -243,10 +257,12 @@ impl Variant {
     }
 
     /// Refusing: no fill on a bare or quiet one, the fill faded on a filled
-    /// one, the ink the muted one at half.
-    pub(crate) fn refusing(self, p: &Palette) -> Step {
+    /// one, the ink the muted one at half. Under a list's keys it keeps their
+    /// fill, so a row that starts refusing does not lose the person's place.
+    pub(crate) fn refusing(self, held: Option<Held>, p: &Palette) -> Step {
         let faded = |fill: Hsla| fill.opacity(0.15);
         let bg = match self {
+            _ if held == Some(Held::Highlighted) => self.held(Held::Highlighted, p).bg,
             _ if self.quiet() || self.bare() => p.transparent,
             Self::Primary => faded(p.primary),
             Self::Danger => faded(danger(p, 0.2)),

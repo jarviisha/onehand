@@ -25,6 +25,7 @@ pub struct PickerRow {
     /// Whether one is picked or several, where a choice mark leads the row.
     choice: Option<bool>,
     wraps: bool,
+    acts: bool,
     children: Vec<AnyElement>,
 }
 
@@ -45,6 +46,7 @@ pub fn picker_row(id: impl Into<ElementId>, highlighted: bool, cx: &App) -> Pick
         selected: false,
         choice: None,
         wraps: false,
+        acts: false,
         children: Vec::new(),
     }
 }
@@ -68,6 +70,13 @@ impl PickerRow {
     /// the app did not write.
     pub fn wraps(mut self) -> Self {
         self.wraps = true;
+        self
+    }
+
+    /// It does something of its own rather than being one of the list's values,
+    /// and is named a button, not an option.
+    pub fn acts(mut self) -> Self {
+        self.acts = true;
         self
     }
 
@@ -130,8 +139,11 @@ impl RenderOnce for PickerRow {
             true => self.row.wraps().styled(|style| style.min_h(height).px_3()),
             false => self.row.styled(|style| style.h(height).px_2()),
         };
-        row.option(self.selected)
-            .fills()
+        let row = match self.acts {
+            true => row,
+            false => row.option(self.selected),
+        };
+        row.fills()
             .children(self.choice.map(|single| {
                 gpui::div()
                     .flex_none()

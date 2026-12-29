@@ -344,10 +344,6 @@ impl MenuView {
         };
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a menu's rows and headings are lettered a step over chrome, as they were"
-    )]
     fn row(
         &self,
         ix: usize,
@@ -379,7 +375,7 @@ impl MenuView {
             .gap_x_1()
             .py_0()
             .px(ROW_INSET)
-            .text_sm()
+            .text_size(crate::tokens::CHROME_TEXT)
             .text_color(p.foreground)
             .relative()
             .items_center()

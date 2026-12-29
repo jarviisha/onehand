@@ -679,6 +679,13 @@ minor bump may break any of them.
   the project's name. The commands suggested for a routed command, which only fill the field, are
   buttons.
 - A long tooltip on a button wraps rather than running past the window.
+- Buttons, fields, badges, menus and dialogs now look one way wherever they stand. A button at work
+  keeps its width, a long name on one is cut rather than pushing its neighbours, and the words of a
+  button that removes something are easier to read in both palettes.
+- In an agent's question, an answer you took keeps its mark and the row the keys rest on has a fill of
+  its own, so the two are told apart.
+- A dialog stands on the popups' fill, its fields apart from it, and a neutral badge shows its edge on a
+  chosen row.
 
 ### Remote bridge
 

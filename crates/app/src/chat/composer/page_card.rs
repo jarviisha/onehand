@@ -48,7 +48,7 @@ impl Composer {
         let me = cx.entity().downgrade();
         let add = onehand_ui::menu_below(
             "page-add",
-            super::attachments::chip("page-add-trigger", false, cx)
+            super::attachments::chip("page-add-trigger", cx)
                 .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 .accessibility_label("Attach a file, mention one or run a slash command")
                 .tooltip("Attach a file, mention one or run a slash command"),

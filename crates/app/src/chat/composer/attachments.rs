@@ -456,6 +456,7 @@ impl Composer {
                         match path {
                             Some(path) => {
                                 onehand_ui::picker_row(("open-managed-attachment", i), false, cx)
+                                    .acts()
                                     .child(row)
                                     .tooltip("Open this file in the Workbench")
                                     .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
@@ -518,14 +519,14 @@ fn openable(attachment: &StagedAttachment) -> Option<std::path::PathBuf> {
 ///
 /// A quiet ghost at the small size Send beside it takes, so the row is one
 /// height and one size of words: its glyph and its words in one ink, a caret
-/// where it opens a picker. The chip whose popup is open takes the selected
-/// fill and that fill's ink; its caller leaves its tooltip off meanwhile, since
-/// the menu opens where it would show.
+/// where it opens a picker. One that opens a popup says so with `opened`, and
+/// takes the selected fill and that fill's ink while it is open; its caller
+/// leaves its tooltip off meanwhile, since the menu opens where it would show.
 ///
 /// Quiet rather than the filled trigger a picker takes elsewhere: a filled
 /// chip for each setting would crowd the field they sit under.
-pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, open: bool, cx: &App) -> Action {
-    crate::controls::action(id).quiet(cx).short().opened(open)
+pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, cx: &App) -> Action {
+    crate::controls::action(id).quiet(cx).short()
 }
 
 #[cfg(test)]

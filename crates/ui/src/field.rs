@@ -87,9 +87,8 @@ pub fn search_input(field: &TextBox, cx: &App) -> Field {
 /// one, so the two read as one control in a form, and like it unchanged by
 /// focus.
 ///
-/// A caller whose card or well is the field takes its fill and edge off with
-/// `.bg(transparent)` and `.border_0()`, and a disabled one takes
-/// [`disabled_field_fill`].
+/// Where a card or a well is itself the field, `unframed` leaves the fill and
+/// the edge to it.
 pub fn text_area(field: &TextArea, _: &App) -> AreaField {
     AreaField::new(field.0.clone())
 }
@@ -119,8 +118,7 @@ pub(crate) fn field_fill(theme: &crate::Palette) -> gpui::Hsla {
     }
 }
 
-/// A disabled field's fill, for a [`text_area`], which a caller locks by its
-/// fill.
+/// A locked [`text_area`]'s fill.
 pub(crate) fn disabled_field_fill(cx: &App) -> gpui::Hsla {
     cx.palette()
         .border_strong

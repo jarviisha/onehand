@@ -156,16 +156,10 @@ fn step_row(
             page.edit_open_step(window, cx, |d| d.toggle_step(i))
         }))
         .child(div().min_w_0().truncate().font_medium().child(name.clone()))
-        .child(
-            onehand_ui::badge(
-                step.kind.label(),
-                onehand_ui::Tint {
-                    fill: cx.palette().secondary,
-                    ink: cx.palette().secondary_foreground,
-                },
-            )
-            .flex_none(),
-        )
+        .child(onehand_ui::badge(
+            step.kind.label(),
+            onehand_ui::BadgeTone::Neutral,
+        ))
         .child(div().flex_1())
         .when(!row.facts.is_empty(), |head| {
             head.child(
@@ -306,16 +300,10 @@ pub(super) fn step_panel(
                 .font_semibold()
                 .child(format!("Step {} · {name}", i + 1)),
         )
-        .child(
-            onehand_ui::badge(
-                step.kind.label(),
-                onehand_ui::Tint {
-                    fill: cx.palette().secondary,
-                    ink: cx.palette().secondary_foreground,
-                },
-            )
-            .flex_none(),
-        )
+        .child(onehand_ui::badge(
+            step.kind.label(),
+            onehand_ui::BadgeTone::Neutral,
+        ))
         .child(div().flex_1())
         .child(go(
             "step-panel-up",

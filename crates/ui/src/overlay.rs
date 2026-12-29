@@ -8,12 +8,12 @@ use crate::{Layout as _, Paint as _, Scrolls as _};
 use crate::{Named as _, Quiet as _, ShortIcon as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Animation, AnimationExt as _, BoxShadow, Edges, FocusHandle, Pixels, Refineable as _,
+    Animation, AnimationExt as _, BoxShadow, Edges, FocusHandle, Pixels,
     StatefulInteractiveElement as _, anchored, deferred, point, px, relative,
 };
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, ClickEvent, Entity, Global, InteractiveElement as _,
-    IntoElement, ParentElement, Render, RenderOnce, StyleRefinement, Styled, Window, div,
+    IntoElement, ParentElement, Render, RenderOnce, Styled, Window, div,
 };
 use std::rc::Rc;
 use std::time::Duration;
@@ -119,7 +119,6 @@ pub struct Dialog {
     header: Option<AnyElement>,
     footer: Option<AnyElement>,
     content: Option<BuildBody>,
-    style: StyleRefinement,
     children: Vec<AnyElement>,
 }
 
@@ -129,8 +128,10 @@ type Closed = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A dialog's width unless its role sets one: a question's.
 const QUESTION_W: Pixels = px(448.);
-/// The room a dialog keeps from the window's edges, and its padding.
+/// The room a dialog keeps from the window's edges.
 const DIALOG_MARGIN: Pixels = px(16.);
+/// A dialog's padding, and the room between its parts.
+const DIALOG_PAD: gpui::Rems = gpui::rems(1.);
 /// How much lower each dialog stands than the one under it.
 const LAYER_STEP: Pixels = px(16.);
 /// The band along the window's top a press on a dialog's dim passes through,
@@ -148,8 +149,6 @@ const FAR_SPREAD: Pixels = px(-5.);
 const NEAR_DROP: Pixels = px(8.);
 const NEAR_BLUR: Pixels = px(10.);
 const NEAR_SPREAD: Pixels = px(-6.);
-/// The least room between a dialog's parts.
-const PART_GAP_MIN: Pixels = px(8.);
 /// How far the close mark stands into the padding, and the least it keeps
 /// from the edge.
 const CLOSE_IN: Pixels = px(10.);
@@ -180,7 +179,6 @@ impl Dialog {
             header: None,
             footer: None,
             content: None,
-            style: StyleRefinement::default(),
             children: Vec::new(),
         }
     }
@@ -233,12 +231,6 @@ impl Dialog {
     fn width(mut self, width: Pixels) -> Self {
         self.width = width;
         self
-    }
-}
-
-impl Styled for Dialog {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
     }
 }
 
@@ -307,16 +299,7 @@ impl RenderOnce for Dialog {
         let max_height = (view.height - DIALOG_MARGIN * 2. - offset).max(px(0.));
         let animated = !cx.reduce_motion();
 
-        let (font, rem) = (window.text_style().font_size, window.rem_size());
-        let side = |length: Option<gpui::DefiniteLength>| {
-            length.map_or(DIALOG_MARGIN, |l| l.to_pixels(font, rem))
-        };
-        let pad = Edges {
-            top: side(self.style.padding.top),
-            bottom: side(self.style.padding.bottom),
-            left: side(self.style.padding.left),
-            right: side(self.style.padding.right),
-        };
+        let pad = DIALOG_PAD.to_pixels(window.rem_size());
 
         let ok = self
             .on_ok
@@ -334,19 +317,13 @@ impl RenderOnce for Dialog {
             .v_flex()
             .id(layer)
             .debug_selector(move || format!("dialog-{layer}"))
-            .bg(palette.background)
+            .bg(palette.popover)
             .border_1()
             .border_color(palette.border)
             .rounded(palette.radius_lg)
             .min_h_24()
-            .pt(pad.top)
-            .pb(pad.bottom)
-            .gap(pad.top.max(PART_GAP_MIN))
-            .map(|mut surface| {
-                surface.style().refine(&self.style);
-                surface
-            })
-            .px_0()
+            .py(pad)
+            .gap(pad)
             .occlude()
             .w(width)
             .max_h(max_height)
@@ -357,10 +334,10 @@ impl RenderOnce for Dialog {
                     .overflow_hidden()
                     .gap_y_2()
                     .when_some(self.header, |this, header| {
-                        this.child(div().pl(pad.left).pr(pad.right).child(header))
+                        this.child(div().px(pad).child(header))
                     })
                     .when_some(self.content, |this, content| {
-                        let body = DialogBody::new().gap(pad.bottom).pl(pad.left).pr(pad.right);
+                        let body = DialogBody::new(pad);
                         this.child(content(body, window, cx))
                     })
                     .when(!self.children.is_empty(), |this| {
@@ -369,8 +346,7 @@ impl RenderOnce for Dialog {
                                 div()
                                     .v_flex()
                                     .size_full()
-                                    .pl(pad.left)
-                                    .pr(pad.right)
+                                    .px(pad)
                                     .children(self.children)
                                     .scroll_y_with_bar(),
                             ),
@@ -378,13 +354,12 @@ impl RenderOnce for Dialog {
                     }),
             )
             .when_some(self.footer, |this, footer| {
-                this.child(div().pl(pad.left).pr(pad.right).child(footer))
+                this.child(div().px(pad).child(footer))
             })
             .when(self.close_button, |this| {
-                let top = (pad.top - CLOSE_IN).max(CLOSE_EDGE_MIN);
-                let right = (pad.right - CLOSE_IN).max(CLOSE_EDGE_MIN);
+                let edge = (pad - CLOSE_IN).max(CLOSE_EDGE_MIN);
                 this.child(
-                    div().absolute().top(top).right(right).child(dialog_close(
+                    div().absolute().top(edge).right(edge).child(dialog_close(
                         crate::action("close")
                             .short_icon()
                             .quiet_icon(false, cx)
@@ -506,22 +481,18 @@ impl RenderOnce for Dialog {
 
 /// A dialog's body: what its `content` fills.
 pub struct DialogBody {
-    style: StyleRefinement,
+    pad: Pixels,
+    shrinks: bool,
     children: Vec<AnyElement>,
 }
 
 impl DialogBody {
-    fn new() -> Self {
+    fn new(pad: Pixels) -> Self {
         Self {
-            style: StyleRefinement::default(),
+            pad,
+            shrinks: false,
             children: Vec::new(),
         }
-    }
-}
-
-impl Styled for DialogBody {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
     }
 }
 
@@ -535,9 +506,14 @@ impl IntoElement for DialogBody {
     type Element = gpui::Div;
 
     fn into_element(self) -> Self::Element {
-        let mut body = div().v_flex().w_full().flex_1();
-        body.style().refine(&self.style);
-        body.children(self.children)
+        div()
+            .v_flex()
+            .w_full()
+            .flex_1()
+            .gap(self.pad)
+            .px(self.pad)
+            .when(self.shrinks, |body| body.min_h_0())
+            .children(self.children)
     }
 }
 
@@ -600,11 +576,7 @@ impl Alert {
                                     this.child(dialog_title().child(title))
                                 })
                                 .when_some(description, |this, words| {
-                                    #[expect(
-                                        clippy::disallowed_methods,
-                                        reason = "an alert's line under its title, as gpui-component 0.8.0 lettered it"
-                                    )]
-                                    let line = div().text_sm();
+                                    let line = div().text_size(crate::tokens::CHROME_TEXT);
                                     this.child(line.text_color(muted).child(words))
                                 }),
                         ),

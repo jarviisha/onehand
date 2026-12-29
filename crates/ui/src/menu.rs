@@ -257,6 +257,17 @@ pub fn popup<E: IntoElement + 'static>(
 }
 
 impl Popup {
+    /// `width` across, for content that does not size itself.
+    pub fn width(self, width: Rems) -> Self {
+        Self(self.0.width(width))
+    }
+
+    /// With no inset of its own, for content that reaches the box's edges or
+    /// brings its own.
+    pub fn flush(self) -> Self {
+        Self(self.0.flush())
+    }
+
     /// Held open while `open`, for a caller that keeps the state itself.
     pub fn open(self, open: bool) -> Self {
         Self(self.0.open(open))
@@ -265,12 +276,6 @@ impl Popup {
     /// What opening or closing it runs, with whether it is now open.
     pub fn on_open_change(self, changed: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         Self(self.0.on_open_change(changed))
-    }
-}
-
-impl gpui::Styled for Popup {
-    fn style(&mut self) -> &mut gpui::StyleRefinement {
-        gpui::Styled::style(&mut self.0)
     }
 }
 
@@ -500,10 +505,7 @@ pub fn menu_command(
 /// its own quiet ink and small size, bare, with no fill and no edge, so a key
 /// reads the same in every list.
 pub fn key_hint(key: crate::KeyCap) -> crate::KeyCap {
-    key.p_0()
-        .flex_nowrap()
-        .border_0()
-        .bg(gpui::transparent_white())
+    key.hint()
 }
 
 /// What leads a [`menu_entry`]: a mark or a number, drawn on each frame.

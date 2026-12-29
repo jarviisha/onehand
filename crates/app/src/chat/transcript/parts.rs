@@ -653,27 +653,12 @@ pub(super) fn tool_label(kind: ToolKind) -> &'static str {
     }
 }
 
-/// What came of an exchange, in a small neutral badge: the secondary fill and
-/// its own ink, as every badge takes, cut short rather than pushing the row.
+/// What came of an exchange, in a neutral badge, cut short rather than pushing
+/// the row: a long answer is an unattended session's whole sentence.
 /// **Neutral even for a refusal**: nothing failed, somebody decided, and the
 /// struck words already say which way.
-pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> onehand_ui::Badge {
-    let theme = cx.palette();
-    let edge = onehand_ui::badge_edge(onehand_ui::Tint {
-        fill: theme.secondary,
-        ink: theme.secondary_foreground,
-    });
-    onehand_ui::outlined_tag(theme.secondary, theme.secondary_foreground, edge)
-        // The shape and the edge `badge` gives every other one.
-        .rounded_full()
-        .py_1()
-        // Shrinks with the row, never below nothing: a long answer (an
-        // unattended session's whole sentence) is cut, not pushed out of the
-        // box. Flex shares the cut by width, so a short badge keeps its words.
-        .min_w_0()
-        .whitespace_nowrap()
-        .overflow_hidden()
-        .child(div().min_w_0().truncate().child(label.into()))
+pub(super) fn pill(label: impl Into<SharedString>) -> onehand_ui::Badge {
+    onehand_ui::badge(label, onehand_ui::BadgeTone::Neutral).gives_way()
 }
 
 #[cfg(test)]

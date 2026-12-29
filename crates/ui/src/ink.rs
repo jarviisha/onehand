@@ -120,26 +120,6 @@ pub fn faint_rule(cx: &App) -> Hsla {
     theme.border.mix_oklab(theme.background, 0.5)
 }
 
-/// How much of the hover step the control fill keeps; the rest is the
-/// selected step.
-const CONTROL_FILL: f32 = 0.8;
-
-/// The fill a ghost control takes hovered, pressed or chosen, and a picker
-/// pointed at. Between the hover step a row takes and the selected step a
-/// chosen row does, nearer the hover: at the selected step every such control
-/// was the heaviest fill on screen. The selected step is left to a chosen row,
-/// beside the hovered rows it has to stand out from.
-pub fn control_fill(cx: &App) -> Hsla {
-    let theme = cx.palette();
-    control_fill_of(theme.list_hover, theme.selected)
-}
-
-/// [`control_fill`] from the two steps it lies between. `pub` for the reason
-/// [`status_hue`] is: the app's contrast test works from a resolved ramp.
-pub fn control_fill_of(hover: Hsla, selected: Hsla) -> Hsla {
-    hover.mix_oklab(selected, CONTROL_FILL)
-}
-
 /// The fill of the item chosen among several, the place the person is: a row,
 /// a rail entry, a tab. The palette's selected grey, a step past the hover
 /// step so a hovered row beside it is told from it by its fill as well as by
@@ -162,8 +142,8 @@ const TINT: f32 = 0.16;
 /// label that asks for something.
 #[derive(Clone, Copy)]
 pub struct Tint {
-    pub fill: Hsla,
-    pub ink: Hsla,
+    pub(crate) fill: Hsla,
+    pub(crate) ink: Hsla,
 }
 
 /// `base` tinted over the reading surface.
@@ -173,18 +153,8 @@ pub struct Tint {
 /// another on that row hovered or selected, and its ink is tested against
 /// neither. Mixed here, the fill is one colour wherever it lands, and the
 /// app's contrast test holds the ink to it.
-pub fn tint(base: Hsla, cx: &App) -> Tint {
+pub(crate) fn tint(base: Hsla, cx: &App) -> Tint {
     tint_over(base, cx.palette().background, cx.palette().foreground)
-}
-
-/// The tint of a badge that says nothing about state: a plain tag, or a
-/// count of nothing, which in a state's hue would draw the eye to it.
-pub fn neutral_tint(cx: &App) -> Tint {
-    let theme = cx.palette();
-    Tint {
-        fill: theme.secondary,
-        ink: theme.secondary_foreground,
-    }
 }
 
 /// [`tint`] from the three colours it is made of. `pub` for the reason

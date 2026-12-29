@@ -1,8 +1,7 @@
 # UI patterns
 
-The patterns every screen repeats, in the app and its feature crates: how a screen is built,
-how it holds under strain, and how it behaves while it waits, fails, refuses or removes.
-`DESIGN.md` owns the window's frame, the rules `T` and `C` and how a rule reads;
+How every screen is built, holds under strain, and behaves while it waits, fails, refuses or
+removes. `DESIGN.md` owns the window's frame, the rules `T` and `C` and how a rule reads;
 `docs/screens.md` what each region holds, and a feature's own document its pages. Code never cites this file.
 
 ## Layout
@@ -81,7 +80,7 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 
 - When: two parts are spaced.
 - Then: the default here before another legal step ([`T-09`](../DESIGN.md#t-09-space-takes-one-of-gpuis-steps)). Smaller steps are for a component's
-  internals; the largest for a deliberate major grouping, not a second page padding.
+  internals.
 - Checked by: tests `tree_row_fill_is_odd_and_rows_stack_at_the_pitch`,
   `words_stand_inside_the_fill` for the tree's; review.
 
@@ -109,10 +108,9 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 
 - When: a row is drawn.
 - Then: one line is `ROW_H`; a second line makes `ROW_H` a minimum, the row growing to fit at
-  shared padding and leading, never clipping. Multi-line peers align their labels and second
-  lines.
+  shared padding and leading, never clipping.
 - Checked by: tests `every_history_row_keeps_its_height_and_its_trailing_slot`,
-  `a_row_grows_for_each_line_and_never_wraps_one`; look for a second line.
+  `a_row_grows_for_each_line_and_never_wraps_one`; look.
 
 ### Control sizes
 
@@ -137,8 +135,8 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 | An icon in a button | Icon | the button's own, by its size |
 | An icon leading a label the app draws: a row, a menu item | Icon | `.beside_chrome()` |
 | A state's mark leading a row's label; a mark in a line of meta text | Icon | `.beside_meta()` |
-| A badge: a tag standing on its own | `badge` | micro words on a slim inset, edged in its own hue ([`T-14`](../DESIGN.md#t-14-a-badge-is-the-shared-builders)) |
-| A label in a line of meta text | text | its kind's ink (`label_tint`), the line's one truncating part; the row's quieter ink on the selected fill |
+| A badge: a tag standing on its own | `badge` | micro words on a slim inset ([`T-14`](../DESIGN.md#t-14-a-badge-is-the-shared-builders)) |
+| A label in a line of meta text | text | its kind's ink (`label_ink`), the line's one truncating part; the row's quieter ink on the selected fill |
 | A checkbox, a switch | `choice_mark`, `toggle` | each at its own geometry, beside chrome text |
 | A row: one line; two lines | drawn by the app | `ROW_H`; at least `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)) |
 | A strip along the top of a region | `strip` | `BAR_H` |
@@ -170,7 +168,7 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 
 - When: a button holds an icon.
 - Then: a worded `.short()` button carries the extra small icon; a lone icon at `.short_icon()`
-  the small one, its box no larger than a worded peer's. Nothing is enlarged to fill its box.
+  the small one, its box no larger than a worded peer's.
 - Checked by: review.
 
 #### C-20 Some components keep their own geometry
@@ -184,16 +182,29 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 
 - When: a part drawn in rems stands beside a part sized in pixels (a switch's track and
   thumb, a field's inner padding, a table's rows).
-- Then: centre them; parts equal at 100% part at another zoom.
+- Then: centre them.
 - Checked by: look, at a zoom other than 100%.
+
+#### C-22 A shared part answers for its whole contract
+
+- When: a part of `crates/ui` is added or gains a method.
+- Then: its doc comment and storybook page answer:
+  - **kind**: a control, mark or surface is closed to a style; a layout or its content may be
+    open, listed in the guard with why;
+  - **variants**: each role and its use, none contradicting another;
+  - **states**: which it has of hovered, pressed, focused, selected, highlighted, open, busy and
+    refusing, told apart alone and together;
+  - **size and place** by role, **children**, **access** (role, name, keys, press area);
+  - **storybook**: each variant and state, narrow, long name.
+- Checked by: api; guards `a_shared_part_stays_closed_to_a_style`,
+  `a_button_is_not_restyled_on_an_event`; review for the rest.
 
 ### Window
 
 #### L-01 The window is never smaller than 720 by 480
 
 - When: the window is sized.
-- Then: it keeps the rail's minimum beside the conversation's (`WINDOW_MIN`). Its regions are
-  `DESIGN.md`'s.
+- Then: it keeps the rail's minimum beside the conversation's (`WINDOW_MIN`).
 - Checked by: test `the_sizes_are_the_listed_ones`.
 
 ### Strips
@@ -218,21 +229,22 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 - When: content is longer than its room.
 - Then: a folded or bounded block of reading content, a name too long for its navigation row,
   and content running under a pinned surface end on a fade from the clear surface to the solid
-  one. Text in a row with no fade truncates on an ellipsis. Nothing else is see-through.
+  one. Text in a row with no fade truncates on an ellipsis.
 - Checked by: tests `a_long_workspace_name_stays_inside_its_slot`,
   `a_long_project_name_truncates_and_its_tail_keeps_its_width` for the bound; look for the cut.
 
 ### Under strain
 
-These rules hold a view together when its content is long, its container narrow, its zoom
-large or its list overfull. Each came from a fault seen in the app.
+For long content, a narrow container, a large zoom or an overfull list.
 
 #### L-03 A control's words stay on one line
 
 - When: a control holds words.
-- Then: they never wrap; short of room, they truncate or give way ([`L-07`](#l-07-a-row-of-actions-stays-on-one-line)).
-- Checked by: test `a_page_heads_actions_share_one_height_and_one_line`; look, since only the
-  real font shows where a line breaks.
+- Then: they never wrap; short of room, they truncate (`.gives_way()`, which keeps the icon, the
+  ring and a square press area) or give way as a row ([`L-07`](#l-07-a-row-of-actions-stays-on-one-line)).
+- Unless: an answer on a pinned card wraps (`.wraps()`): cut words would hide what it grants.
+- Checked by: tests `a_page_heads_actions_share_one_height_and_one_line`,
+  `a_button_that_gives_way_keeps_its_icon_and_press_area`, `wrapping_wins_over_cutting`; look.
 
 #### L-04 A long name never moves its neighbours
 
@@ -246,8 +258,7 @@ large or its list overfull. Each came from a fault seen in the app.
 #### L-05 A control with a fixed place keeps it
 
 - When: a control's place is something a person learns (a bar's toggles, a centred search).
-- Then: its bounds stay the same whatever stands beside it, at every window width, inside the
-  window.
+- Then: its bounds stay the same whatever stands beside it, at every window width.
 - Checked by: tests `a_long_workspace_name_leaves_the_toggles_in_place`,
   `the_palette_stays_at_the_centre_whatever_the_name`.
 
@@ -277,7 +288,7 @@ large or its list overfull. Each came from a fault seen in the app.
 #### L-09 What scrolls keeps a lane beside its scrollbar, and its rows their height
 
 - When: content scrolls.
-- Then: a lane on the scrolling side stays clear of words, controls and row fills:
+- Then: a lane on its side stays clear of words, controls and row fills:
   `tokens::SCROLLBAR_W`, or the box's own inset (`p_3` at least) where the scroll's frame
   reaches the box's edge. Rows scroll, never squeeze: a scrolling box is a plain box with the
   column inside, never a flex column.
@@ -288,21 +299,20 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: columns or content are wider than the container.
 - Then: it scrolls sideways, every column at its own width, or reflows, as its pattern says.
-  Nothing is cut off out of reach.
 - Checked by: tests `columns_past_the_width_scroll_sideways_and_keep_their_width`,
-  `a_wide_tables_last_column_is_reached`, `a_wide_table_has_a_bar_to_drag`; look at the narrowest window.
+  `a_wide_tables_last_column_is_reached`, `a_wide_table_has_a_bar_to_drag`.
 
 #### L-11 A popup never covers the field it serves
 
 - When: a list or a menu opens for a field or a control.
 - Then: it opens beside it (under a field, just above a control at the window's foot), the
   field in view.
-- Checked by: test `the_palettes_list_opens_below_its_field`; look.
+- Checked by: test `the_palettes_list_opens_below_its_field`.
 
 #### L-12 A split or a stack reads its container, never the window
 
 - When: a view chooses side by side or one at a time, or how many boxes a row holds.
-- Then: it measures its own container: a narrow dock in a wide window still stacks.
+- Then: it measures its own container.
 - Checked by: test `a_list_and_its_detail_share_a_container_only_when_both_fit`; lint
   `gpui::Window::viewport_size` in `clippy.toml`.
 
@@ -576,7 +586,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - Then: at `DIALOG_FORM`, sections (what runs, where it works, what stands in the way, what the
   person adds) parted by hairlines (`sections`). The branch it cuts stands in a well beside its
   branch mark. Each thing found before the start leads with its mark: a warning in the danger
-  ink if it blocks, an information mark in meta ink if it only tells; an action beside one
+  ink if it blocks, in meta ink if it only tells; an action beside one
   takes the secondary fill ([`C-07`](../DESIGN.md#c-07-a-ghost-is-known-by-where-it-stands)).
 - Checked by: review.
 
@@ -585,9 +595,8 @@ large or its list overfull. Each came from a fault seen in the app.
 #### K-32 A detail shows one thing in full
 
 - When: one thing is read in full.
-- Then: a trail naming where it sits, its actions beside it (one primary, one other, `⋯`);
-  title in `text_lg` bold; one meta line of facts; what it waits on; its tabs. No enclosing
-  card ([`K-01`](#k-01-the-container-follows-the-contents-role)).
+- Then: a trail to where it sits, its actions beside it (one primary, one other, `⋯`);
+  title in `text_lg` bold; one meta line of facts; what it waits on; its tabs. No enclosing card.
 - Unless: where another control holds the view's primary, the detail's next action is
   secondary and its other a ghost.
 - Checked by: review.
@@ -600,25 +609,23 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a view changes state (waiting, loaded, empty, failed).
 - Then: titles, content axes and action slots stay put; feedback sits on the affected content
-  or action, never restyling the page. A state is said by a word or a mark as well as colour,
-  and a quieter state stays readable.
+  or action, never restyling the page. A state is said by a word or a mark as well as colour.
 - Checked by: look at both states.
 
 #### S-02 Content on its way is one meta line
 
 - When: a read runs before content can show.
 - Then: `waiting_line` where it will appear, naming the work on an ellipsis (*Reading the
-  workflows…*); `ListBox::waiting` in a box that lists. A panel never sits blank once its line
-  is due ([`S-14`](#s-14-waiting-that-ends-at-once-never-shows)).
+  workflows…*); `ListBox::waiting` in a box that lists. No panel sits blank once it is due ([`S-14`](#s-14-waiting-that-ends-at-once-never-shows)).
 - Checked by: api for the line; guard `a_line_in_contents_place_ends_as_its_kind_does` for its
   ellipsis; review for its words.
 
 #### S-03 An action in flight shows on the button that started it
 
 - When: a press starts work still running.
-- Then: `.loading(true)` on that button, refusing a second press, its label kept. A `Spinner`
-  stands only in a line or a control already on screen.
-- Checked by: review.
+- Then: `.loading(true)` on that button, refusing a second press, its name and box kept.
+  A `Spinner` stands only in a line or a control already on screen.
+- Checked by: test `busy_keeps_the_box`; review.
 
 #### S-14 Waiting that ends at once never shows
 
@@ -642,8 +649,7 @@ large or its list overfull. Each came from a fault seen in the app.
 - When: several changes to one thing are saved.
 - Then: one writer per file runs them in order, so no older save lands over a newer; a closing
   window's last save and saves queued at quit go through it, waited for up to a bound. The rule
-  is core's (`onehand_core::saving`: `Saving` for one value, `Saves` for several in one file);
-  the app keeps the spawn and the toast.
+  is core's (`Saving` for one value, `Saves` for several in one file).
 - Checked by: the tests of `onehand_core::saving`.
 
 #### S-06 A save that fails puts back the one change, and says so once
@@ -655,8 +661,8 @@ large or its list overfull. Each came from a fault seen in the app.
   refusing a pick it applies (a mode, a model) is its failed save.
 - Unless: a later save carrying the thing supersedes the failure. An act (closing an issue,
   adding a comment) is superseded by nothing: each failure is said once and the screen reloads
-  the file. A dragged size and a dock's open state are never put back, so the layout does not
-  move under the pointer; the failure is still said.
+  the file. A dragged size and a dock's open state are never put back under the pointer; the failure is
+  still said.
 - Checked by: the tests of `onehand_core::saving`; review.
 
 #### S-07 Work that leaves the machine is never drawn as done before it is
@@ -670,10 +676,10 @@ large or its list overfull. Each came from a fault seen in the app.
 #### S-08 Nothing moves for show
 
 - When: a state changes.
-- Then: a hover, a selection, a fold or a new state lands in its own frame. No size or
-  position animates; nothing pulses or slides to call the person (ink and a word do).
-- Unless: a `Spinner` on running work ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)); the band of brighter ink crossing the words of
-  what runs in the transcript, which asks for nothing; `onehand_ui`'s own overlays and
+- Then: a new state lands in its own frame. No size or
+  position animates; nothing pulses or slides to call the person.
+- Unless: a `Spinner` on running work ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)); the band crossing the words of
+  what runs in the transcript; `onehand_ui`'s own overlays and
   controls; a field's caret.
 - Checked by: review.
 
@@ -721,7 +727,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: a control cannot act now.
 - Then: it refuses with its reason as tooltip ([`C-05`](../DESIGN.md#c-05-a-control-that-cannot-act-refuses-and-says-why)). No toast, no line.
-- Checked by: review ([`C-05`](../DESIGN.md#c-05-a-control-that-cannot-act-refuses-and-says-why)); review.
+- Checked by: review.
 
 ### Toasts
 
@@ -729,7 +735,7 @@ large or its list overfull. Each came from a fault seen in the app.
 
 - When: transient news is shown.
 - Then: `window.toast` with the UI crate's `toast` (`crate::toast` in the app,
-  which forms a failure and trims the period), one sentence, no trailing period: `error` when
+  which forms a failure), one sentence, no trailing period: `error` when
   an action failed; `warning` when done only in part, or something now needs the person;
   `success` when a long or background action finished that the screen does not show; `info`
   for news that asks for nothing.
@@ -745,7 +751,7 @@ large or its list overfull. Each came from a fault seen in the app.
   description says what goes and what stays; the buttons read *Keep*, then the danger word, the
   asking control's verb. A lesser way ahead stands between, secondary (*Keep*, *Close the lead
   only*, *Close all*), and Enter then answers the danger word; with that word alone, Enter
-  closes the question. The control starting a removal is a word in the danger tint ([`C-09`](../DESIGN.md#c-09-danger-is-a-word-and-a-fill-only-to-end-or-confirm)).
+  closes the question. The control starting a removal is a word in the danger ink ([`C-09`](../DESIGN.md#c-09-danger-is-a-word-and-a-fill-only-to-end-or-confirm)).
 - Unless: what can be undone or resumed goes ahead unasked (stopping what offers *Resume*,
   taking an item off a queue, unbinding a key, closing what reopens), unless it also ends what
   cannot be: closing an issue a run works on asks (*Close <title>?*), as it ends the run.

@@ -159,16 +159,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
             .gap_2()
             // A badge, as *Built in* is on a workflow: a fact about the row.
             .when(is_default, |row| {
-                row.child(
-                    onehand_ui::badge(
-                        "Default",
-                        onehand_ui::Tint {
-                            fill: cx.palette().secondary,
-                            ink: cx.palette().secondary_foreground,
-                        },
-                    )
-                    .flex_none(),
-                )
+                row.child(onehand_ui::badge("Default", onehand_ui::BadgeTone::Neutral))
             })
             .when(!is_default && !unknown, |row| {
                 row.child(

@@ -5,9 +5,7 @@
 
 use gpui::App;
 
-pub(crate) use onehand_ui::{
-    composer_lift, dock_surface, hue_ink, inset, meta_ink, raised, status_ink,
-};
+pub(crate) use onehand_ui::{composer_lift, dock_surface, hue_ink, meta_ink, raised, status_ink};
 
 /// The palette in both modes, set in the app's own fonts. Runs at boot,
 /// before a mode is chosen, because choosing one applies the config the mode

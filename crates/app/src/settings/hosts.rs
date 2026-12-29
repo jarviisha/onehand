@@ -218,16 +218,10 @@ fn host_row(
             // A fact about the row, as *Default* is on an agent: a project
             // names this host and nobody declared it.
             .when(!declared, |row| {
-                row.child(
-                    onehand_ui::badge(
-                        "Not declared",
-                        onehand_ui::Tint {
-                            fill: cx.palette().secondary,
-                            ink: cx.palette().secondary_foreground,
-                        },
-                    )
-                    .flex_none(),
-                )
+                row.child(onehand_ui::badge(
+                    "Not declared",
+                    onehand_ui::BadgeTone::Neutral,
+                ))
             })
             .when(limits, |row| {
                 row.child(

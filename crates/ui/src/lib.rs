@@ -58,7 +58,7 @@ mod tooltip;
 pub mod wait;
 mod whole;
 pub mod zoom;
-pub use badge::{badge, badge_edge, label_badge, label_tint};
+pub use badge::{Badge, BadgeTone, badge, count_badge, label_badge, label_ink};
 pub use boxes::{
     CardTitle, ListBox, card_title, list_box, note_bar, page_card, problems, problems_bar, ruled,
     under_title,
@@ -83,9 +83,10 @@ pub use field::{
 pub use fold_row::{FOLD_ROW_INDENT, FoldRow, fold_row};
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{
-    StatusInk, Tint, change_ink, chosen_fill, chosen_ink, control_fill, control_fill_of,
-    faint_rule, meta_ink, middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,
+    StatusInk, change_ink, chosen_fill, chosen_ink, faint_rule, meta_ink, middle_ink, status_hue,
+    status_ink, tint_over,
 };
+pub(crate) use ink::{Tint, tint};
 pub use layout::{Layout, h_flex, v_flex};
 pub use lead_row::{LeadRow, lead_row};
 pub use lines::{cut_line, meta_line, problem_line, waiting_line};
@@ -117,8 +118,8 @@ pub use palette::{
 #[cfg(any(test, feature = "test-support"))]
 pub use parts::OnLanded;
 pub use parts::{
-    Badge, FloatingSurface, KeyCap, PromptBubble, Waiting, key_cap, key_cap_for, outlined_tag,
-    progress_ring, prompt_bubble, spinner,
+    FloatingSurface, KeyCap, PromptBubble, Waiting, key_cap, key_cap_for, progress_ring,
+    prompt_bubble, spinner,
 };
 pub use path_link::path_link;
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};

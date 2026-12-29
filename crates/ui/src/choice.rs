@@ -4,8 +4,9 @@
 use crate::Action;
 use crate::Layout as _;
 use crate::Paint as _;
+use crate::button::quiet_hover;
 use crate::palette::Mix as _;
-use crate::{ControlSize, Quiet as _, action, control_fill};
+use crate::{ControlSize, Quiet as _, action};
 use gpui::{
     AnyElement, App, BoxShadow, ElementId, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Rems, SharedString, Styled as _, Window, div, point, px, rems,
@@ -50,8 +51,8 @@ fn unset(button: Action, ink: gpui::Hsla, cx: &App) -> Action {
     button.custom_step(
         crate::button::Colors::new(cx)
             .foreground(ink)
-            .hover(control_fill(cx))
-            .active(control_fill(cx)),
+            .hover(quiet_hover(&cx.palette()))
+            .active(cx.palette().selected),
     )
 }
 
@@ -59,10 +60,10 @@ fn unset(button: Action, ink: gpui::Hsla, cx: &App) -> Action {
 /// `selected` on the choice that holds. A row of filter chips draws its
 /// choices with this; a choice inside a track is a [`segment`].
 ///
-/// A [`Quiet`](crate::Quiet) ghost, so a selected choice and a hovered one share the
-/// selected step, the one `selected` is too; selected, it has no edge and no
-/// reaction to the pointer: a fill that differs lifts by itself, and pressing
-/// what is already chosen changes nothing.
+/// A [`Quiet`](crate::Quiet) ghost: a hovered one takes a wash short of the
+/// selected step. Selected, it has no edge and no reaction to the pointer: a
+/// fill that differs lifts by itself, and pressing what is already chosen
+/// changes nothing.
 pub fn choice(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -193,15 +194,15 @@ fn segment_lift(cx: &App) -> Vec<BoxShadow> {
     }]
 }
 
-/// A choice between a few views of one panel: a [`segment`] per view, every
-/// one the same width across the row.
+/// A choice between a few views of one panel: a [`segment`] per view, the
+/// row's room shared out evenly over what their words take.
 ///
 /// **Drawn here, after both of gpui-component 0.8.0's answers were tried.** A
 /// `ButtonGroup` joined its buttons into one outlined block. A segmented
 /// `TabBar` sized every tab to its own label inside a `flex_shrink_0` nothing
 /// outside the library could stretch, so one label came out two thirds the width
 /// of the other, both against the left edge of a bar as wide as its panel. So
-/// each view is a choice at `flex_1`.
+/// each view is a choice that grows.
 ///
 /// **Here rather than in the app** for the reason [`action`] is: the app and a
 /// feature crate both draw one, and a feature crate cannot reach into the binary

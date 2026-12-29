@@ -3,9 +3,9 @@
 
 mod look;
 
-pub(crate) use look::Colors;
 #[cfg(test)]
 pub(crate) use look::Step;
+pub(crate) use look::{Colors, quiet_hover};
 pub(crate) use look::{Held, Variant};
 
 use crate::{Glyph, Icon, Layout as _, Paint as _, Short as _, tokens};
@@ -313,6 +313,12 @@ impl Action {
         }
     }
 
+    /// Whether a list's keys are on it.
+    #[cfg(test)]
+    pub(crate) fn is_highlighted(&self) -> bool {
+        self.highlighted
+    }
+
     /// Whether it is as wide as its container.
     pub(crate) fn fills_row(&self) -> bool {
         self.reach == Reach::Row
@@ -544,7 +550,7 @@ impl RenderOnce for Action {
                 .when(step.underline, |root| root.text_decoration_1());
         }
         if refused {
-            let step = variant.refusing(&p);
+            let step = variant.refusing(held, &p);
             root = root.bg(step.bg).text_color(step.fg);
         }
         root.style().refine(&laid_over);

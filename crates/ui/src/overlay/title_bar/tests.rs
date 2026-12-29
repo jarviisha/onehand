@@ -7,7 +7,7 @@ use gpui::{
 };
 
 /// Parts laid in a bar as the app lays its own: a start that grows, a
-/// middle, an end; the bar's line taken off and its top padded.
+/// middle, an end.
 fn parts() -> [gpui::AnyElement; 3] {
     [
         div()
@@ -33,9 +33,7 @@ struct Ours;
 
 impl Render for Ours {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .child(title_bar().border_b_0().pt_1p5().children(parts()))
+        div().size_full().child(title_bar().children(parts()))
     }
 }
 

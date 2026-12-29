@@ -42,10 +42,8 @@ pub(super) fn ask_record(
             .unwrap_or_else(|| a.req.message.to_string()),
     })))
     .meta(Some(match many {
-        true => {
-            pill(a.outcome_words().unwrap_or_else(|| answer.to_string()), cx).into_any_element()
-        }
-        false => pill(answer.to_string(), cx).into_any_element(),
+        true => pill(a.outcome_words().unwrap_or_else(|| answer.to_string())).into_any_element(),
+        false => pill(answer.to_string()).into_any_element(),
     }))
     .fold(many.then_some(open));
 
@@ -81,12 +79,7 @@ pub(super) fn ask_record(
                                     .text_color(cx.palette().muted_foreground)
                                     .child(question),
                             )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .max_w(relative(0.5))
-                                    .child(pill(chosen, cx)),
-                            )
+                            .child(div().flex_none().max_w(relative(0.5)).child(pill(chosen)))
                     })),
             ))
         })

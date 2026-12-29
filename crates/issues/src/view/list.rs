@@ -707,11 +707,6 @@ impl IssuesView {
     }
 }
 
-/// A label as a small tag, on a tint of its kind's hue.
-pub(super) fn chip(label: String, cx: &App) -> onehand_ui::Badge {
-    onehand_ui::label_badge(label, cx)
-}
-
 mod row;
 mod state;
 

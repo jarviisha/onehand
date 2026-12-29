@@ -34,18 +34,18 @@ pub(super) fn counted(n: usize, one: &str, many: &str) -> String {
 /// it has none of, and no row at all for a plugin whose folder said nothing.
 /// *hooks* carries no count: a hook is code that runs on its own, and that
 /// there is any is the fact worth reading.
-pub(super) fn component_chips(plugin: &Plugin, cx: &App) -> Option<AnyElement> {
+pub(super) fn component_chips(plugin: &Plugin) -> Option<AnyElement> {
     let inventory = &plugin.inventory;
     let mut chips: Vec<AnyElement> = tally(inventory, "MCP", "MCP")
         .into_iter()
-        .map(|text| chip(text, cx))
+        .map(chip)
         .collect();
     if !inventory.hooks.is_empty() {
-        chips.push(chip("hooks".to_string(), cx));
+        chips.push(chip("hooks".to_string()));
     }
     // The walk stopped at its bound, so the counts above are not the whole.
     if inventory.cut {
-        chips.push(chip("not all read".to_string(), cx));
+        chips.push(chip("not all read".to_string()));
     }
     (!chips.is_empty()).then(|| {
         div()
@@ -60,8 +60,8 @@ pub(super) fn component_chips(plugin: &Plugin, cx: &App) -> Option<AnyElement> {
 
 /// A kind the plugin carries, as a neutral badge: a fact about it, which the
 /// details say more of.
-fn chip(text: String, cx: &App) -> AnyElement {
-    onehand_ui::badge(text, onehand_ui::neutral_tint(cx)).into_any_element()
+fn chip(text: String) -> AnyElement {
+    onehand_ui::badge(text, onehand_ui::BadgeTone::Neutral).into_any_element()
 }
 
 /// The details drawer's width: a hook's command on one line at the panel's

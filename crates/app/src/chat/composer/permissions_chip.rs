@@ -39,16 +39,13 @@ pub(super) fn permissions_chip(
     let tip = SharedString::from(format!("Permissions: {shown}. {said}"));
     let session = session.clone();
     Some(
-        chip("session-permissions", open, cx)
+        chip("session-permissions", cx)
+            .opened(open)
             .gives_way_to(super::rows::OPTION_MAX_W)
             .accessibility_label(format!("Permissions: {shown}"))
             .debug_selector(|| "session-permissions".into())
-            .child(
-                onehand_ui::glyph(onehand_ui::Icon::Shield)
-                    .beside_chrome()
-                    .text_color(ink),
-            )
-            .child(super::card::chip_text(shown))
+            .icon(onehand_ui::glyph(onehand_ui::Icon::Shield).text_color(ink))
+            .label(shown)
             .dropdown_caret(true)
             // The level has a key that steps through it, which its tooltip
             // says.
@@ -84,17 +81,13 @@ pub(super) fn plan_chip(
     let session = session.clone();
     Some(
         // Its one short word never shrinks: the level beside it gives way.
-        chip("session-plan", false, cx)
+        chip("session-plan", cx)
             .accessibility_label(match on {
                 true => "Plan: on",
                 false => "Plan: off",
             })
             .when(on, |chip| {
-                chip.child(
-                    onehand_ui::glyph(onehand_ui::Icon::Check)
-                        .beside_chrome()
-                        .text_color(ink),
-                )
+                chip.icon(onehand_ui::glyph(onehand_ui::Icon::Check).text_color(ink))
             })
             .child(super::card::chip_text("Plan").text_color(ink))
             .tooltip(tip)
