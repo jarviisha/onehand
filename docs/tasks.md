@@ -36,9 +36,9 @@ One page answering what is running, what needs me, and what has finished.
   its merge and in *Push…***, asks first: the pull
   request read anew, and the way its repository allows, the person's own default first. It merges the
   commit shown and no later one, as the forge's rules let it, never past them; checks that did not
-  pass and a missing review are said, a draft, a conflict or a close refuses, as does either on a
-  branch with a merge queue, which would merge it later by itself. The branch stays. What a
-  merge means for the issue is what it is when merged on the forge. *Close pull request…*, on the row
+  pass and a missing review are said; a draft is marked ready first, by *Mark ready* in the same
+  form; a conflict or a close refuses, as does either on a branch with a merge queue, which would
+  merge it later by itself. The branch stays. What a merge means for the issue is what it is when merged on the forge. *Close pull request…*, on the row
   of such a task and on such an issue, asks, then closes it unmerged; its branch and the issue stay. `crates/core/src/merge.rs`
 - **The project page does not list tasks**; this page narrowed to it does; its head
   offers **Run check** with a check command, and says where it cannot run.

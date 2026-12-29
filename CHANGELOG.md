@@ -101,6 +101,8 @@ minor bump may break any of them.
 - A task to review has *Merge…*, on its row and beside its pull request: it shows the checks, the
   review and what stands in the way, then merges the commit shown, by the forge's own rules.
   An issue and *Push…* have it too, and *Close pull request…* closes one without merging it.
+- *Merge…* on a draft offers *Mark ready*, which asks its reviewers; it is merged by a press of its
+  own after.
 - A run's new branch starts from the project's base branch, fetched first, and no longer from whatever
   branch the project folder stands on, whose commits went into its pull request. The base is the
   default branch of `origin` unless *Base branch* in *Settings ▸ Projects* names another; *From* in

@@ -22,9 +22,13 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
     let (shown, way) = (form.shown().cloned(), form.way());
     let why = form.why().map(str::to_string);
     let (reading, merging) = (form.reading(), form.merging());
-    let refusal = match reading {
-        true => Some("The pull request is being read"),
-        false => shown.as_ref().and_then(Merging::refuses),
+    let (readying, acting) = (form.readying(), form.acting());
+    let draft = shown.as_ref().is_some_and(Merging::draft);
+    let refusal = match (reading, draft) {
+        (true, _) => Some("The pull request is being read"),
+        // The button marks it ready.
+        (false, true) => None,
+        (false, false) => shown.as_ref().and_then(Merging::refuses),
     };
     // Nothing could be read, so the button reads again.
     let again = shown.is_none() && !reading;
@@ -60,9 +64,10 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     },
                     cx,
                 );
-                onehand_ui::locked_switch(switch, merging)
+                onehand_ui::locked_switch(switch, acting)
             });
-            let refuses = shown.and_then(Merging::refuses).map(str::to_string);
+            let stuck = shown.filter(|shown| !shown.draft());
+            let refuses = stuck.and_then(Merging::refuses).map(str::to_string);
             let problems = [why.clone(), refuses];
             let problems = problems.into_iter().flatten().filter(|_| !reading);
             let body = div()
@@ -75,6 +80,7 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 .children(
                     reading.then(|| onehand_ui::waiting_line("Reading the pull request…", cx)),
                 )
+                .children(readying.then(|| onehand_ui::waiting_line("Marking it ready…", cx)))
                 .children(merging.then(|| onehand_ui::waiting_line("Merging…", cx)))
                 .children(problems.map(|why| onehand_ui::problem_line(why, cx)));
             content.form("merge-form", "Merge a pull request", body, window, cx)
@@ -85,7 +91,11 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                     .tall()
                     .quiet(cx)
                     .tall_label("Cancel")
-                    .refuses(merging.then_some("The pull request is being merged"))
+                    .refuses(match (merging, readying) {
+                        (true, _) => Some("The pull request is being merged"),
+                        (false, true) => Some("The pull request is being marked ready"),
+                        (false, false) => None,
+                    })
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_merge(cx);
                     })),
@@ -94,11 +104,13 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 crate::controls::action("commit-merge")
                     .tall()
                     .primary()
-                    .tall_label(match again {
-                        true => "Try again",
-                        false => "Merge",
+                    .debug_selector(|| "commit-merge".into())
+                    .tall_label(match (again, draft) {
+                        (true, _) => "Try again",
+                        (false, true) => "Mark ready",
+                        (false, false) => "Merge",
                     })
-                    .loading(merging)
+                    .loading(acting)
                     .refuses(refusal)
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
@@ -114,7 +126,6 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
 
 /// What it is, where it goes, and what the forge says of it.
 fn facts(shown: &Merging, cx: &App) -> gpui::Div {
-    let warning = shown.lacks().filter(|_| shown.refuses().is_none());
     div()
         .debug_selector(|| "merge-facts".into())
         .v_flex()
@@ -135,11 +146,11 @@ fn facts(shown: &Merging, cx: &App) -> gpui::Div {
                 .only_way()
                 .map(|words| onehand_ui::meta_line(words, cx)),
         )
-        .children(warning.map(|words| {
+        .children(shown.warns().map(|words| {
             div()
                 .debug_selector(|| "merge-warning".into())
                 .text_xs()
                 .text_color(onehand_ui::status_ink(cx).warning)
-                .child(format!("{words}: the forge decides whether it takes it"))
+                .child(words)
         }))
 }

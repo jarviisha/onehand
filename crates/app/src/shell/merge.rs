@@ -7,7 +7,7 @@ use super::confirm::Confirm;
 use crate::state::Shared;
 use gpui::{BorrowAppContext as _, Context, Window};
 use onehand_core::merge::drive::{Effect, Form, Input, Say};
-use onehand_core::merge::{Way, close_blocking, merge_blocking, read_blocking};
+use onehand_core::merge::{Way, close_blocking, merge_blocking, read_blocking, ready_blocking};
 use onehand_ui::Overlays as _;
 use std::path::{Path, PathBuf};
 
@@ -130,7 +130,7 @@ impl Shell {
         self.carry_merge(effects, window, cx);
     }
 
-    /// Put the form away; nothing while it merges.
+    /// Put the form away; nothing while the forge is to answer an act.
     pub(crate) fn cancel_merge(&mut self, cx: &mut Context<Self>) {
         self.merge.cancel();
         cx.notify();
@@ -149,6 +149,10 @@ impl Shell {
                         stop,
                     })
                 }
+                Effect::Ready { root, url, stop } => Box::new(move || Input::Readied {
+                    readied: ready_blocking(&root, &url, forges),
+                    stop,
+                }),
                 Effect::Merge {
                     root,
                     shown,

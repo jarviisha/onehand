@@ -2,6 +2,7 @@ use super::*;
 use crate::connector::fake::pull;
 use crate::connector::{Check, RemoteIssue, SyncListing};
 use crate::issues::Snapshot;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::Mutex;
 
 const URL: &str = "https://forge.test/o/r/pull/7";
@@ -27,6 +28,8 @@ struct Forge {
     says: Result<(), String>,
     then: Result<Option<PullRequest>, String>,
     asked: Mutex<Vec<(String, Way, String)>>,
+    /// How many reads after an act still show it a draft.
+    behind: AtomicUsize,
 }
 
 impl Connector for Forge {
@@ -46,7 +49,14 @@ impl Connector for Forge {
         unreachable!()
     }
     fn pull_request_at_blocking(&self, _: &Path, _: &str) -> Result<Option<PullRequest>, String> {
-        self.then.clone()
+        let less = |n: usize| n.checked_sub(1);
+        let behind = self.behind.try_update(SeqCst, SeqCst, less).is_ok();
+        self.then.clone().map(|found| {
+            found.map(|pull| PullRequest {
+                draft: pull.draft || behind,
+                ..pull
+            })
+        })
     }
     fn close_pull_blocking(&self, _: &Path, _: &str) -> Result<(), String> {
         self.says.clone()
@@ -66,8 +76,9 @@ impl Connector for Forge {
     ) -> Result<(), String> {
         unreachable!()
     }
-    fn mark_ready_blocking(&self, _: &Path, _: u64) -> Result<(), String> {
-        unreachable!()
+    fn mark_ready_blocking(&self, _: &Path, at: &str) -> Result<(), String> {
+        assert_eq!(at, URL);
+        self.says.clone()
     }
     fn issues_for_sync_blocking(
         &self,
@@ -111,6 +122,7 @@ fn what_came_of_a_merge_is_read_not_guessed() {
             says,
             then,
             asked: Mutex::default(),
+            behind: AtomicUsize::new(0),
         }));
         let came = merge_blocking(Path::new("/p"), &shown, Way::Squash, &[forge]);
         let asked = forge.asked.lock().unwrap().clone();
@@ -172,6 +184,12 @@ fn what_stands_in_its_way_refuses_and_what_it_lacks_warns() {
     lacking.queue = true;
     assert!(lacking.refuses().is_some());
 
+    lacking.pull.draft = true;
+    lacking.pull.conflicting = true;
+    let words = "It is a draft, 1 status check failed, 2 status checks still run, in conflict \
+                 with the branch it goes into, not approved: marking it ready asks its reviewers";
+    assert_eq!(lacking.warns().as_deref(), Some(words));
+
     let mut passed = merging();
     passed.queue = true;
     passed.ways.clear();
@@ -190,6 +208,7 @@ fn a_close_is_told_by_what_the_pull_request_is() {
             says,
             then: Ok(Some(pull(state, URL))),
             asked: Mutex::default(),
+            behind: AtomicUsize::new(0),
         }));
         close_blocking(Path::new("/p"), URL, &[forge])
     };
@@ -202,4 +221,31 @@ fn a_close_is_told_by_what_the_pull_request_is() {
         assert_eq!(said, Err("It was merged meanwhile".into()));
     }
     assert!(closed(Ok(()), PrState::Open).is_err(), "not closed yet");
+}
+
+/// Ready is what it is afterwards, whatever the forge answered.
+#[test]
+fn a_draft_is_ready_once_it_is_read_so() {
+    let readied = |says: Result<(), String>, then, behind| {
+        let forge: &'static Forge = Box::leak(Box::new(Forge {
+            says,
+            then,
+            asked: Mutex::default(),
+            behind: AtomicUsize::new(behind),
+        }));
+        ready_blocking(Path::new("/p"), URL, &[forge])
+    };
+    let at = |draft| {
+        Ok(Some(PullRequest {
+            draft,
+            ..pull(PrState::Open, URL)
+        }))
+    };
+    let no = || Err("no".to_string());
+    assert_eq!(readied(Ok(()), at(false), 0), Ok(()));
+    assert_eq!(readied(Ok(()), at(false), LOOKS), Ok(()), "looked at again");
+    assert_eq!(readied(no(), at(false), 0), Ok(()), "ready already");
+    assert_eq!(readied(no(), at(true), 0), no());
+    assert!(readied(Ok(()), at(true), 0).is_err(), "not ready yet");
+    assert!(readied(Ok(()), Err("no".into()), 0).is_err(), "not known");
 }

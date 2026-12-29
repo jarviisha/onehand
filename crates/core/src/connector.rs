@@ -218,8 +218,9 @@ pub trait Connector: Send + Sync + 'static {
         body: &str,
     ) -> Result<(), String>;
 
-    /// Take pull request `number` out of draft, so its reviewers are asked.
-    fn mark_ready_blocking(&self, root: &Path, number: u64) -> Result<(), String>;
+    /// Take the pull request `at` this number or address out of draft, so its
+    /// reviewers are asked.
+    fn mark_ready_blocking(&self, root: &Path, at: &str) -> Result<(), String>;
 
     /// The end of a failed check's log, for an agent repairing it.
     fn check_log_blocking(&self, _root: &Path, check: &Check) -> Result<String, String> {
@@ -311,6 +312,8 @@ pub mod fake {
         pub reads: std::sync::atomic::AtomicUsize,
         /// Why every such read fails, when it should.
         pub read_fails: Option<&'static str>,
+        /// Its pull requests are drafts, until one is marked ready.
+        pub drafts: std::sync::atomic::AtomicBool,
     }
 
     impl Fake {
@@ -326,6 +329,7 @@ pub mod fake {
             listed: None,
             reads: std::sync::atomic::AtomicUsize::new(0),
             read_fails: None,
+            drafts: std::sync::atomic::AtomicBool::new(false),
         };
 
         /// How many pull requests were read by branch so far. Only a
@@ -334,6 +338,13 @@ pub mod fake {
         /// a static two tests share counts both tests' reads.
         pub fn pull_request_reads(&self) -> usize {
             self.reads.load(std::sync::atomic::Ordering::SeqCst)
+        }
+
+        fn pull(&self, state: PrState, url: &str) -> PullRequest {
+            PullRequest {
+                draft: self.drafts.load(std::sync::atomic::Ordering::SeqCst),
+                ..pull(state, url)
+            }
         }
     }
 
@@ -397,12 +408,12 @@ pub mod fake {
             }
             let named = |url: &str| url == at || url.rsplit('/').next() == Some(at);
             let found = self.pulls.iter().find(|(_, _, url)| named(url));
-            Ok(found.map(|&(_, state, url)| pull(state, url)))
+            Ok(found.map(|&(_, state, url)| self.pull(state, url)))
         }
         fn merging_blocking(&self, _: &Path, url: &str) -> Result<Option<Merging>, String> {
             let found = self.pulls.iter().find(|(_, _, at)| *at == url);
             Ok(found.map(|&(from, state, url)| Merging {
-                pull: pull(state, url),
+                pull: self.pull(state, url),
                 from: from.to_string(),
                 into: "main".to_string(),
                 unapproved: false,
@@ -440,8 +451,10 @@ pub mod fake {
         ) -> Result<(), String> {
             unreachable!()
         }
-        fn mark_ready_blocking(&self, _: &Path, _: u64) -> Result<(), String> {
-            unreachable!()
+        fn mark_ready_blocking(&self, _: &Path, _: &str) -> Result<(), String> {
+            self.drafts
+                .store(false, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
         }
         /// Nothing on the far side: a sync moves nothing, and lands.
         fn issues_for_sync_blocking(
@@ -551,7 +564,7 @@ pub(crate) mod memory {
         ) -> Result<(), String> {
             unreachable!()
         }
-        fn mark_ready_blocking(&self, _: &Path, _: u64) -> Result<(), String> {
+        fn mark_ready_blocking(&self, _: &Path, _: &str) -> Result<(), String> {
             unreachable!()
         }
         /// Everything it holds as changed once `since` is given — more than a

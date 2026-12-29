@@ -153,8 +153,8 @@ impl Connector for GitHub {
         Ok(!names_repository(&origin_url(root)?, &works_on))
     }
 
-    fn mark_ready_blocking(&self, root: &Path, number: u64) -> Result<(), String> {
-        gh(root, &["pr", "ready", &number.to_string()]).map(drop)
+    fn mark_ready_blocking(&self, root: &Path, at: &str) -> Result<(), String> {
+        gh(root, &["pr", "ready", "--", at]).map(drop)
     }
 
     /// The log of an Actions job, its last lines only: the failure is at the

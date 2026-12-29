@@ -208,7 +208,10 @@ fn pull_request(
                             .min_w_0()
                             .flex_shrink_1()
                             .debug_selector(|| "push-updates".into())
-                            .label(format!("Updates #{number}, {title}"))
+                            .label(match draft.sends {
+                                true => format!("Updates #{number}, {title}"),
+                                false => format!("#{number}, {title}"),
+                            })
                             .tooltip(format!("Open #{number} on the forge: {title}"))
                             .on_click(move |_: &ClickEvent, _, cx: &mut App| cx.open_url(&url)),
                     )

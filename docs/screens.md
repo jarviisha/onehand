@@ -292,9 +292,9 @@ Code: `crates/app/src/settings.rs`, `crates/app/src/settings/`, `crates/app/src/
   holds loose work. `crates/core/src/project/in_place.rs`
 - *Push…*, in the branch chip's menu of a session that runs here, not a run's: the branch, its
   address, *Goes straight to <branch>* for the base branch, the commits that go (50, then how many
-  more) and how many files stay; on a forge *Updates #<n>, <title>*, or *Open a draft pull request
-  into <branch>*, off until ticked, its title and text begun from the commits. *Push*, *Stop*; a
-  toast says what landed. `crates/core/src/push.rs`
+  more) and how many files stay; on a forge *Updates #<n>, <title>* (*#<n>, <title>*
+  with nothing to push), or *Open a draft pull request into <branch>*, off until ticked, its title
+  and text begun from the commits. *Push*, *Stop*; a toast says what landed. `crates/core/src/push.rs`
 - *Pull*, under it: what `origin` added to the branch, brought here, and *Stop pulling* while `origin`
   is asked. A toast says how it went, or why not. `crates/core/src/pull.rs`
 - Agents: the first row is *Default*; then each installed built-in with no entry and *Add agent…*.
