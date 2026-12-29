@@ -20,7 +20,7 @@ struct Composer(TextArea);
 
 impl Render for Composer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().size(px(800.)).child(text_area(&self.0, cx).w_full())
+        div().size(px(800.)).child(text_area(&self.0, cx))
     }
 }
 

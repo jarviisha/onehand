@@ -487,7 +487,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - Then: `ring`, inside the control's edge, only while the keyboard was the last thing used.
 - Unless: a field and the input surface show focus by the caret alone, their `border_strong` edge
   unchanged; a list whose arrow keys move the selection draws no ring ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
-- Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `the_ring_stays_inside_the_button`; look.
+- Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `its_ring_is_whole_when_cut`; look.
 
 #### T-25 At most one primary in a view
 

@@ -137,7 +137,7 @@ pub(crate) fn file_bar(
         });
         let trigger =
             onehand_ui::tab_select("editor-file-select", file.label.clone().into(), hint, cx)
-                .min_w_0()
+                .gives_way()
                 // The dirty dot, not a modified-name convention: the label
                 // truncates, and a marker inside it would go first.
                 .when(file.dirty, |select| select.child(dirty_dot(cx)));

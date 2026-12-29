@@ -247,7 +247,7 @@ pub(super) fn form_view(
                 div()
                     .flex_1()
                     .min_h_0()
-                    .child(text_area(&form.body, cx).h_full()),
+                    .child(text_area(&form.body, cx).fills()),
                 cx,
             )
             .flex_1()

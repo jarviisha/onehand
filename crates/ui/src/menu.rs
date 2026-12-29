@@ -232,12 +232,6 @@ impl MenuBelow {
         Self(self.0.corner(anchor))
     }
 
-    /// How the box holding the trigger is laid out by its parent: a trigger
-    /// that fills its slot or gives way takes `flex_1` or `min_w_0` here.
-    pub fn trigger_style(self, style: gpui::StyleRefinement) -> Self {
-        Self(self.0.button_style(style))
-    }
-
     /// What opening or closing it runs, with whether it is now open.
     pub fn on_open_change(self, changed: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         Self(self.0.on_open_change(changed))
@@ -283,12 +277,6 @@ impl gpui::Styled for Popup {
 impl gpui::RenderOnce for Popup {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         self.0
-    }
-}
-
-impl gpui::Styled for MenuBelow {
-    fn style(&mut self) -> &mut gpui::StyleRefinement {
-        gpui::Styled::style(&mut self.0)
     }
 }
 
@@ -683,9 +671,8 @@ impl MenuEntry {
 /// It must also differ from the trigger's own id, since the popover wraps the
 /// trigger and two nested elements under one id collide.
 ///
-/// The trigger is a button; one that has to fill its slot gets `flex_1` or
-/// `w_full` through the popover's `trigger_style`, which styles the wrapper
-/// its parent lays out.
+/// The trigger is a button, and its box takes the button's own room: it gives
+/// way, or fills its row, where the button does.
 pub fn menu_below(
     id: impl Into<ElementId>,
     trigger: crate::Action,
@@ -764,15 +751,14 @@ pub fn split_action(
         .h_flex()
         .items_center()
         .flex_none()
-        .child(main.rounded_tr_none().rounded_br_none())
+        .child(main.styled(|style| style.rounded_tr_none().rounded_br_none()))
         .child(
             div().h_flex().border_l_1().border_color(surface).child(
                 menu_below(
                     id,
                     caret
                         .dropdown_caret(false)
-                        .rounded_tl_none()
-                        .rounded_bl_none(),
+                        .styled(|style| style.rounded_tl_none().rounded_bl_none()),
                     build,
                 )
                 .anchor(anchor),

@@ -426,6 +426,48 @@ mod tests {
         }
     }
 
+    /// Every button's words read on its own fill, at rest, pointed at,
+    /// pressed and held, on the page, in a dialog and in a bar. The danger
+    /// tint included; words in a status's own ink are held to the floor every
+    /// status word is. Held, its fill is told from the one at rest.
+    #[test]
+    fn every_buttons_words_read_on_its_fill() {
+        use crate::button::{Held, Variant};
+        for (name, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
+            let p = installed(mode);
+            for (variant, floor) in [
+                (Variant::Primary, AA),
+                (Variant::Secondary, AA),
+                (Variant::Ghost, AA),
+                (Variant::QuietMuted, 4.),
+                (Variant::Danger, AA),
+                (Variant::Removes, HUE_INK),
+                (Variant::QuietWarning, HUE_INK),
+            ] {
+                let fill = |step: crate::button::Step| over(step.bg, p.background);
+                let apart = contrast(
+                    fill(variant.rest(&p)),
+                    fill(variant.held(Held::Selected, &p)),
+                );
+                assert!(
+                    apart >= 1.1,
+                    "{name}: {variant:?} held is {apart:.2} from rest"
+                );
+                for (state, step) in [
+                    ("rest", variant.rest(&p)),
+                    ("hover", variant.hovered(&p)),
+                    ("pressed", variant.pressed(&p)),
+                    ("held", variant.held(Held::Selected, &p)),
+                ] {
+                    for under in [p.background, p.popover, p.window] {
+                        let ratio = contrast(step.fg, over(step.bg, under));
+                        assert!(ratio >= floor, "{name}: {variant:?} {state} is {ratio:.2}");
+                    }
+                }
+            }
+        }
+    }
+
     /// Each region is told from its neighbour by its own fill, and the dark
     /// page, the deepest of them, is a charcoal rather than a black.
     #[test]

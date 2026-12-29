@@ -210,7 +210,6 @@ impl ChatPane {
                     false => "Plan is off. Press to have the agent plan before it changes anything",
                 })
                 .debug_selector(|| "page-plan".into())
-                .flex_none()
                 .on_click(move |_, _, cx: &mut App| {
                     let _ = pane.update(cx, |pane: &mut Self, cx| pane.set_page_plan(!on, cx));
                 })
@@ -304,13 +303,19 @@ impl ChatPane {
                 menu
             },
         )
-        // At the strip's end, on whichever line it stands when the strip
-        // wraps; its menu opens from its right edge, so it stays over the
-        // page rather than running past the pane.
+        // Its menu opens from its right edge, so it stays over the page rather
+        // than running past the pane.
         .anchor(gpui::Anchor::TopRight)
-        .trigger_style(gpui::StyleRefinement::default().min_w_0().ml_auto())
         .into_any_element();
-        Some(chip)
+        // At the strip's end, on whichever line it stands when the strip wraps.
+        Some(
+            div()
+                .flex()
+                .min_w_0()
+                .ml_auto()
+                .child(chip)
+                .into_any_element(),
+        )
     }
 }
 

@@ -18,7 +18,7 @@ use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::TallLabel as _;
+use onehand_ui::Tall as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{action, card_box, middle_ink, status_ink, tab_chip};
 use priority::{priority, priority_icon, priority_name};
@@ -369,9 +369,9 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
     match (issue.reference(), &issue.link()) {
         (Some(_), Some(link)) => action("issue-reference")
             .link()
-            .flex_none()
-            .font_family(mono)
-            .tall_label(named)
+            .tall()
+            .accessibility_label(named.clone())
+            .child(div().font_family(mono).child(named))
             .tooltip(format!("Open on {}", link.connector))
             .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                 view.with_url(number, |url, cx| cx.open_url(&url), cx)
@@ -441,16 +441,19 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
                         )
                         .child(div().flex_1().min_w_0().child(text))
                         .children(session.map(|session| {
-                            action(("issue-history-session", i))
-                                .link()
-                                .flex_none()
-                                // On the line of the words before it.
-                                .line_height(gpui::phi())
-                                .tall_label("Open session")
-                                .tooltip("Show the conversation that took this issue up")
-                                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-                                    view.open_session(session.clone(), window, cx)
-                                }))
+                            // Held on the line of the words before it, which
+                            // stand in a taller one.
+                            div().flex_none().py_0p5().child(
+                                action(("issue-history-session", i))
+                                    .link()
+                                    .label("Open session")
+                                    .tooltip("Show the conversation that took this issue up")
+                                    .on_click(cx.listener(
+                                        move |view, _: &ClickEvent, window, cx| {
+                                            view.open_session(session.clone(), window, cx)
+                                        },
+                                    )),
+                            )
                         }))
                 }),
         )
@@ -591,11 +594,14 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
                         .enumerate()
                         .map(|(i, path)| {
                             let open = path.clone();
-                            onehand_ui::path_link(("issue-file", i), path, cx)
-                                .self_start()
-                                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-                                    view.open_path(&open, window, cx)
-                                }))
+                            // In a row of its own, so only its words answer.
+                            div().h_flex().child(
+                                onehand_ui::path_link(("issue-file", i), path, cx).on_click(
+                                    cx.listener(move |view, _: &ClickEvent, window, cx| {
+                                        view.open_path(&open, window, cx)
+                                    }),
+                                ),
+                            )
                         }),
                 ),
             )

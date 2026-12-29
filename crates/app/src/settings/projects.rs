@@ -219,7 +219,7 @@ fn build_hosts(handle: &Entity<Shell>, root: &Path, builds: &[BuildHost], cx: &A
                     .child(
                         crate::controls::action(("remove-build-host", idx))
                             .short()
-                            .removes(cx)
+                            .removes()
                             .label("Remove…")
                             .on_click(move |_, window, cx| {
                                 remove.update(cx, |shell, cx| {

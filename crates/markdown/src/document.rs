@@ -327,7 +327,6 @@ pub(crate) fn reader(
                     onehand_ui::action("markdown-edit")
                         .short()
                         .quiet(cx)
-                        .flex_none()
                         .label("Edit source")
                         .tooltip("Open this file in the editor")
                         .on_click(on_edit)

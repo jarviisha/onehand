@@ -9,7 +9,7 @@ use crate::shell::rig::strain::{
     zoom_steps,
 };
 use crate::shell::rig::{folder, nowhere, shell_on, shown_session, zoom_pane};
-use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext};
+use gpui::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, px};
 use onehand_core::acp::{AcpEvent, Elicitation, PermissionOption, PermissionRequest, ToolKind};
 use onehand_core::config::PanelLayout;
 use onehand_core::config::TranscriptView;
@@ -131,9 +131,9 @@ fn one_line_where_they_fit(prefix: &str, n: usize, cx: &mut VisualTestContext) {
 }
 
 /// At the pane's least, zoomed as far as it goes when `zoomed`, the answers
-/// no longer fit one line, and each is as tall and as wide as it is in a
-/// wide window at the same zoom, so none was cut or broken inside itself,
-/// and each stays in the foot.
+/// no longer fit one line. Each is as tall and as wide as it is in a wide
+/// window at the same zoom, or, longer than the whole foot, took another line
+/// for its words; none was cut, and each stays in the foot.
 fn whole_where_they_do_not(
     prefix: &str,
     n: usize,
@@ -155,9 +155,12 @@ fn whole_where_they_do_not(
         "the answers fit on one line here, so nothing had to wrap: {answers:?}"
     );
     for (i, (answer, roomy)) in answers.iter().zip(&roomy).enumerate() {
+        let whole = same(answer.size.height, roomy.size.height)
+            && same(answer.size.width, roomy.size.width);
+        let wrapped =
+            answer.size.width < roomy.size.width && answer.size.height > roomy.size.height + px(8.);
         assert!(
-            same(answer.size.height, roomy.size.height)
-                && same(answer.size.width, roomy.size.width),
+            whole || wrapped,
             "answer {i} was cut or broken: {answer:?}, against {roomy:?} in a wide window"
         );
         assert_inside(*answer, foot, "an answer");

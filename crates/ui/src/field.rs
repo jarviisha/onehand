@@ -121,7 +121,7 @@ pub(crate) fn field_fill(theme: &crate::Palette) -> gpui::Hsla {
 
 /// A disabled field's fill, for a [`text_area`], which a caller locks by its
 /// fill.
-pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
+pub(crate) fn disabled_field_fill(cx: &App) -> gpui::Hsla {
     cx.palette()
         .border_strong
         .mix_oklab(cx.palette().transparent, 0.8)

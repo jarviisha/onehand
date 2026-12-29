@@ -174,7 +174,6 @@ impl IssuesView {
             .when(offer, |actions| actions.child(self.choose_button(cx)))
             .child(
                 action("issues-page-refresh")
-                    .flex_none()
                     .short_icon()
                     .quiet_icon(false, cx)
                     .icon(onehand_ui::glyph(Icon::RefreshCw))

@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Rems, Styled a
 use onehand_ui::tokens::PAGE_WIDE;
 use onehand_ui::{
     Action, Icon, Layout as _, Locked as _, Quiet as _, Refuses as _, Short as _, ShortIcon as _,
-    Tall as _, TallLabel as _, TextArea, TextBox, action, glyph, meta_line, text_area, text_input,
+    Tall as _, TextArea, TextBox, action, glyph, meta_line, picker_row, text_area, text_input,
 };
 
 /// The column a role's name stands in, and the one a state's cell does.
@@ -17,24 +17,30 @@ const CELL_W: Rems = rems(5.);
 /// A box too narrow for the words in it.
 const TIGHT_W: Rems = rems(6.);
 
+/// How wide the list of picker rows stands.
+const PICKER_W: Rems = rems(18.);
+
 /// What a row of the grid shows, and how it is asked for.
 type Role = (&'static str, fn(Action, &App) -> Action);
 
-const ROLES: [Role; 7] = [
+const ROLES: [Role; 9] = [
     ("primary", |button, _| button.primary()),
     ("secondary", |button, _| button.secondary()),
-    ("removes", |button, cx| button.removes(cx)),
+    ("removes", |button, _| button.removes()),
     ("danger", |button, _| button.danger()),
     ("quiet", |button, cx| button.quiet(cx)),
+    ("quiet_muted", |button, _| button.quiet_muted()),
+    ("quiet_warning", |button, _| button.quiet_warning()),
     ("link", |button, _| button.link()),
     ("words_only", |button, _| button.words_only()),
 ];
 
 /// The states across the grid, in the order a control meets them.
-const STATES: [&str; 7] = [
+const STATES: [&str; 8] = [
     "Rest",
     "Icon",
     "Selected",
+    "Open",
     "Refused",
     "Busy",
     "Busy, icon",
@@ -45,14 +51,18 @@ fn cell(role: Role, state: &'static str, cx: &App) -> AnyElement {
     let (name, wear) = role;
     let button = action(gpui::SharedString::from(format!("roles-{name}-{state}")));
     let button = match state {
-        "Tall" => button.tall().tall_label("Merge"),
+        "Tall" => button.tall().label("Merge"),
         _ => button.short().label("Merge"),
     };
     let button = wear(button, cx)
         .when(state.ends_with("con"), |button| {
             button.icon(glyph(Icon::Folder))
         })
-        .selected(state == "Selected")
+        .map(|button| match state {
+            "Selected" => button.selected(true),
+            "Open" => button.opened(true),
+            _ => button,
+        })
         .loading(state.starts_with("Busy"))
         .refuses((state == "Refused").then_some("Not while it runs"));
     div()
@@ -108,14 +118,54 @@ fn tight(cx: &App) -> AnyElement {
                 action("roles-tight")
                     .short()
                     .secondary()
-                    .min_w_0()
-                    .flex_shrink_1()
+                    .gives_way()
                     .icon(glyph(Icon::Folder))
                     .label(unbroken()),
             ),
             cx,
         ))
         .into_any_element()
+}
+
+/// The rows of a list picked from: the row its keys are on, the value in
+/// force, both at once, refused, and an answer whose words wrap.
+fn picker(cx: &App) -> AnyElement {
+    let words = |words: &'static str| div().flex_1().min_w_0().truncate().child(words);
+    let row = |id: &'static str, highlighted: bool| picker_row(id, highlighted, cx);
+    let list = div()
+        .w(PICKER_W)
+        .v_flex()
+        .p_1()
+        .child(row("roles-picker-rest", false).child(words("At rest")))
+        .child(row("roles-picker-keys", true).child(words("Under the list's keys")))
+        .child(
+            row("roles-picker-value", false)
+                .selected(true)
+                .child(words("The value in force")),
+        )
+        .child(
+            row("roles-picker-both", true)
+                .selected(true)
+                .child(words("Both, as a list opens")),
+        )
+        .child(
+            row("roles-picker-refused", false)
+                .child(words("Refused"))
+                .refuses(Some("Not while it runs")),
+        )
+        .child(
+            row("roles-picker-answer", false)
+                .choice(true)
+                .selected(true)
+                .wraps()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child("An answer the app did not write, in as many lines as it needs"),
+                ),
+        );
+    framed(list, cx)
 }
 
 /// A field over an area, `locked` or open: whether their words, insets and
@@ -150,6 +200,12 @@ pub(crate) fn roles(cx: &App) -> AnyElement {
                 "quiet_icon",
                 "With no words, and with no room for them",
                 tight(cx),
+                cx,
+            ))
+            .child(section(
+                "picker_row",
+                "The row under the keys and the value in force are two marks; Tab shows a third",
+                picker(cx),
                 cx,
             )),
         cx,

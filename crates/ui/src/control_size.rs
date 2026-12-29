@@ -1,25 +1,21 @@
 //! The sizes a control takes, each the role it serves.
 //!
-//! What each size measures, in pixels at the 16px base: a button as
-//! [`Action`] draws it, on its extra-small, small and medium steps; a field
-//! at the figures gpui-component 0.8.0 gave it (its `sizing.rs`, `input`).
-//! **px** marks a size held in pixels, which per-panel zoom does not scale;
-//! everything else is in rems.
+//! What each size measures, in pixels at the 16px base. **px** marks a size
+//! held in pixels, which per-panel zoom does not scale; everything else is in
+//! rems.
 //!
-//! | Size | Button: height / words / icon / icon–label gap / inset | Input: height / words / inset | Icon alone |
+//! | Size | Button: height / words / icon / inset | Field: height / words / inset | Icon alone |
 //! |---|---|---|---|
-//! | `.xsmall()`: an icon-only button inside a small object only | 20 / 12 / 12 / 4 / 4 | 20 / 12 / 4 **px** | 12 |
-//! | `.short()`: a button the extra-small step, a field gpui-component 0.8.0's small | 24 / 12 / 12 / 4 / 8 | 24 / 13 / 8 **px** | 14 |
-//! | `.short_icon()`: an icon-only button beside `.short()`, the small step held square | 24 / – / 14 / – / 0 | – | 14 |
-//! | `.short_icon()` in a tree row, held there by `tree_close` | 16 / – / 14 / – / 0 | – | 14 |
-//! | `.tall()`: the small step, held taller | 28 / 13 / 14 / 4 / 12 | 28 / 13 / 8 **px** | 16 |
+//! | `.on_plate()`: an icon inside a small object only | 20 / – / 12 / 0 | – | 12 |
+//! | `.short()`, the size a control starts at | 24 / 12 / 12 / 8 | 24 / 13 / 8 **px** | 14 |
+//! | `.short_icon()`: an icon alone beside `.short()` | 24 / – / 14 / 0 | – | 14 |
+//! | `.short_icon()` in a tree row, held there by `tree_close` | 16 / – / 14 / 0 | – | 14 |
+//! | `.tall()` | 28 / 13 / 14 / 12 | 28 / 13 / 8 **px** | 16 |
 //!
-//! Their words, icons and insets are the step's, but for a tall button's
-//! words: the small step letters a label at 14 on a box a size on the
-//! button does not reach, so they go in through [`TallLabel`]. A field of
-//! several lines, [`crate::AreaField`], takes no size: its text sits at the
-//! default's inset, 10 **px**, so it starts 2px inside a `.short()` field's
-//! above it.
+//! 4 parts an icon, the words and a caret. A link asked for no size stands in
+//! a line of text and takes the short words and no box. A field of several
+//! lines, [`crate::AreaField`], takes no size: its words and its inset are a
+//! field's, so the two read down one edge.
 //!
 //! Components that keep geometry of their own, centred in their row rather
 //! than sized to it:
@@ -32,35 +28,29 @@
 //! | `KeyCap` | words 12, inset 4 × 2 |
 
 use crate::Action;
+use crate::button::Size;
 use crate::tokens;
-use gpui::{ParentElement as _, SharedString, Styled as _, div};
 
 /// A page form's control, [`tokens::FIELD_H`] high: a page's form, a
-/// dialog's footer. Built on the button's small step; a button's words go
-/// in through [`TallLabel`], at the chrome size, so a button and the row
-/// beside it letter alike.
+/// dialog's footer.
 pub trait Tall {
-    /// The medium size at [`tokens::FIELD_H`].
+    /// At [`tokens::FIELD_H`].
     fn tall(self) -> Self;
 }
 
 impl Tall for Action {
     fn tall(self) -> Self {
-        // `min_w` rather than `w`, so an icon alone stays square and a label
-        // keeps its own width.
-        self.small_step()
-            .h(tokens::FIELD_H)
-            .min_w(tokens::FIELD_H)
-            .px_3()
+        self.sized(Size::Tall)
     }
 }
 
-/// An icon alone at [`Tall`]'s height: square at [`tokens::FIELD_H`], with
-/// no padding of its own.
-///
-/// Not [`Tall`] on an icon: a button sizes an icon alone by a box of its
-/// own, and `Tall`'s padding, meant for words, taken inside that box left
-/// the icon a few pixels wide.
+impl Tall for crate::Field {
+    fn tall(self) -> Self {
+        self.high(tokens::FIELD_H)
+    }
+}
+
+/// An icon alone at [`Tall`]'s height: square at [`tokens::FIELD_H`].
 pub trait TallIcon {
     /// Square at [`tokens::FIELD_H`].
     fn tall_icon(self) -> Self;
@@ -68,17 +58,12 @@ pub trait TallIcon {
 
 impl TallIcon for Action {
     fn tall_icon(self) -> Self {
-        self.size(tokens::FIELD_H).px_0()
+        self.sized(Size::TallIcon)
     }
 }
 
-/// An icon alone beside [`Short`]: square at [`tokens::CONTROL_H`], its
-/// icon at the small step's size.
-///
-/// A small-step icon button is a box of its own a step taller than
-/// `CONTROL_H`, so beside a worded `short` peer it stood two pixels over it;
-/// and `Short` on an icon gave it the extra-small icon, which a chevron reads
-/// as a tick at, and padding meant for words that cut the icon's sides off.
+/// An icon alone beside [`Short`]: square at [`tokens::CONTROL_H`], its icon
+/// a step over the one beside words, where nothing else says what it is.
 pub trait ShortIcon {
     /// Square at [`tokens::CONTROL_H`].
     fn short_icon(self) -> Self;
@@ -86,66 +71,26 @@ pub trait ShortIcon {
 
 impl ShortIcon for Action {
     fn short_icon(self) -> Self {
-        self.small_step().size(tokens::CONTROL_H).px_0()
-    }
-}
-
-/// A [`Tall`] button's words, at the chrome size: what `label` is for a
-/// shorter button.
-///
-/// A button letters its label on a box of its own at its size's
-/// step, which a size set on the button does not reach, so a tall button
-/// labelled that way spoke a step over the fields beside it. Its
-/// words go in as a child lettered here instead, and name it to a screen
-/// reader as a label would.
-pub trait TallLabel {
-    /// `label` as the button's words, at [`tokens::CHROME_TEXT`].
-    fn tall_label(self, label: impl Into<SharedString>) -> Self;
-}
-
-impl TallLabel for Action {
-    fn tall_label(self, label: impl Into<SharedString>) -> Self {
-        let label = label.into();
-        // Cut as the button cuts its own label.
-        self.accessibility_label(label.clone()).child(
-            div()
-                .min_w_0()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(tokens::CHROME_TEXT)
-                .child(label),
-        )
-    }
-}
-
-impl Tall for crate::Field {
-    fn tall(self) -> Self {
-        gpui::Styled::h(self.small(), tokens::FIELD_H).text_size(tokens::CHROME_TEXT)
+        self.sized(Size::ShortIcon)
     }
 }
 
 /// A control in dense chrome: a page's head and filter bar, a strip, a row,
-/// a toolbar, the composer. [`tokens::CONTROL_H`] high, on the button's
-/// extra-small words, icon and padding.
+/// a toolbar, the composer. [`tokens::CONTROL_H`] high.
 pub trait Short {
-    /// The small size.
+    /// At [`tokens::CONTROL_H`].
     fn short(self) -> Self;
 }
 
 impl Short for Action {
     fn short(self) -> Self {
-        // `min_w` rather than `w`, so an icon alone stays square and a label
-        // keeps its own width.
-        self.xsmall_step()
-            .h(tokens::CONTROL_H)
-            .min_w(tokens::CONTROL_H)
-            .px_2()
+        self.sized(Size::Short)
     }
 }
 
 impl Short for crate::Field {
     fn short(self) -> Self {
-        gpui::Styled::h(self.small(), tokens::CONTROL_H).text_size(tokens::CHROME_TEXT)
+        self.high(tokens::CONTROL_H)
     }
 }
 
@@ -166,14 +111,6 @@ impl ControlSize {
         match self {
             Self::Short => tokens::CONTROL_H,
             Self::Tall => tokens::FIELD_H,
-        }
-    }
-
-    /// `label` as `button`'s words, at the size this role letters them.
-    pub(crate) fn label(self, button: Action, label: impl Into<SharedString>) -> Action {
-        match self {
-            Self::Short => button.label(label),
-            Self::Tall => button.tall_label(label),
         }
     }
 

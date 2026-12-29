@@ -173,7 +173,6 @@ impl ChangesView {
             action(SharedString::from(format!("changes-copy-{path}")))
                 .quiet_icon(false, cx)
                 .short_icon()
-                .flex_none()
                 .icon(Icon::Copy)
                 .named(match fresh {
                     true => "Copy the file's text",

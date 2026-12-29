@@ -65,7 +65,7 @@ pub(super) fn routed_commands(
                     .child(
                         crate::controls::action(("remove-route", idx))
                             .short()
-                            .removes(cx)
+                            .removes()
                             .label("Remove…")
                             .on_click(move |_, window, cx| {
                                 remove.update(cx, |shell, cx| {

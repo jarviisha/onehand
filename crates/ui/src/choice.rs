@@ -7,7 +7,7 @@ use crate::Paint as _;
 use crate::palette::Mix as _;
 use crate::{ControlSize, Quiet as _, action, control_fill};
 use gpui::{
-    AnyElement, App, BoxShadow, Div, ElementId, Hsla, InteractiveElement as _, IntoElement,
+    AnyElement, App, BoxShadow, ElementId, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Rems, SharedString, Styled as _, Window, div, point, px, rems,
 };
 use std::rc::Rc;
@@ -25,7 +25,7 @@ pub fn picker(
     size: ControlSize,
     cx: &App,
 ) -> Action {
-    let button = size.label(action(id), label).dropdown_caret(true);
+    let button = action(id).label(label).dropdown_caret(true);
     size.on(match set {
         true => button.secondary(),
         false => unset(button, cx.palette().muted_foreground, cx),
@@ -40,7 +40,7 @@ pub fn warned_picker(
     size: ControlSize,
     cx: &App,
 ) -> Action {
-    let button = size.label(action(id), label).dropdown_caret(true);
+    let button = action(id).label(label).dropdown_caret(true);
     size.on(unset(button, crate::status_ink(cx).warning, cx))
 }
 
@@ -70,7 +70,7 @@ pub fn choice(
     size: ControlSize,
     cx: &App,
 ) -> Action {
-    size.on(size.label(action(id).quiet(cx), label).selected(on))
+    size.on(action(id).quiet(cx).label(label).selected(on))
 }
 
 /// One choice inside a track, a [`switch`]'s or a [`choice_track`]'s: chosen,
@@ -90,30 +90,58 @@ pub fn segment(
     cx: &App,
 ) -> Action {
     let theme = cx.palette();
+    let ink = match on {
+        true => theme.foreground,
+        false => theme.muted_foreground,
+    };
+    inked_segment((id.into(), label.into()), on, ink, size, cx)
+}
+
+/// A [`segment`] whose choice needs the person (a value no longer offered): the
+/// same, in the warning ink.
+pub fn warned_segment(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    on: bool,
+    size: ControlSize,
+    cx: &App,
+) -> Action {
+    let ink = crate::status_ink(cx).warning;
+    inked_segment((id.into(), label.into()), on, ink, size, cx)
+}
+
+fn inked_segment(
+    (id, label): (ElementId, SharedString),
+    on: bool,
+    ink: Hsla,
+    size: ControlSize,
+    cx: &App,
+) -> Action {
+    let theme = cx.palette();
     let fills = segment_fills(&theme);
-    let button = size.label(action(id), label).selected(on);
+    let button = action(id).label(label).selected(on);
     let button = size.on(match on {
         true => button
             .custom_step(
                 crate::button::Colors::new(cx)
                     .color(fills.pick)
-                    .foreground(theme.foreground)
+                    .foreground(ink)
                     .hover(fills.pick)
                     .active(fills.pick),
             )
-            .shadow(segment_lift(cx)),
+            .styled(|style| style.shadow(segment_lift(cx))),
         false => {
             let step = fills.track.mix_oklab(fills.pick, 0.5);
             button.custom_step(
                 crate::button::Colors::new(cx)
-                    .foreground(theme.muted_foreground)
+                    .foreground(ink)
                     .hover(step)
                     .active(step),
             )
         }
     });
     // The track stands at the role's height; a segment fills it less its inset.
-    button.h(rems(size.height().0 - 2. * SEGMENT_INSET.0))
+    button.styled(|style| style.h(rems(size.height().0 - 2. * SEGMENT_INSET.0)))
 }
 
 /// How far a track holds its segments in from its rim: enough that the pick
@@ -211,8 +239,10 @@ pub fn switch(
         .children(labels.iter().enumerate().map(|(i, label)| {
             let pick = pick.clone();
             segment((id, i), label.clone(), i == active, size, cx)
-                .flex_1()
-                .min_w_0()
+                // An even share, and never under its words while the track has
+                // room for all of them.
+                .gives_way()
+                .styled(|style| style.flex_grow(1.))
                 .on_click(move |_, window, cx| pick(&i, window, cx))
         }))
         .into_any_element()
@@ -220,7 +250,7 @@ pub fn switch(
 
 /// `switch`, a [`switch`], locked while `locked` holds: its choice stands and
 /// none is picked, as what it chose is being done.
-pub fn locked_switch(switch: AnyElement, locked: bool) -> Div {
+pub fn locked_switch(switch: AnyElement, locked: bool) -> impl IntoElement {
     let cover = locked.then(|| {
         // Over it, so neither the pointer nor a press reaches a choice.
         div().absolute().inset_0().occlude().cursor_not_allowed()
@@ -239,7 +269,7 @@ pub fn locked_switch(switch: AnyElement, locked: bool) -> Div {
 /// apart as boxes rather than running into one paragraph. The track holds
 /// its choices and no more: run on past the last, it is an empty stretch
 /// that reads as room for one still to come.
-pub fn choice_track(choices: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> Div {
+pub fn choice_track(choices: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> AnyElement {
     div()
         .h_flex()
         .flex_wrap()
@@ -250,6 +280,7 @@ pub fn choice_track(choices: impl IntoIterator<Item = impl IntoElement>, cx: &Ap
         .p(SEGMENT_INSET)
         .gap_0p5()
         .children(choices)
+        .into_any_element()
 }
 
 #[cfg(test)]

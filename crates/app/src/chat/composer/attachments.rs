@@ -372,7 +372,6 @@ impl Composer {
                         crate::controls::action("all-attachments")
                             .quiet(cx)
                             .short()
-                            .flex_none()
                             .label(format!("Show all {}", self.attachments.len()))
                             .tooltip("Review or remove staged attachments")
                             .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
@@ -456,8 +455,7 @@ impl Composer {
                             .child(remove);
                         match path {
                             Some(path) => {
-                                super::rows::popup_row(("open-managed-attachment", i), false, cx)
-                                    .h(ROW_H)
+                                onehand_ui::picker_row(("open-managed-attachment", i), false, cx)
                                     .child(row)
                                     .tooltip("Open this file in the Workbench")
                                     .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
@@ -527,14 +525,7 @@ fn openable(attachment: &StagedAttachment) -> Option<std::path::PathBuf> {
 /// Quiet rather than the filled trigger a picker takes elsewhere: a filled
 /// chip for each setting would crowd the field they sit under.
 pub(in crate::chat) fn chip(id: impl Into<gpui::ElementId>, open: bool, cx: &App) -> Action {
-    crate::controls::action(id)
-        .quiet(cx)
-        .short()
-        .selected(open)
-        .h_flex()
-        .items_center()
-        .gap_1()
-        .flex_none()
+    crate::controls::action(id).quiet(cx).short().opened(open)
 }
 
 #[cfg(test)]

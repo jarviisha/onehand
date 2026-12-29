@@ -629,7 +629,6 @@ impl ChatPane {
                                 crate::controls::action("to-bottom")
                                     .quiet_icon(false, cx)
                                     .short_icon()
-                                    .rounded(cx.palette().radius)
                                     .icon(onehand_ui::glyph(Icon::ChevronDown))
                                     .named("Jump to the latest activity")
                                     .on_click(cx.listener(|pane: &mut Self, _, _, cx| {

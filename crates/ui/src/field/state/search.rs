@@ -386,12 +386,7 @@ impl FieldState {
             .min_w_0()
             .overflow_hidden()
             .relative()
-            .child(
-                search_input(&TextBox(search.query.clone()), cx)
-                    .small()
-                    .end(case)
-                    .w_full(),
-            )
+            .child(search_input(&TextBox(search.query.clone()), cx).end(case))
             .child(
                 canvas(
                     // The box under it draws at this width from the next
@@ -407,10 +402,7 @@ impl FieldState {
                 .size_full(),
             );
         let icon = |id: &'static str, icon: Icon, name: &'static str| {
-            action(id)
-                .icon(Glyph::from(icon))
-                .short_icon()
-                .tooltip(name)
+            action(id).icon(Glyph::from(icon)).short_icon().named(name)
         };
         let first = div()
             .h_flex()
@@ -453,9 +445,10 @@ impl FieldState {
                 .w_full()
                 .gap_2()
                 .child(
-                    text_input(&TextBox(search.with.clone()), cx)
-                        .small()
-                        .w(search.width.get().max(px(0.))),
+                    div()
+                        .flex_none()
+                        .w(search.width.get().max(px(0.)))
+                        .child(text_input(&TextBox(search.with.clone()), cx)),
                 )
                 .child(
                     action("replace-one")

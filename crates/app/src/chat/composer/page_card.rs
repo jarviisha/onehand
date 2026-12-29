@@ -159,8 +159,7 @@ impl Composer {
                     ))
                     .child(
                         text_area(&self.state, cx)
-                            .bg(cx.palette().transparent)
-                            .border_0()
+                            .unframed()
                             .locked(locked)
                             .on_paste({
                                 let composer = cx.entity().downgrade();

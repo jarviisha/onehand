@@ -297,9 +297,8 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
             .pointer_only()
             .debug_selector(move || format!("toast-way-out-{id}"))
             .secondary()
-            .small_step()
             .label(then)
-            .mr(WAY_OUT_RIGHT)
+            .styled(|style| style.mr(WAY_OUT_RIGHT))
             .on_click(move |_, window, cx| {
                 press(window, cx);
                 _ = toasts.update(cx, |toasts, cx| toasts.dismiss(id, window, cx));
@@ -355,7 +354,7 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
                         .pointer_only()
                         .debug_selector(move || format!("toast-close-{id}"))
                         .quiet(cx)
-                        .xsmall_step()
+                        .on_plate()
                         .icon(crate::glyph(crate::Icon::Close))
                         .named("Close")
                         .on_click(cx.listener(move |toasts, _, window, cx| {

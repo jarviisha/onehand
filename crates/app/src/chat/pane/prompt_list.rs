@@ -390,9 +390,9 @@ impl ChatPane {
         row_h: Pixels,
         cx: &Context<Self>,
     ) -> gpui::AnyElement {
-        crate::chat::composer::popup_row("prompts-older", on, cx)
+        onehand_ui::picker_row("prompts-older", on, cx)
             .debug_selector(|| "prompts-older".into())
-            .h(row_h)
+            .height(row_h)
             .child(
                 div()
                     .min_w_0()
@@ -425,9 +425,9 @@ impl ChatPane {
         };
         let sent = user.sent_said(onehand_core::Now::read().secs, &chrono::Local);
         let row =
-            crate::chat::composer::popup_row(("prompt-row", ix), on, cx)
+            onehand_ui::picker_row(("prompt-row", ix), on, cx)
                 .debug_selector(move || format!("prompt-row-{ix}"))
-                .h(row_h)
+                .height(row_h)
                 .tooltip(super::marks::said(chat, prompt))
                 .child(
                     div()

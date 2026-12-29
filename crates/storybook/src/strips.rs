@@ -9,12 +9,10 @@ use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
     Styled as _, div,
 };
-use onehand_ui::tokens::CHROME_TEXT;
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
-    Icon, Layout as _, Paint as _, Refuses as _, Short as _, TAB_MAX_W, action, chosen_ink,
-    meta_line, mode_strip, page_head, page_top, panel_tab_frame, strip, strip_control, tab_bar,
-    tab_chip, workbench_strip,
+    Icon, Layout as _, Refuses as _, Short as _, TAB_MAX_W, action, meta_line, mode_strip,
+    page_head, page_top, panel_tab_frame, strip, strip_control, tab_bar, tab_chip, workbench_strip,
 };
 
 /// A page's head named `title`, its one act in `case`, or `None` where the
@@ -76,10 +74,6 @@ pub(crate) fn issue_tabs(key: &str, title: &str, cx: &App) -> AnyElement {
 /// chrome size in the tab's ink, cut where the cap ends.
 fn dock_tabs(cx: &App) -> AnyElement {
     let tab = |i: usize, name: &'static str, chosen: bool| {
-        let ink = match chosen {
-            true => chosen_ink(cx),
-            false => cx.palette().tab_foreground,
-        };
         panel_tab_frame(("strips-dock-tab", i), chosen, cx)
             .max_w(TAB_MAX_W)
             .px_1()
@@ -87,10 +81,9 @@ fn dock_tabs(cx: &App) -> AnyElement {
                 action(("strips-dock-tab-words", i))
                     .words_only()
                     .short()
-                    .min_w_0()
-                    .text_size(CHROME_TEXT)
-                    .text_color(ink)
-                    .child(div().min_w_0().truncate().child(name)),
+                    .gives_way()
+                    .selected(chosen)
+                    .label(name),
             )
     };
     tab_bar(cx)

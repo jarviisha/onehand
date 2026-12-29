@@ -8,7 +8,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{Short as _, Tall as _, TallLabel as _};
+use onehand_ui::{Short as _, Tall as _};
 
 /// The routed command form. **No trigger**, for the other forms' reason:
 /// the shell decides whether it exists.
@@ -99,7 +99,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 crate::controls::action("cancel-route")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_route(cx);
                     })),
@@ -108,7 +108,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 crate::controls::action("save-route")
                     .tall()
                     .primary()
-                    .tall_label(act)
+                    .label(act)
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
                             shell.save_route(window, cx);

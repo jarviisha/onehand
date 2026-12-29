@@ -120,14 +120,16 @@ impl ChatPane {
             _ => None,
         };
         let marks = (from..to).map(|ix| {
+            // A mark is smaller than a control: its press area is the box it
+            // stands in.
+            let press_area = div().w(hit_w).h(pitch);
             if let Some((icon, beyond, which)) = cut(ix) {
                 let words = onehand_core::cut::Noun::new("prompt", "prompts").count(beyond, which);
-                return crate::controls::action(("prompts-cut", ix))
+                let cut = crate::controls::action(("prompts-cut", ix))
+                    .covers()
                     .words_only()
                     .pointer_only()
                     .debug_selector(move || format!("prompts-{which}"))
-                    .w(hit_w)
-                    .h(pitch)
                     .accessibility_label(words.clone())
                     .tooltip_with_action(words, &crate::shell::ShowPrompts, Some("Shell"))
                     .capture_any_mouse_down(
@@ -140,8 +142,8 @@ impl ChatPane {
                         div()
                             .text_color(ink.muted_foreground)
                             .child(onehand_ui::glyph(icon).beside_meta()),
-                    )
-                    .into_any_element();
+                    );
+                return press_area.child(cut).into_any_element();
             }
             let prompt = prompts[ix];
             let here = ix == read;
@@ -153,13 +155,12 @@ impl ChatPane {
             };
             let pointed = if failed { danger } else { ink.foreground };
             let group = gpui::SharedString::from(format!("prompt-mark-{ix}"));
-            crate::controls::action(("prompt-mark", ix))
+            let mark = crate::controls::action(("prompt-mark", ix))
+                .covers()
                 .words_only()
                 .pointer_only()
                 .debug_selector(move || format!("prompt-mark-{ix}"))
                 .group(group.clone())
-                .w(hit_w)
-                .h(pitch)
                 .accessibility_label(format!(
                     "Prompt {} of {count}{}",
                     ix + 1,
@@ -182,8 +183,8 @@ impl ChatPane {
                             .bg(line)
                             .group_hover(group, move |s| s.bg(pointed)),
                     ),
-                )
-                .into_any_element()
+                );
+            press_area.child(mark).into_any_element()
         });
         Some(marks.collect())
     }

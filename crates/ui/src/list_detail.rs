@@ -131,7 +131,6 @@ pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> crate::Actio
     crate::action(id)
         .quiet(cx)
         .short()
-        .flex_none()
         .icon(crate::Icon::ArrowLeft)
         .label(list)
 }
@@ -140,13 +139,8 @@ pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> crate::Actio
 /// opened from, by name, in the muted ink the trail's steps take, pressed to
 /// go back to it. A button, so the keyboard reaches it; the caller says what a
 /// press does.
-pub fn crumb_link(id: &'static str, list: &'static str, cx: &App) -> crate::Action {
-    crate::action(id)
-        .quiet(cx)
-        .short()
-        .flex_none()
-        .text_color(cx.palette().muted_foreground)
-        .label(list)
+pub fn crumb_link(id: &'static str, list: &'static str) -> crate::Action {
+    crate::action(id).quiet_muted().short().label(list)
 }
 
 /// A page's trail, as gpui-component 0.8.0's breadcrumb drew one: `back` (a

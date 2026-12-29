@@ -7,7 +7,6 @@
 //! one that acts on a card or a list row would act on the title bar, where
 //! the keyboard is while the palette is open.
 
-use crate::controls::Short as _;
 use crate::keymap::{COMMANDS, Command};
 use crate::shell::Shell;
 use crate::state::Shared;
@@ -280,16 +279,10 @@ pub(crate) fn palette_field(
 ) -> impl IntoElement + use<> {
     let palette = shell.palette();
     let open = palette.focus.contains_focused(window, cx);
-    // No search mark, and its words a step under the bar's controls, at the
-    // regular weight: the bar's quietest thing, until it is used.
+    // No search mark: the bar's quietest thing, until it is used.
     let field = onehand_ui::text_input(&palette.input, cx)
         .with_clear()
-        .short()
-        .text_xs()
-        .font_weight(gpui::FontWeight::NORMAL)
-        // Its edge alone parts it from the bar: no fill of its own, so it
-        // stands on the window's fill as the bar does.
-        .bg(gpui::transparent_black())
+        .on_bar()
         .when_some(
             crate::keymap::first_key("focus_rail_search", cx),
             |input, key| input.key_at_end(key),
@@ -399,8 +392,7 @@ fn row(i: usize, hit: Hit, highlighted: bool, cx: &mut Context<Shell>) -> impl I
             .into_any_element(),
     });
     let pick = hit.pick;
-    crate::chat::composer::popup_row(("palette-row", i), highlighted, cx)
-        .h(ROW_H)
+    onehand_ui::picker_row(("palette-row", i), highlighted, cx)
         .children(mark.map(|mark| onehand_ui::mark_slot(onehand_ui::glyph(mark).beside_chrome())))
         .child(
             div()

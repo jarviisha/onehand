@@ -72,22 +72,18 @@ pub(crate) fn workspace_control(
         .items_center()
         .gap_1p5()
         .children(tile)
-        .child(
-            onehand_ui::menu_below(
-                "workspace-menu",
-                crate::controls::action("workspace-segment")
-                    .debug_selector(|| "title-workspace".into())
-                    .min_w_0()
-                    .quiet(cx)
-                    .short()
-                    .child(label)
-                    .dropdown_caret(true)
-                    .named(hint),
-                menu,
-            )
-            // The wrapper the bar lays out gives way with the name in it.
-            .trigger_style(gpui::StyleRefinement::default().min_w_0()),
-        )
+        .child(onehand_ui::menu_below(
+            "workspace-menu",
+            crate::controls::action("workspace-segment")
+                .debug_selector(|| "title-workspace".into())
+                .gives_way()
+                .quiet(cx)
+                .short()
+                .child(label)
+                .dropdown_caret(true)
+                .named(hint),
+            menu,
+        ))
 }
 
 /// What the workspace control is named with: the workspace's name whole,
@@ -111,7 +107,6 @@ pub(super) fn sessions_header(
     let filter = state.filter;
     let attention = filter == Filter::NeedsAttention;
     let shell = cx.entity().downgrade();
-    let warning = crate::theme::status_ink(cx).warning;
     div()
         .h_flex()
         .items_center()
@@ -134,10 +129,9 @@ pub(super) fn sessions_header(
             let verb = if waiting == 1 { "needs" } else { "need" };
             d.child(
                 crate::controls::action("rail-attention")
-                    .quiet(cx)
+                    .quiet_warning()
                     .short()
                     .label(format!("{waiting} {verb} attention"))
-                    .text_color(warning)
                     .selected(attention)
                     .tooltip(match attention {
                         true => "Show every session again",

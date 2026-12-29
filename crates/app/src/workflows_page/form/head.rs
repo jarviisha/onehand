@@ -226,8 +226,7 @@ pub(in crate::workflows_page) fn unreadable(
             vec![
                 crate::controls::action("delete-unreadable-workflow")
                     .short()
-                    .quiet(cx)
-                    .text_color(crate::theme::status_ink(cx).danger)
+                    .removes()
                     .label("Delete…")
                     .on_click({
                         let pick = Pick::Own(file.to_path_buf());

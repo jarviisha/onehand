@@ -23,8 +23,8 @@ use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
+use onehand_ui::Tall as _;
 use onehand_ui::TallIcon as _;
-use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -315,7 +315,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                             crate::controls::action("host-project-browse")
                                 .tall()
                                 .secondary()
-                                .tall_label("Browse")
+                                .label("Browse")
                                 .loading(browsing && !waits)
                                 .refuses(browse_refusal.clone())
                                 .on_click({
@@ -378,7 +378,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 crate::controls::action("cancel-host-project")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_host_project(cx);
                     })),
@@ -387,7 +387,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 crate::controls::action("add-host-project")
                     .tall()
                     .primary()
-                    .tall_label(act)
+                    .label(act)
                     .loading(busy && !waits)
                     .refuses(refusal.clone())
                     .on_click(

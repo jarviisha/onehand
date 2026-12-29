@@ -12,7 +12,7 @@ use onehand_core::config::{AgentSpec, Preset, Runs};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 
 /// What a row's code line says an agent runs: a built-in agent's adapter, or
 /// its own program when it speaks the protocol itself, or a declared agent's
@@ -229,7 +229,7 @@ fn agent_row(shell: &Entity<Shell>, idx: usize, spec: &AgentSpec, cx: &App) -> i
             .child(
                 crate::controls::action(("delete-agent", idx))
                     .short()
-                    .removes(cx)
+                    .removes()
                     .label("Delete…")
                     .on_click({
                         let shell = shell.clone();
@@ -315,7 +315,7 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 crate::controls::action("add-agent")
                     .tall()
                     .secondary()
-                    .tall_label("Add agent…")
+                    .label("Add agent…")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         add.update(cx, |shell, cx| shell.open_agent_form(None, window, cx));
                     }),

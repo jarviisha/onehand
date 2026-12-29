@@ -12,7 +12,7 @@ use gpui::{
 };
 use onehand_ui::Locked as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 
 use crate::controls::Named as _;
 use onehand_core::workflow::{GateKind, Place};
@@ -380,7 +380,7 @@ pub(super) fn step_panel(
                     .tall()
                     .quiet(cx)
                     .icon(onehand_ui::glyph(Icon::Maximize))
-                    .tall_label(if shipped {
+                    .label(if shipped {
                         "Read larger…"
                     } else {
                         "Write larger…"
@@ -488,11 +488,7 @@ pub(super) fn step_panel(
                     div()
                         .v_flex()
                         .gap_2()
-                        .child(
-                            text_area(&step.prompt, cx)
-                                .locked(shipped)
-                                .when(shipped, |area| area.bg(onehand_ui::disabled_field_fill(cx))),
-                        )
+                        .child(text_area(&step.prompt, cx).locked(shipped))
                         .child(div().h_flex().justify_end().child(open_larger)),
                     cx,
                 ))

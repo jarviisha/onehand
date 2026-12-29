@@ -11,7 +11,7 @@ use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::Locked as _;
-use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
+use onehand_ui::{ControlSize, Tall as _};
 
 /// How many of the pull requests a lookup found the menu lists.
 const FOUND_SHOWN: usize = 20;
@@ -108,7 +108,7 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 crate::controls::action("cancel-link-pull")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .refuses(linking.then(|| "The pull request is being read".to_string()))
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_link_pull(cx);
@@ -118,7 +118,7 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
                 crate::controls::action("commit-link-pull")
                     .tall()
                     .primary()
-                    .tall_label("Link")
+                    .label("Link")
                     .loading(linking)
                     .refuses(refusal)
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {

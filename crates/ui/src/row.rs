@@ -91,9 +91,13 @@ pub fn tree_close(
     focus: &gpui::FocusHandle,
     close: crate::Action,
 ) -> AnyElement {
-    crate::row_actions::hover_slot(group, false, close.size(TREE_CONTROL_H))
-        .focus(focus)
-        .into_any_element()
+    crate::row_actions::hover_slot(
+        group,
+        false,
+        close.styled(|style| style.size(TREE_CONTROL_H).min_w(TREE_CONTROL_H)),
+    )
+    .focus(focus)
+    .into_any_element()
 }
 
 /// The least a row's name keeps before what stands beside it (its answers,

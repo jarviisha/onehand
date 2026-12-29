@@ -156,8 +156,6 @@ pub(crate) struct Popover {
     changed: Option<Changed>,
     /// The content box's style.
     style: StyleRefinement,
-    /// The style of the box holding the button, as its parent lays it out.
-    button_style: StyleRefinement,
 }
 
 impl Popover {
@@ -172,7 +170,6 @@ impl Popover {
             open: None,
             changed: None,
             style: StyleRefinement::default(),
-            button_style: StyleRefinement::default(),
         }
     }
 
@@ -199,11 +196,6 @@ impl Popover {
         changed: impl Fn(&bool, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.changed = Some(Rc::new(changed));
-        self
-    }
-
-    pub(crate) fn button_style(mut self, style: StyleRefinement) -> Self {
-        self.button_style.refine(&style);
         self
     }
 }
@@ -244,8 +236,15 @@ impl RenderOnce for Popover {
         let (corner, gap) = (self.corner, window.rem_size() * OFFSET);
         let at = Rc::new(Cell::new(hung_from(corner, measured.read(cx).bounds, gap)));
         let parent = window.current_view();
-        let mut root = div()
+        // The box holding the button is what its parent lays out, so it takes
+        // the button's own room: its width, less where the button gives way,
+        // and the whole row where it fills one.
+        let root = div()
             .id(self.id.clone())
+            .when_some(self.button.least(), |root, least| {
+                root.flex().flex_shrink(1.).min_w(least).max_w_full()
+            })
+            .when(self.button.fills_row(), |root| root.w_full())
             .key_context(BUTTON)
             .on_action({
                 let state = state.clone();
@@ -296,7 +295,6 @@ impl RenderOnce for Popover {
                 .top_0()
                 .left_0(),
             );
-        root.style().refine(&self.button_style);
         if !open || !measured.read(cx).measured {
             return root;
         }

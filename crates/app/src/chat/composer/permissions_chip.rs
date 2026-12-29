@@ -40,9 +40,7 @@ pub(super) fn permissions_chip(
     let session = session.clone();
     Some(
         chip("session-permissions", open, cx)
-            .max_w(super::rows::OPTION_MAX_W)
-            .flex_shrink_1()
-            .min_w_0()
+            .gives_way_to(super::rows::OPTION_MAX_W)
             .accessibility_label(format!("Permissions: {shown}"))
             .debug_selector(|| "session-permissions".into())
             .child(

@@ -17,7 +17,6 @@
 //! What a row *is* — its state, its words, its age — is decided in
 //! [`model`], without drawing, and the same rows are what the keyboard walks.
 
-use crate::controls::Quiet as _;
 use crate::controls::Short as _;
 use crate::shell::Shell;
 use crate::tokens::ROW_H;
@@ -399,10 +398,9 @@ fn more(group: Option<PathBuf>, hidden: usize, cx: &mut Context<Shell>) -> AnyEl
         .child(mark_slot(div()))
         .child(
             crate::controls::action(gpui::ElementId::Name(id))
-                .quiet(cx)
+                .quiet_muted()
                 .short()
                 .label(format!("{hidden} more"))
-                .text_color(cx.palette().muted_foreground)
                 .on_click(cx.listener(move |shell: &mut Shell, _, _, cx| {
                     shell.rail_state_mut().uncapped.push(group.clone());
                     cx.notify();

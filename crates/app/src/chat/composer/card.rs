@@ -182,22 +182,15 @@ impl Composer {
                     ))
                     // On the card's own fill: the card is the field, so the
                     // text area draws no fill of its own.
-                    .child(
-                        text_area(&self.state, cx)
-                            .bg(cx.palette().transparent)
-                            .border_0()
-                            .on_paste({
-                                let composer = cx.entity().downgrade();
-                                move |item, window, cx| {
-                                    let handle = window.window_handle();
-                                    composer
-                                        .update(cx, |composer, cx| {
-                                            composer.attach_pasted(item, handle, cx)
-                                        })
-                                        .unwrap_or(false)
-                                }
-                            }),
-                    ),
+                    .child(text_area(&self.state, cx).unframed().on_paste({
+                        let composer = cx.entity().downgrade();
+                        move |item, window, cx| {
+                            let handle = window.window_handle();
+                            composer
+                                .update(cx, |composer, cx| composer.attach_pasted(item, handle, cx))
+                                .unwrap_or(false)
+                        }
+                    })),
             )
             .child(
                 div()
@@ -305,8 +298,7 @@ impl Composer {
         let branch = git.map(|line| {
             let session = session.clone();
             chip("branch", branch_open, cx)
-                .flex_shrink_1()
-                .min_w_0()
+                .gives_way()
                 .accessibility_label(format!("Branch: {line}"))
                 .child(onehand_ui::glyph(onehand_ui::Icon::GitBranch).beside_chrome())
                 .child(chip_text(line))
@@ -391,7 +383,6 @@ pub(in crate::chat) fn status_chip(
 ) -> Action {
     let muted = cx.palette().muted_foreground;
     chip(id, false, cx)
-        .gap_1p5()
         .child(mark.beside_chrome().text_color(muted))
         .children(counts.into_iter().map(|(signal, n)| {
             div()
@@ -425,8 +416,7 @@ fn control_chip(
     }
     Some(
         chip("control-onehand", false, cx)
-            .flex_shrink_1()
-            .min_w_0()
+            .gives_way()
             .child(
                 onehand_ui::glyph(onehand_ui::Icon::Bot)
                     .beside_chrome()
@@ -459,15 +449,13 @@ fn switch_offer(session: &Entity<ChatSession>, cx: &App) -> Option<impl IntoElem
         .child(chip_text("Switch agent…"))
         .tooltip("Switch agent: a limit refuses this agent's prompts")
         .debug_selector(|| "composer-switch-agent".into())
-        .flex_shrink_1()
-        .min_w_0();
+        .gives_way();
     let session = session.clone();
     let menu = crate::controls::menu_below(
         ("switch-agent-popup", chat.uid),
         trigger,
         move |menu, _, cx| crate::chat::pane::agent_rows(menu, &session, cx),
     )
-    .trigger_style(gpui::StyleRefinement::default().min_w_0())
     // Above the strip, as the card's pickers beside it open.
     .anchor(gpui::Anchor::BottomLeft);
     Some(menu)
@@ -524,9 +512,7 @@ fn option_action(
 ) -> impl IntoElement + use<> {
     let session = session.clone();
     chip("model-selector", open, cx)
-        .max_w(OPTION_MAX_W)
-        .flex_shrink_1()
-        .min_w_0()
+        .gives_way_to(OPTION_MAX_W)
         // Children and not the button's `label`, which gpui-component 0.8.0
         // boxed `flex_none`: against the cap it would push the caret past the clip,
         // so the words are named for a screen reader here.
@@ -551,7 +537,6 @@ fn effort_chip(
 ) -> impl IntoElement + use<> {
     let session = session.clone();
     chip("effort-selector", open, cx)
-        .flex_none()
         .accessibility_label(format!("Effort: {label}"))
         .child(div().text_color(crate::theme::meta_ink(cx)).child(label))
         .dropdown_caret(true)

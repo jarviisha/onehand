@@ -21,8 +21,8 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
 use onehand_ui::Paint;
+use onehand_ui::Tall as _;
 use onehand_ui::TallIcon as _;
-use onehand_ui::{Tall as _, TallLabel as _};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -399,7 +399,7 @@ fn typed_options(
             .secondary()
             .tall()
             .icon(onehand_ui::glyph(Icon::Plus))
-            .tall_label("Add option")
+            .label("Add option")
             .on_click(move |_, window: &mut Window, cx: &mut App| {
                 handle.update(cx, |page, cx| {
                     page.edit_workflow_draft(window, cx, |d, window, cx| {

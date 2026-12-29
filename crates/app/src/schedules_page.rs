@@ -315,7 +315,7 @@ impl Render for SchedulesPage {
                                     .max_w(crate::tokens::PAGE_PROSE)
                                     .text_size(crate::tokens::CHROME_TEXT)
                                     .child(onehand_ui::crumbs(
-                                        onehand_ui::crumb_link("schedules-back", "Schedules", cx)
+                                        onehand_ui::crumb_link("schedules-back", "Schedules")
                                             .on_click(cx.listener(
                                                 |page: &mut Self, _, window, cx| {
                                                     page.close_form(window, cx)

@@ -65,7 +65,7 @@ fn head_row(
     cx: &App,
 ) -> AnyElement {
     let back = onehand_ui::crumbs(
-        onehand_ui::crumb_link("workflows-back", "Workflows", cx)
+        onehand_ui::crumb_link("workflows-back", "Workflows")
             .on_click(click(handle, |page, window, cx| {
                 page.close_workflow_form(window, cx)
             })),

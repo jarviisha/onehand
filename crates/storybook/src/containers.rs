@@ -259,7 +259,7 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
                     "crumbs",
                     framed(
                         crumbs(
-                            crumb_link("boxes-crumb", "Tasks", cx),
+                            crumb_link("boxes-crumb", "Tasks"),
                             ["Release 0.4".into(), "Build".into()],
                             cx,
                         ),

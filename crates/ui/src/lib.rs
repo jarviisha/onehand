@@ -41,6 +41,7 @@ mod palette;
 mod parts;
 mod path_link;
 mod pick_row;
+mod picker_row;
 mod prose;
 mod resize;
 mod row;
@@ -65,18 +66,19 @@ pub use boxes::{
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{
     SegmentFills, choice, choice_track, locked_switch, picker, segment, switch, warned_picker,
+    warned_segment,
 };
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
-pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
+pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon};
 pub use diff::{LongLine, diff_row, diff_rows, line_counts};
 #[doc(hidden)]
 pub use dock::__private;
 pub use dock::{Dock, DockPanel, Side};
 pub use field::{
     AreaField, BoxEvent, CodeBuffer, Field, FieldEscape, INPUT_CONTEXT, OnFieldEscape, TextArea,
-    TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, disabled_field_fill,
-    field, on_typed, on_typed_in, search_input, text_area, text_input,
+    TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, field, on_typed,
+    on_typed_in, search_input, text_area, text_input,
 };
 pub use fold_row::{FOLD_ROW_INDENT, FoldRow, fold_row};
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
@@ -120,6 +122,7 @@ pub use parts::{
 };
 pub use path_link::path_link;
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
+pub use picker_row::{PickerRow, picker_row};
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };

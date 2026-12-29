@@ -18,7 +18,7 @@ use onehand_core::host::sshconf;
 use onehand_core::workspace::HostName;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
+use onehand_ui::{Refuses as _, Short as _, Tall as _};
 use std::rc::Rc;
 
 /// The field a host is added by.
@@ -271,7 +271,7 @@ fn host_row(
                 row.child(
                     crate::controls::action(("remove-host", idx))
                         .short()
-                        .removes(cx)
+                        .removes()
                         .label("Remove…")
                         .refuses(refusal)
                         .on_click({
@@ -358,7 +358,7 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
                 crate::controls::action("add-host")
                     .tall()
                     .secondary()
-                    .tall_label("Add")
+                    .label("Add")
                     .loading(running)
                     .refuses(refusal)
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
