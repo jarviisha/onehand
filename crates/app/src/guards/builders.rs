@@ -85,16 +85,33 @@ const EVENT_STYLES: [&str; 9] = [
 type Token = (usize, String);
 
 /// `lines` as names, numbers and marks, with comments, strings and chars left
-/// out: a string is the token `""`. A raw string holding a `"` throws it off.
+/// out: a string is the token `""`.
 fn tokens(lines: &[(usize, String)]) -> Vec<Token> {
     let mut out: Vec<Token> = Vec::new();
     let mut string = false;
+    // Inside a raw string, how many `#` close it.
+    let mut raw: Option<usize> = None;
     let mut comment = 0usize;
     for (n, line) in lines {
         let chars: Vec<char> = line.chars().collect();
         let mut i = 0;
         while i < chars.len() {
             let (c, next) = (chars[i], chars.get(i + 1).copied());
+            if let Some(hashes) = raw {
+                let closes = c == '"'
+                    && chars
+                        .iter()
+                        .skip(i + 1)
+                        .take(hashes)
+                        .filter(|c| **c == '#')
+                        .count()
+                        == hashes;
+                i += if closes { 1 + hashes } else { 1 };
+                if closes {
+                    raw = None;
+                }
+                continue;
+            }
             if string {
                 string = c != '"';
                 i += if c == '\\' { 2 } else { 1 };
@@ -123,18 +140,30 @@ fn tokens(lines: &[(usize, String)]) -> Vec<Token> {
                 // A char closes within a few places; a lifetime never does.
                 i += match (next, chars.get(i + 2)) {
                     (Some('\\'), _) => {
-                        3 + chars[i + 3..].iter().take_while(|c| **c != '\'').count() + 1
+                        3 + chars.iter().skip(i + 3).take_while(|c| **c != '\'').count() + 1
                     }
                     (_, Some('\'')) => 3,
                     _ => 1,
                 };
+            } else if c == 'r'
+                && let hashes = chars.iter().skip(i + 1).take_while(|c| **c == '#').count()
+                && chars.get(i + 1 + hashes) == Some(&'"')
+            {
+                raw = Some(hashes);
+                out.push((*n, "\"\"".into()));
+                i += 2 + hashes;
             } else if c.is_alphanumeric() || c == '_' {
                 let number = c.is_ascii_digit();
                 let mut end = i;
                 while end < chars.len()
                     && (chars[end].is_alphanumeric()
                         || chars[end] == '_'
-                        || (number && chars[end] == '.' && chars.get(end + 1) != Some(&'.')))
+                        || (number
+                            && chars[end] == '.'
+                            // `0..n` is a range and `self.0.px_2()` a call.
+                            && !chars.get(end + 1).is_some_and(|c| {
+                                *c == '.' || *c == '_' || c.is_alphabetic()
+                            })))
                 {
                     end += 1;
                 }
@@ -254,10 +283,21 @@ fn named_spaces(tokens: &[Token]) -> Vec<(usize, String)> {
     out
 }
 
-/// What each constant of `tokens` is in pixels at the base rem, `None` where
-/// it is not a sum of `px(..)`, `rems(..)` or another constant here.
-fn constants(tokens: &[Token]) -> Vec<(String, Option<f32>)> {
-    let mut out: Vec<(String, Option<f32>)> = Vec::new();
+/// What a constant is worth to a space.
+#[derive(Clone, Debug, PartialEq)]
+enum Value {
+    /// So many pixels at the base rem.
+    Px(f32),
+    /// Another constant's, by its name.
+    Of(String),
+    /// Something this scan does not work out.
+    Unread,
+}
+
+/// Each constant of `tokens`: a sum of numbers in `px(..)` or `rems(..)`, a
+/// number alone, or another constant's name.
+fn constants(tokens: &[Token]) -> Vec<(String, Value)> {
+    let mut out: Vec<(String, Value)> = Vec::new();
     for i in 0..tokens.len().saturating_sub(2) {
         if tokens[i].1 != "const" || tokens[i + 2].1 != ":" {
             continue;
@@ -270,7 +310,7 @@ fn constants(tokens: &[Token]) -> Vec<(String, Option<f32>)> {
             .take_while(|t| *t != ";")
             .filter(|t| !matches!(*t, "gpui" | ":"))
             .collect();
-        let px = match value.as_slice() {
+        let value = match value.as_slice() {
             [unit @ ("px" | "rems"), "(", sum @ .., ")"] => {
                 let scale = if *unit == "rems" { 16. } else { 1. };
                 let (sign, sum) = match sum {
@@ -283,20 +323,69 @@ fn constants(tokens: &[Token]) -> Vec<(String, Option<f32>)> {
                         _ => None,
                     })
                     .sum::<Option<f32>>()
-                    .map(|sum| sum * scale * sign)
+                    .map_or(Value::Unread, |sum| Value::Px(sum * scale * sign))
             }
-            [.., name] if is_name(name) => {
-                out.iter().find(|(n, _)| n == name).and_then(|(_, px)| *px)
+            [path @ .., name] if is_name(name) && path.iter().all(|t| is_name(t)) => {
+                Value::Of(name.to_string())
             }
-            _ => None,
+            [number] => number.parse().map_or(Value::Unread, Value::Px),
+            _ => Value::Unread,
         };
-        out.push((tokens[i + 1].1.clone(), px));
+        out.push((tokens[i + 1].1.clone(), value));
     }
     out
 }
 
+/// The event methods called along the chain that starts at `at`, and in the
+/// closures `when`, `map` and their like run on it.
+fn event_calls(tokens: &[Token], mut at: usize, out: &mut Vec<usize>) {
+    while tokens.get(at).is_some_and(|t| t.1 == ".") {
+        let Some((line, method)) = tokens.get(at + 1) else {
+            return;
+        };
+        let Some(open) = (at + 2..tokens.len()).find(|j| tokens[*j].1 == "(") else {
+            return;
+        };
+        let end = past(tokens, open);
+        if EVENT_STYLES.contains(&method.as_str()) {
+            out.push(*line);
+        }
+        if method.starts_with("when") || method == "map" {
+            closures(&tokens[open + 1..end - 1], out);
+        }
+        at = end;
+    }
+}
+
+/// [`event_calls`] on the subject of each closure in `args`: its first
+/// parameter, wherever a chain starts at it.
+fn closures(args: &[Token], out: &mut Vec<usize>) {
+    let mut depth = 0usize;
+    for (i, (_, t)) in args.iter().enumerate() {
+        match t.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        // A closure of the call's own, not one deeper in its arguments.
+        let opens =
+            t == "|" && depth == 0 && (i == 0 || matches!(args[i - 1].1.as_str(), "," | "move"));
+        if !opens {
+            continue;
+        }
+        let Some((_, subject)) = args[i + 1..].iter().find(|(_, t)| t != "mut") else {
+            continue;
+        };
+        for (k, (_, name)) in args.iter().enumerate().skip(i + 2) {
+            if name == subject && args[k - 1].1 != "." {
+                event_calls(args, k + 1, out);
+            }
+        }
+    }
+}
+
 /// A style handed to a shared button or a picker's row through an interaction
-/// method in its own chain, or in what `when` and `map` wrap there. One
+/// method in its own chain, or in a closure `when` or `map` runs on it. One
 /// reached through a variable or a helper is not seen.
 fn restyled_buttons(tokens: &[Token]) -> Vec<usize> {
     let mut out = Vec::new();
@@ -306,34 +395,8 @@ fn restyled_buttons(tokens: &[Token]) -> Vec<usize> {
             "action" | "picker_row" | "path_link" | "fold_toggle"
         ) && tokens[i + 1].1 == "("
             && (i == 0 || !matches!(tokens[i - 1].1.as_str(), "fn" | "."));
-        if !made {
-            continue;
-        }
-        let mut at = past(tokens, i + 1);
-        while tokens.get(at).is_some_and(|t| t.1 == ".") {
-            let Some((line, method)) = tokens.get(at + 1) else {
-                break;
-            };
-            let Some(open) = (at + 2..tokens.len()).find(|j| tokens[*j].1 == "(") else {
-                break;
-            };
-            let end = past(tokens, open);
-            if EVENT_STYLES.contains(&method.as_str()) {
-                out.push(*line);
-            }
-            if matches!(method.as_str(), "when" | "when_some" | "when_none" | "map") {
-                // The closure's own subject, `|b| b.hover(..)`.
-                for w in tokens[open..end].windows(4) {
-                    if w[0].1 == "|"
-                        && is_name(&w[1].1)
-                        && w[2].1 == "."
-                        && EVENT_STYLES.contains(&w[3].1.as_str())
-                    {
-                        out.push(w[3].0);
-                    }
-                }
-            }
-            at = end;
+        if made {
+            event_calls(tokens, past(tokens, i + 1), &mut out);
         }
     }
     out
@@ -391,6 +454,10 @@ fn the_scan_finds_a_styled_type_however_it_is_written() {
 fn the_scan_tells_a_stray_space_from_a_step() {
     for (source, stray) in [
         ("div().px_5()", true),
+        ("self.0.gap_5()", true),
+        ("let s = r#\"a \" b\"#; div().px_5()", true),
+        ("let s = r\"C:\\\"; div().px_5()", true),
+        ("let s = r#\".px_5()\"#; let c = '\\", false),
         ("div()\n    .gap_x_10()", true),
         ("div().mt_neg_5()", true),
         ("div().py_2p5()", true),
@@ -419,9 +486,10 @@ fn the_scan_reads_a_named_space_and_its_value() {
     assert!(names("div().w(PLATE).px(pad).child(gpui::px(LINE_H))").is_empty());
     assert!(names("div().range(px(A_MIN)..px(A_MAX))").is_empty());
     let source = "const A: Rems = rems(0.5 + 0.25); const B: Pixels = gpui::px(-10.); \
-                  const C: Rems = A; const D: f32 = 0.3; const E: Rems = rems(A.0 * 2.);";
-    let values: Vec<Option<f32>> = constants(&read(source)).into_iter().map(|c| c.1).collect();
-    assert_eq!(values, [Some(12.), Some(-10.), Some(12.), None, None]);
+                  const C: Rems = A; const D: f32 = 8.; const E: Rems = rems(A.0 * 2.);";
+    let values: Vec<Value> = constants(&read(source)).into_iter().map(|c| c.1).collect();
+    let (px, of) = (Value::Px, Value::Of("A".into()));
+    assert_eq!(values, [px(12.), px(-10.), of, px(8.), Value::Unread]);
 }
 
 #[test]
@@ -435,6 +503,20 @@ fn the_scan_finds_a_button_restyled_on_an_event() {
         ("picker_row(id, on, cx).group_hover(\"g\", f)", true),
         ("action(\"a\").when(on, |b| b.focus_visible(f))", true),
         ("action(\"a\").iter().collect::<Vec<_>>().hover(f)", true),
+        ("action(\"a\").when(on, |b| b.short().hover(f))", true),
+        (
+            "action(\"a\").when(on, |mut b: Action| { b.hover(f) })",
+            true,
+        ),
+        (
+            "action(\"a\").map(|b| match on { true => b.hover(f), _ => b })",
+            true,
+        ),
+        ("action(\"a\").when_else(on, |b| b, |b| b.active(f))", true),
+        (
+            "action(\"a\").when(on, |b| b.child(div().when(x, |d| d.hover(f))))",
+            false,
+        ),
         ("action(\"a\").on_click(|_, w, cx| w.focus(&f, cx))", false),
         ("div().child(action(\"a\").label(\"x\")).hover(f)", false),
         ("action(\"a\").child(div().hover(f))", false),
@@ -474,6 +556,39 @@ fn a_shared_part_stays_closed_to_a_style() {
     );
 }
 
+/// Whether the constant `name`, read in `path`, is a step: the file's own, else
+/// every one of the name, and through a constant that only names another.
+fn on_scale(path: &str, name: &str, known: &[(&str, String, Value)], hops: usize) -> bool {
+    let of_name = || known.iter().filter(|(_, n, _)| n == name);
+    let own = of_name().any(|(p, ..)| *p == path);
+    let mut values = of_name().filter(|(p, ..)| !own || *p == path).peekable();
+    values.peek().is_some()
+        && values.all(|(at, _, value)| match value {
+            Value::Px(px) => STEP_PX.contains(&px.abs()),
+            // The one it names is elsewhere where it has this one's name.
+            Value::Of(other) if other == name => {
+                let others: Vec<_> = known.iter().filter(|(p, ..)| p != at).cloned().collect();
+                hops < 4 && on_scale("", other, &others, hops + 1)
+            }
+            Value::Of(other) => hops < 4 && on_scale(at, other, known, hops + 1),
+            Value::Unread => false,
+        })
+}
+
+#[test]
+fn a_constant_that_names_another_is_read_through_it() {
+    let known = [
+        ("a.rs", "GAP".to_string(), Value::Px(12.)),
+        ("b.rs", "GAP".to_string(), Value::Of("GAP".into())),
+        ("b.rs", "PAD".to_string(), Value::Of("ODD".into())),
+        ("c.rs", "ODD".to_string(), Value::Px(10.)),
+    ];
+    assert!(on_scale("b.rs", "GAP", &known, 0));
+    assert!(on_scale("d.rs", "GAP", &known, 0));
+    assert!(!on_scale("b.rs", "PAD", &known, 0));
+    assert!(!on_scale("b.rs", "NONE", &known, 0));
+}
+
 /// A space is one of the scale's steps, spelled as a step or held in a
 /// constant; geometry that is no step is listed with what it lines up with.
 #[test]
@@ -482,12 +597,12 @@ fn a_space_is_on_the_scale() {
         .into_iter()
         .map(|(path, lines)| (path, tokens(&lines)))
         .collect();
-    let known: Vec<(&str, String, Option<f32>)> = files
+    let known: Vec<(&str, String, Value)> = files
         .iter()
         .flat_map(|(path, tokens)| {
             constants(tokens)
                 .into_iter()
-                .map(move |(name, px)| (path.as_str(), name, px))
+                .map(move |(name, value)| (path.as_str(), name, value))
         })
         .collect();
     let (mut seen, mut used) = (0, Vec::new());
@@ -500,18 +615,8 @@ fn a_space_is_on_the_scale() {
                 used.push(*listed);
                 continue;
             }
-            // The file's own constant, else every one of the name.
-            let mut own = known
-                .iter()
-                .filter(|(p, n, _)| p == path && *n == name)
-                .peekable();
-            let values: Vec<Option<f32>> = match own.peek() {
-                Some(_) => own.map(|c| c.2).collect(),
-                None => known.iter().filter(|c| c.1 == name).map(|c| c.2).collect(),
-            };
-            let on = |px: &Option<f32>| px.is_some_and(|px| STEP_PX.contains(&px.abs()));
-            if values.is_empty() || !values.iter().all(on) {
-                offenders.push(format!("{path}:{line} ({name} = {values:?})"));
+            if !on_scale(path, &name, &known, 0) {
+                offenders.push(format!("{path}:{line} ({name})"));
             }
         }
     }

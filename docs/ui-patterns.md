@@ -108,7 +108,7 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 
 - When: a row is drawn.
 - Then: one line is `ROW_H`; a second line makes `ROW_H` a minimum, the row growing to fit at
-  shared padding and leading, never clipping.
+  shared padding and leading, never clipping. Peers align their labels and second lines.
 - Checked by: tests `every_history_row_keeps_its_height_and_its_trailing_slot`,
   `a_row_grows_for_each_line_and_never_wraps_one`; look.
 
@@ -168,7 +168,7 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 
 - When: a button holds an icon.
 - Then: a worded `.short()` button carries the extra small icon; a lone icon at `.short_icon()`
-  the small one, its box no larger than a worded peer's.
+  the small one, its box no larger than a worded peer's. Neither is enlarged to fill its box.
 - Checked by: review.
 
 #### C-20 Some components keep their own geometry
@@ -229,7 +229,7 @@ The neutral inks of [`T-04`](../DESIGN.md#t-04-neutral-text-takes-one-of-four-in
 - When: content is longer than its room.
 - Then: a folded or bounded block of reading content, a name too long for its navigation row,
   and content running under a pinned surface end on a fade from the clear surface to the solid
-  one. Text in a row with no fade truncates on an ellipsis.
+  one. Text in a row with no fade truncates on an ellipsis. Nothing else is see-through.
 - Checked by: tests `a_long_workspace_name_stays_inside_its_slot`,
   `a_long_project_name_truncates_and_its_tail_keeps_its_width` for the bound; look for the cut.
 
@@ -258,7 +258,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### L-05 A control with a fixed place keeps it
 
 - When: a control's place is something a person learns (a bar's toggles, a centred search).
-- Then: its bounds stay the same whatever stands beside it, at every window width.
+- Then: its bounds stay the same whatever stands beside it, at every window width, inside it.
 - Checked by: tests `a_long_workspace_name_leaves_the_toggles_in_place`,
   `the_palette_stays_at_the_centre_whatever_the_name`.
 
@@ -298,7 +298,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### L-10 Content wider than its container scrolls or reflows, never clips silently
 
 - When: columns or content are wider than the container.
-- Then: it scrolls sideways, every column at its own width, or reflows, as its pattern says.
+- Then: it scrolls sideways, every column at its own width, or reflows, as its pattern says. Nothing is cut out of reach.
 - Checked by: tests `columns_past_the_width_scroll_sideways_and_keep_their_width`,
   `a_wide_tables_last_column_is_reached`, `a_wide_table_has_a_bar_to_drag`.
 
@@ -609,7 +609,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 
 - When: a view changes state (waiting, loaded, empty, failed).
 - Then: titles, content axes and action slots stay put; feedback sits on the affected content
-  or action, never restyling the page. A state is said by a word or a mark as well as colour.
+  or action, never restyling the page. A state is said by a word or a mark as well as colour, and a quieter one stays readable.
 - Checked by: look at both states.
 
 #### S-02 Content on its way is one meta line
@@ -630,8 +630,8 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### S-14 Waiting that ends at once never shows
 
 - When: a read or an action may finish before a person could read that it started.
-- Then: its line ([`S-02`](#s-02-content-on-its-way-is-one-meta-line)) or spinner ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)) shows only after a short delay, and then stays a
-  minimum time (`crates/ui/src/wait.rs`); until then the place stays empty at its content's geometry ([`S-01`](#s-01-a-state-change-keeps-the-layout-around-it)). The
+- Then: its line (`S-02`) or spinner (`S-03`) shows only after a short delay, and then stays a
+  minimum time (`crates/ui/src/wait.rs`); until then the place stays empty at its content's geometry (`S-01`). The
   button refuses a second press at once.
 - Checked by: review; `docs/known-gaps.md` lists where it does not hold yet.
 
@@ -678,7 +678,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 - When: a state changes.
 - Then: a new state lands in its own frame. No size or
   position animates; nothing pulses or slides to call the person.
-- Unless: a `Spinner` on running work ([`S-03`](#s-03-an-action-in-flight-shows-on-the-button-that-started-it)); the band crossing the words of
+- Unless: a `Spinner` on running work (`S-03`); the band crossing the words of
   what runs in the transcript; `onehand_ui`'s own overlays and
   controls; a field's caret.
 - Checked by: review.

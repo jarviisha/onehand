@@ -100,7 +100,8 @@ fn a_long_name_leaves_the_check_its_room(cx: &mut TestAppContext) {
         );
         assert_eq!(row.size.width, px(12. * rem));
         assert_eq!(row.size.height, crate::tokens::ROW_H.to_pixels(px(rem)));
-        assert!(words.right() <= check.left() && check.right() <= row.right());
+        assert!(words.right() + px(0.5 * rem) <= check.left());
+        assert!(check.right() <= row.right());
     }
 }
 

@@ -2,7 +2,7 @@
 //! composer's candidates, the command palette, the prompts of a conversation.
 
 use crate::button::{Action, Colors};
-use crate::{Icon, Paint as _, Refuses, action, tokens};
+use crate::{Icon, Layout as _, Paint as _, Refuses, action, tokens};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement, Interactivity, IntoElement,
     ParentElement, Pixels, RenderOnce, SharedString, Styled as _, Window,
@@ -143,11 +143,16 @@ impl RenderOnce for PickerRow {
             true => row,
             false => row.option(self.selected),
         };
-        row.fills()
+        // The gap of a list's row, wider than the one inside a button.
+        let content = gpui::div()
+            .h_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_2()
             .children(self.choice.map(|single| {
                 gpui::div()
                     .flex_none()
-                    .pr_2()
+                    .pr_1()
                     .child(crate::choice_mark(selected, single, cx))
             }))
             .children(self.children)
@@ -156,7 +161,8 @@ impl RenderOnce for PickerRow {
                     .flex_none()
                     .debug_selector(|| "picker-check".into())
                     .child(crate::glyph(Icon::Check).beside_chrome())
-            }))
+            }));
+        row.fills().child(content)
     }
 }
 

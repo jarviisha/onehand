@@ -490,7 +490,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 - When: a control holds keyboard focus.
 - Then: `ring`, inside the control's edge, only while the keyboard was the last thing used.
 - Unless: a field and the input surface show focus by the caret alone, their `border_strong` edge
-  unchanged; a list whose arrow keys move the selection draws no ring ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
+  unchanged; a list whose arrow keys move the selection draws none, but on a `picker_row` Tab reached ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
 - Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `its_ring_is_whole_when_cut`; look.
 
 #### T-25 At most one primary in a view
@@ -554,15 +554,15 @@ Code: `crates/ui/`
 
 | Variant | Role |
 |---|---|
-| `primary` | the one commitment in a decision area ([`T-25`](#t-25-at-most-one-primary-in-a-view)) |
-| `secondary` | an ordinary action beside it; a set picker's trigger; every button on a page that only sets values |
+| `primary` | the one commitment in a decision area (`T-25`) |
+| `secondary`, the default | an ordinary action beside it; a set picker's trigger; every button on a page that only sets values |
 | `danger`, `removes` | `C-09` |
-| none: a ghost | a familiar command in a toolbar, strip or row; an unset picker's trigger |
+| ghost (`.quiet(cx)`) | a familiar command in a toolbar, strip or row; an unset picker's trigger |
 | `quiet_muted`, `quiet_warning` | a ghost beside louder ones; one standing for what waits on the person |
 | `link`, `words_only` | words in a line of text; a tab's name, framed by its tab |
 
 - Then: one variant, the last asked for; a tone has no spelling of its own, so none contradicts
-  another. A pick-one track is `switch` ([`T-27`](#t-27-one-control-carries-a-lift)), a filter chip `choice`.
+  another. A pick-one track is `switch` (`T-27`), a filter chip `choice`.
 - Checked by: api, test `every_role_takes_the_table_colours`; review for the role.
 
 #### C-05 A control that cannot act refuses, and says why

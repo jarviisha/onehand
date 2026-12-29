@@ -386,7 +386,7 @@ pub(in crate::chat) fn status_chip(
 ) -> Action {
     let muted = cx.palette().muted_foreground;
     chip(id, cx)
-        .child(mark.beside_chrome().text_color(muted))
+        .icon(mark.text_color(muted))
         .children(counts.into_iter().map(|(signal, n)| {
             div()
                 .h_flex()

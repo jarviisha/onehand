@@ -462,6 +462,16 @@ mod tests {
                         assert!(step >= 1.05, "{name}: {variant:?} steps by {step:.3}");
                     }
                 }
+                // Pointed at is not chosen, on the surfaces choices stand on.
+                for under in [p.background, p.window] {
+                    let on = |step: crate::button::Step| over(step.bg, under);
+                    let held = on(variant.held(Held::Selected, &p));
+                    let step = contrast(on(variant.hovered(&p)), held);
+                    assert!(
+                        step >= 1.03,
+                        "{name}: {variant:?} hovered is {step:.3} from held"
+                    );
+                }
                 for (state, step) in [
                     ("rest", variant.rest(&p)),
                     ("hover", variant.hovered(&p)),

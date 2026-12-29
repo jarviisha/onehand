@@ -31,8 +31,8 @@ when changing the area:
 | Rule | Still needs review |
 | --- | --- |
 | A shared part stays closed to a style | `Styled` written by a macro; a closed type handing out its `Div`; a button's children; a box that scales, fades or clips a part; `crates/ui` itself |
-| A button is not restyled on an event | A button held in a variable or made by a helper; a `div` drawn like a button |
-| A space is on the scale | A space reaching the call through a variable, a field or a function |
+| A button is not restyled on an event | A button held in a variable or from a helper; a `div` drawn like one |
+| A space is on the scale | A space reaching the call through a variable, a field or a function, or as a sum of steps |
 | Exhaustive handling of our events | Partial `if let`, wildcard match arms, aliases and other enum declarations |
 | Code does not cite documents | Block comments, runtime strings and citations outside those patterns |
 | Fields have readers | Collection mutation counted as a read and unrelated fields sharing a name |

@@ -130,8 +130,9 @@ const DANGER_INK: f32 = 0.45;
 
 /// How much of the content ink a quiet button lays over what it stands on,
 /// under the pointer and pressed. A wash rather than a grey of its own: it
-/// stands on a page, a bar, a well and a hovered row alike, and a fixed grey
-/// is lost on whichever of them it matches.
+/// shows on a page, a bar, a well and a hovered row alike, and a fixed grey is
+/// lost on whichever of them it matches. On a page and a bar it stays short of
+/// the chosen grey; in a well, where nothing is chosen, it reaches it.
 const QUIET_HOVER: f32 = 0.08;
 const QUIET_PRESSED: f32 = 0.14;
 
