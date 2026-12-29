@@ -100,7 +100,7 @@ impl ChatPane {
                 .gap_2()
                 .min_w_0()
                 .child(div().min_w_0().truncate().child(words))
-                .children(button.map(|button| button.flex_none()))
+                .children(button)
                 .into_any_element(),
         )
     }

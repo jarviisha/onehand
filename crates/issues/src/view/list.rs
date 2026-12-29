@@ -34,9 +34,12 @@ const SEARCH_MIN: Rems = rems(4.75);
 /// filters* comes and goes.
 const BAR_WORDS_MIN: Rems = rems(36.);
 
+/// The least a filter's picker keeps: its caret and the room round it.
+const FILTER_MIN: Rems = rems(2.);
+
 /// The least the label picker is squeezed to, its caret and a few letters;
 /// past it the pickers before it give way.
-const LABEL_MIN: Rems = rems(3.);
+const LABEL_MIN: Rems = rems(2.75);
 
 /// Whether the filter bar spells itself out, being `width` wide.
 fn bar_worded(width: Rems) -> bool {
@@ -274,11 +277,7 @@ impl IssuesView {
                     .child(
                         // No clearing cross: *Clear filters* clears the
                         // search with every filter.
-                        search_input(&query, cx)
-                            .unframed()
-                            .without_clear()
-                            .short()
-                            .h_full(),
+                        search_input(&query, cx).unframed().without_clear(),
                     )
                     .child(end_fade(cx)),
             )
@@ -294,14 +293,14 @@ impl IssuesView {
                     .px(onehand_ui::tokens::ROW_INSET)
                     .child(
                         div()
-                            .min_w_0()
+                            .min_w(FILTER_MIN)
                             .h_flex()
                             .debug_selector(|| "issues-half".into())
                             .child(half),
                     )
                     .child(
                         div()
-                            .min_w_0()
+                            .min_w(FILTER_MIN)
                             .h_flex()
                             .debug_selector(|| "issues-work".into())
                             .child(by_work),
@@ -530,8 +529,7 @@ impl IssuesView {
             None => "Show only issues with a label".to_string(),
         })
         // Its name truncates where the bar is too narrow for every filter.
-        .flex_shrink(1.)
-        .min_w_0();
+        .gives_way();
         let root = self.root.as_ref()?.display().to_string();
         let view = cx.entity();
         let pick = move |label: Option<String>| {
@@ -572,7 +570,6 @@ impl IssuesView {
                     menu
                 },
             )
-            .trigger_style(gives_way())
             .into_any_element(),
         )
     }
@@ -710,16 +707,11 @@ impl IssuesView {
     }
 }
 
-/// A label as a small tag, on a tint of its kind's hue.
-pub(super) fn chip(label: String, cx: &App) -> onehand_ui::Badge {
-    onehand_ui::label_badge(label, cx)
-}
-
 mod row;
 mod state;
 
 pub(super) use state::work_filter;
-use state::{Narrowing, Reads, after_jump, gives_way, half_filter, listed, showing_line};
+use state::{Narrowing, Reads, after_jump, half_filter, listed, showing_line};
 
 #[cfg(test)]
 mod tests;

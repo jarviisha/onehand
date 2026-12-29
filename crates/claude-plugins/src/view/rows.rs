@@ -158,7 +158,7 @@ impl PluginsView {
                 line.child("· set elsewhere")
             });
 
-        let chips = component_chips(plugin, cx);
+        let chips = component_chips(plugin);
         let handle = self.rows.get(&plugin.id).cloned();
         let slot_focus = handle.clone();
         let open = plugin.clone();

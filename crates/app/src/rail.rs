@@ -17,7 +17,6 @@
 //! What a row *is* — its state, its words, its age — is decided in
 //! [`model`], without drawing, and the same rows are what the keyboard walks.
 
-use crate::controls::Quiet as _;
 use crate::controls::Short as _;
 use crate::shell::Shell;
 use crate::tokens::ROW_H;
@@ -313,9 +312,9 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
     div()
         .v_flex()
         .size_full()
-        .bg(cx.palette().sidebar)
+        .bg(cx.palette().window)
         .text_size(crate::tokens::CHROME_TEXT)
-        .text_color(cx.palette().sidebar_foreground)
+        .text_color(cx.palette().window_foreground)
         // The first of the rail's rows, a breath under the title bar's
         // workspace so the two do not read as one block.
         .child(
@@ -399,10 +398,9 @@ fn more(group: Option<PathBuf>, hidden: usize, cx: &mut Context<Shell>) -> AnyEl
         .child(mark_slot(div()))
         .child(
             crate::controls::action(gpui::ElementId::Name(id))
-                .quiet(cx)
+                .quiet_muted()
                 .short()
                 .label(format!("{hidden} more"))
-                .text_color(cx.palette().muted_foreground)
                 .on_click(cx.listener(move |shell: &mut Shell, _, _, cx| {
                     shell.rail_state_mut().uncapped.push(group.clone());
                     cx.notify();

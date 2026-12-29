@@ -199,7 +199,7 @@ pub(super) fn prose_style(window: &Window, cx: &App) -> MarkdownStyle {
                 .overflow_hidden()
                 .p(CODE_BLOCK_PAD)
                 .rounded(cx.palette().radius_lg)
-                .bg(cx.palette().muted)
+                .bg(cx.palette().well)
                 .text_color(cx.palette().foreground)
                 .border_0()
                 .text_size(crate::tokens::CODE_TEXT)

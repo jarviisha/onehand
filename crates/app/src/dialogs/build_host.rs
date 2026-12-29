@@ -9,7 +9,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 use std::rc::Rc;
 
 /// The build host form. **No trigger**, for the other forms' reason: the
@@ -104,7 +104,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 crate::controls::action("cancel-build-host")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_build_host(cx);
                     })),
@@ -113,7 +113,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 crate::controls::action("save-build-host")
                     .tall()
                     .primary()
-                    .tall_label(act)
+                    .label(act)
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
                             shell.save_build_host(window, cx);

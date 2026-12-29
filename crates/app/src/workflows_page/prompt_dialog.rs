@@ -16,7 +16,7 @@ use onehand_ui::Locked as _;
 use onehand_ui::Overlays as _;
 
 /// How tall its field stands: most of a screen, scrolling past that.
-const PROMPT_EDITOR_H: gpui::Rems = gpui::rems(28.);
+const PROMPT_EDITOR_LINES: u8 = 22;
 
 /// Open the dialog on `prompt`, the field of step `label`. A shipped
 /// workflow's opens to be read, with *Close* alone.
@@ -64,7 +64,6 @@ pub(super) fn open(
         );
         dialog
             .size(onehand_ui::DialogSize::Viewer, window)
-            .p_4()
             .close_button(false)
             // A press beside it would throw the prompt being written away
             // without asking.
@@ -74,7 +73,11 @@ pub(super) fn open(
                     .v_flex()
                     .gap_4()
                     .child(super::form::variables_hint(cx))
-                    .child(text_area(&editor, cx).h(PROMPT_EDITOR_H).locked(read_only));
+                    .child(
+                        text_area(&editor, cx)
+                            .lines(PROMPT_EDITOR_LINES)
+                            .locked(read_only),
+                    );
                 content.form("prompt-dialog-form", title.clone(), body, window, cx)
             })
             .actions(footer)

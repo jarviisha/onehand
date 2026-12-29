@@ -247,6 +247,9 @@ fn documents() -> Vec<(String, String)> {
 }
 
 #[cfg(test)]
+mod builders;
+
+#[cfg(test)]
 mod docs;
 
 #[cfg(test)]

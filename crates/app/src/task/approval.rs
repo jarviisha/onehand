@@ -8,7 +8,7 @@ use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_area;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, IntoElement, ParentElement, Rems, Styled, Window, div, rems};
+use gpui::{App, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::task::Approval;
 use onehand_core::task::work::{ANSWER_CHANGED, UnderReview, Waits};
 use onehand_ui::Layout;
@@ -43,7 +43,7 @@ pub(crate) fn press_continue(approval: &Approval, window: &mut Window, cx: &mut 
 }
 
 /// How tall the note sent back stands: a few sentences in view.
-const NOTE_H: Rems = rems(10.);
+const NOTE_LINES: u8 = 7;
 
 /// Put up what task `task`'s run waits on approval for, as `review` read it:
 /// the answer the step kept, as the markdown it was written in, saying first
@@ -176,7 +176,7 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
                                 )),
                         )
                     })
-                    .child(text_area(&note, cx).h(NOTE_H));
+                    .child(text_area(&note, cx).lines(NOTE_LINES));
                 content.form("workflow-revise-form", "Send it back", column, window, cx)
             })
             .actions(

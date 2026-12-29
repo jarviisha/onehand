@@ -13,7 +13,7 @@ use gpui::{
 use onehand_core::remote::{BridgeState, TokenSource, TokenWrite};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::{Refuses as _, Short as _, Tall as _, TallLabel as _};
+use onehand_ui::{Refuses as _, Short as _, Tall as _};
 
 /// The fields the group is typed into.
 pub struct TelegramDraft {
@@ -170,7 +170,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 .child(
                     crate::controls::action("telegram-token-delete")
                         .short()
-                        .removes(cx)
+                        .removes()
                         .label("Delete…")
                         .loading(writing)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -192,7 +192,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 crate::controls::action("telegram-token-cancel")
                     .tall()
                     .secondary()
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         keep.update(cx, |shell, cx| shell.show_saved_telegram_token(window, cx));
                     })
@@ -210,7 +210,7 @@ fn token_row(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::action("telegram-token-save")
                         .tall()
                         .secondary()
-                        .tall_label("Save")
+                        .label("Save")
                         .loading(writing)
                         .refuses(empty.then_some("Paste the bot token first"))
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
@@ -253,7 +253,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 None,
                 crate::controls::action(("telegram-chat-remove", idx))
                     .short()
-                    .removes(cx)
+                    .removes()
                     .label("Remove")
                     .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                         let id = id.clone();
@@ -292,7 +292,7 @@ fn chats(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                     crate::controls::action("telegram-chat-add")
                         .tall()
                         .secondary()
-                        .tall_label("Add")
+                        .label("Add")
                         .refuses(refusal)
                         .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                             add.update(cx, |shell, cx| shell.add_telegram_chat(window, cx));

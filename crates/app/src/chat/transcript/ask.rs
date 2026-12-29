@@ -1,7 +1,7 @@
 use super::metrics::{ASK_TAB_W, CARD_PAD, PART_GAP, TEXT_SM};
 use super::parts::{
     ActivityRow, BlockingBody, Object, RowMark, activity_row, card_body, card_foot, card_head,
-    detail_well, grows, pill, pinned_card,
+    detail_well, pill, pinned_card,
 };
 use super::{fold_key, live_index};
 use crate::chat::session::ChatSession;
@@ -184,7 +184,6 @@ impl AskForm<'_> {
                     .quiet(cx)
                     .short()
                     .selected(open)
-                    .flex_none()
                     .child(
                         div()
                             .h_flex()
@@ -273,42 +272,24 @@ impl AskForm<'_> {
                             .child(description),
                     );
                 }
-                grows(crate::controls::action(("ask-choice", o)))
-                    .quiet(cx)
-                    // **The taken choice is the selected step**, as every
-                    // pick-one row's is, and a destructive one is named by its
-                    // danger word rather than by an edge.
+                // **The fill is where the keyboard is, the mark what is taken**,
+                // as in every list picked from: an arrow press moves the one
+                // and settles nothing, and the two can stand on one row. A
+                // destructive choice is named by its danger word, never by an
+                // edge. A long label or a description grows the row, to about
+                // the two lines the typed answer under the list stands at.
+                let here = cursor == Some(onehand_core::chat::AskRow::Choice(o));
+                onehand_ui::picker_row(("ask-choice", o), here, cx)
+                    .choice(single)
                     .selected(on)
-                    // **Bare at rest**, a row of the card as a list's rows are:
-                    // a well under each choice stacked a layer per row on a
-                    // card that is itself a layer.
-                    // **A form's field height as the floor.** A longer label
-                    // or a description grows the row past it, to about the
-                    // two lines the typed answer under the list stands at.
-                    .px_3()
-                    .py_1()
-                    .w_full()
-                    .min_h(CONTROL_H)
-                    // The keyboard's own position, which has to show without
-                    // being an answer: an arrow press moves it and settles
-                    // nothing, so it is the hover step, a step short of the
-                    // taken row's, and no frame.
-                    .when(
-                        !on && cursor == Some(onehand_core::chat::AskRow::Choice(o)),
-                        |row| row.bg(cx.palette().list_hover),
-                    )
-                    // **One child, holding the row's own layout.** A `Button`
-                    // wraps what it is given in a content box of its own, so a
-                    // flex written on the button decides nothing. The mark and
-                    // the key sit on the row's middle, so the column of marks
-                    // stays straight whatever the agent wrote.
+                    .wraps()
                     .child(
                         div()
                             .h_flex()
+                            .flex_1()
+                            .min_w_0()
                             .items_center()
                             .gap_3()
-                            .w_full()
-                            .child(onehand_ui::choice_mark(on, single, cx))
                             .child(words)
                             .children(ask_key_hint(o + 1, cx)),
                     )
@@ -384,16 +365,12 @@ impl AskForm<'_> {
                 .border_1()
                 .border_color(match cursor {
                     true => cx.palette().ring,
-                    false => cx.palette().input,
+                    false => cx.palette().border_strong,
                 })
-                .child(
-                    div().flex_1().min_w_0().child(
-                        // On the well's own fill: the well is the field.
-                        text_area(&state, cx)
-                            .bg(cx.palette().transparent)
-                            .border_0(),
-                    ),
-                )
+                .child(div().flex_1().min_w_0().child(
+                    // On the well's own fill: the well is the field.
+                    text_area(&state, cx).unframed(),
+                ))
                 .children(key),
         )
     }
@@ -736,6 +713,13 @@ pub(super) fn labelled_owned(
         .h_flex()
         .items_center()
         .gap_2()
-        .child(words)
-        .children(action.and_then(|action| super::key_label(action, cx)))
+        .min_w_0()
+        // In a box that may shrink, so words too long for the card take
+        // another line rather than run past the button.
+        .child(div().min_w_0().child(words))
+        .children(
+            action
+                .and_then(|action| super::key_label(action, cx))
+                .map(|key| div().flex_none().child(key)),
+        )
 }

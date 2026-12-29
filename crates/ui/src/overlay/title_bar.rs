@@ -11,9 +11,9 @@ use crate::{Layout as _, Paint as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Background, ClickEvent, Decorations, Hsla, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement, Pixels, Refineable as _, RenderOnce,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, TitlebarOptions, Window,
-    WindowControlArea, WindowOptions, div, linear_color_stop, linear_gradient, px,
+    IntoElement, MouseButton, ParentElement, Pixels, RenderOnce, StatefulInteractiveElement as _,
+    Styled as _, TitlebarOptions, Window, WindowControlArea, WindowOptions, div, linear_color_stop,
+    linear_gradient, px,
 };
 use std::rc::Rc;
 
@@ -50,7 +50,6 @@ pub fn window_options() -> WindowOptions {
 /// The window's own title bar: what [`title_bar`] makes.
 #[derive(IntoElement)]
 pub struct TitleBar {
-    style: StyleRefinement,
     children: Vec<AnyElement>,
     on_close_window: Option<Close>,
 }
@@ -58,7 +57,6 @@ pub struct TitleBar {
 /// A title bar for the caller to fill.
 pub fn title_bar() -> TitleBar {
     TitleBar {
-        style: StyleRefinement::default(),
         children: Vec::new(),
         on_close_window: None,
     }
@@ -72,12 +70,6 @@ impl TitleBar {
     ) -> Self {
         self.on_close_window = Some(Rc::new(close));
         self
-    }
-}
-
-impl Styled for TitleBar {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
     }
 }
 
@@ -106,7 +98,7 @@ impl RenderOnce for TitleBar {
         let linux = cfg!(target_os = "linux");
         let web = cfg!(target_family = "wasm");
         let moving = window.use_state(cx, |_, _| Moving(false));
-        let mut bar = div()
+        let bar = div()
             .id("title-bar")
             .flex()
             .flex_row()
@@ -114,10 +106,11 @@ impl RenderOnce for TitleBar {
             .justify_between()
             .h(TITLE_BAND)
             .pl(BAR_INSET)
-            .border_b_1()
-            .border_color(palette.border)
-            .bg(fill(palette.sidebar, palette.background));
-        bar.style().refine(&self.style);
+            // Its controls sit a little low in it, off the window's top edge.
+            // No line under it: it stands on the window's fill, and what is
+            // under it parts from it by a gap.
+            .pt_1p5()
+            .bg(fill(palette.window, palette.background));
         div().flex_shrink_0().child(
             bar.on_click(|event, window, _| {
                 if event.click_count() == 2 {

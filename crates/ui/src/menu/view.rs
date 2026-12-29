@@ -344,10 +344,6 @@ impl MenuView {
         };
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a menu's rows and headings are lettered a step over chrome, as they were"
-    )]
     fn row(
         &self,
         ix: usize,
@@ -368,7 +364,8 @@ impl MenuView {
             Item::Heading(label) | Item::Submenu { label, .. } => Some(label.clone()),
             Item::Separator | Item::Row(_) => None,
         };
-        let lit = |this: gpui::StyleRefinement| this.bg(p.accent).text_color(p.accent_foreground);
+        let lit =
+            |this: gpui::StyleRefinement| this.bg(p.selected).text_color(p.selected_foreground);
         let row = div()
             .id(ix)
             .role(Role::MenuItem)
@@ -378,7 +375,7 @@ impl MenuView {
             .gap_x_1()
             .py_0()
             .px(ROW_INSET)
-            .text_sm()
+            .text_size(crate::tokens::CHROME_TEXT)
             .text_color(p.foreground)
             .relative()
             .items_center()
@@ -408,7 +405,7 @@ impl MenuView {
             }))
             .when(!still, |this| {
                 this.hover(lit).when(selected, |this| {
-                    this.bg(p.accent).text_color(p.accent_foreground)
+                    this.bg(p.selected).text_color(p.selected_foreground)
                 })
             })
             .when(still, |this| this.text_color(p.muted_foreground));

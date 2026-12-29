@@ -534,7 +534,6 @@ impl ChangesView {
                 onehand_ui::action("changes-collapse")
                     .short()
                     .quiet(cx)
-                    .flex_none()
                     .label("Collapse all")
                     .refuses((!open).then_some("No file is open"))
                     .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.collapse_all(cx))),
@@ -566,8 +565,7 @@ impl ChangesView {
         .accessibility_label(format!("Changes shown: {name}"))
         // Cut on a narrow bar, it is said whole here.
         .tooltip(format!("Changes shown: {name}"))
-        .flex_shrink(1.)
-        .min_w_0()
+        .gives_way()
         .debug_selector(|| "changes-comparison".into());
         let view = cx.entity();
         // The project's own, so a switch of project closes it.
@@ -592,12 +590,6 @@ impl ChangesView {
                     )
                 })
             },
-        )
-        .trigger_style(
-            gpui::StyleRefinement::default()
-                .flex()
-                .min_w_0()
-                .flex_shrink(1.),
         )
         .into_any_element()
     }

@@ -4,7 +4,7 @@
 use super::*;
 use crate::controls::Short as _;
 use crate::controls::text_input;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 
 pub struct Editor {
     editing: Option<usize>,
@@ -167,7 +167,7 @@ impl Render for Editor {
                                     // Secondary: Settings holds no primary.
                                     crate::controls::action("save-shortcut")
                                         .tall()
-                                        .tall_label("Save")
+                                        .label("Save")
                                         .secondary()
                                         .on_click(cx.listener(move |editor, _, window, cx| {
                                             editor.save(index, false, window, cx)
@@ -177,7 +177,7 @@ impl Render for Editor {
                                     crate::controls::action("cancel-shortcut")
                                         .tall()
                                         .secondary()
-                                        .tall_label("Cancel")
+                                        .label("Cancel")
                                         .on_click(cx.listener(|editor, _, window, cx| {
                                             editor.cancel(window, cx)
                                         })),

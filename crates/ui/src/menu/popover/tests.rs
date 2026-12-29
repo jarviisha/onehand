@@ -5,8 +5,8 @@
 use super::super::{menu_below, menu_item, popup};
 use gpui::{
     Anchor, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement,
-    Modifiers, ParentElement as _, Pixels, Point, Render, StyleRefinement, Styled as _,
-    TestAppContext, VisualTestContext, Window, div, point, px, size,
+    Modifiers, ParentElement as _, Pixels, Point, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, point, px, size,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -38,7 +38,6 @@ struct Page {
 
 impl Page {
     fn boxed(&self) -> AnyElement {
-        let fill = StyleRefinement::default().w_full();
         let heard = self.heard.clone();
         if self.menu {
             return menu_below("menu", button(), move |menu, _, _| {
@@ -54,12 +53,13 @@ impl Page {
             })
             .into_any_element();
         }
-        let mut boxed = popup("box", button(), |_, _| content())
+        let button = match self.fill {
+            true => button().fills(),
+            false => button(),
+        };
+        let mut boxed = popup("box", button, |_, _| content())
             .on_open_change(move |open, _, _| heard.borrow_mut().push(format!("open {open}")));
         boxed.0 = boxed.0.corner(self.corner);
-        if self.fill {
-            boxed.0 = boxed.0.button_style(fill);
-        }
         boxed.into_any_element()
     }
 }
@@ -168,34 +168,34 @@ fn landed(
         .unwrap_or_else(|| panic!("the box is not open, {corner:?} at {at:?} filling {fill}"))
 }
 
-/// A box hangs where the library's hung, from each corner, in the open, at
+/// A box hangs a gap from its button, from each corner, in the open, at
 /// the window's right edge and foot, and with its button filling its slot.
-/// Taken while the two agreed exactly: x, y, width and height, corner by
+/// The table is x, y, width and height, corner by
 /// corner, place by place.
 #[gpui::test]
 fn a_box_hangs_where_the_table_says(cx: &mut TestAppContext) {
     const HUNG: [[f32; 4]; 24] = [
-        [212.0, 248.0, 40.0, 40.0],
-        [212.0, 248.0, 40.0, 40.0],
-        [32.0, 53.0, 40.0, 40.0],
-        [32.0, 53.0, 40.0, 40.0],
+        [212.0, 240.0, 40.0, 40.0],
+        [212.0, 240.0, 40.0, 40.0],
+        [32.0, 45.0, 40.0, 40.0],
+        [32.0, 45.0, 40.0, 40.0],
         [212.0, 540.0, 40.0, 40.0],
-        [740.0, 248.0, 40.0, 40.0],
-        [204.0, 248.0, 40.0, 40.0],
-        [348.0, 248.0, 40.0, 40.0],
-        [24.0, 53.0, 40.0, 40.0],
-        [168.0, 53.0, 40.0, 40.0],
+        [740.0, 240.0, 40.0, 40.0],
+        [193.0, 240.0, 40.0, 40.0],
+        [348.0, 240.0, 40.0, 40.0],
+        [20.0, 45.0, 40.0, 40.0],
+        [168.0, 45.0, 40.0, 40.0],
         [348.0, 540.0, 40.0, 40.0],
-        [740.0, 248.0, 40.0, 40.0],
+        [740.0, 240.0, 40.0, 40.0],
         [212.0, 144.0, 40.0, 40.0],
         [212.0, 144.0, 40.0, 40.0],
         [32.0, 20.0, 40.0, 40.0],
         [32.0, 20.0, 40.0, 40.0],
         [212.0, 514.0, 40.0, 40.0],
         [740.0, 144.0, 40.0, 40.0],
-        [204.0, 144.0, 40.0, 40.0],
+        [193.0, 144.0, 40.0, 40.0],
         [348.0, 144.0, 40.0, 40.0],
-        [24.0, 20.0, 40.0, 40.0],
+        [20.0, 20.0, 40.0, 40.0],
         [168.0, 20.0, 40.0, 40.0],
         [348.0, 514.0, 40.0, 40.0],
         [740.0, 144.0, 40.0, 40.0],

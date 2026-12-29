@@ -350,7 +350,7 @@ fn trail(
         .file_name()
         .map(|name| SharedString::from(name.to_string_lossy().into_owned()));
     let back = onehand_ui::crumbs(
-        onehand_ui::crumb_link("task-back", "Tasks", cx).on_click(
+        onehand_ui::crumb_link("task-back", "Tasks").on_click(
             cx.listener(|page: &mut TasksPage, _, window, cx| page.close_detail(window, cx)),
         ),
         project
@@ -452,7 +452,6 @@ fn facts(
         let (told, tip) = (named.clone(), format!("Show issue {named}"));
         crate::controls::action("task-issue")
             .link()
-            .beside_meta()
             .label(named)
             .tooltip(tip)
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -510,7 +509,6 @@ fn way_out(
                 crate::controls::action("task-merge")
                     .short()
                     .secondary()
-                    .flex_none()
                     .debug_selector(|| "task-merge".into())
                     .label(crate::tasks_page::TaskAct::MergePullRequest.label())
                     .on_click(cx.listener(move |_, _: &gpui::ClickEvent, _, cx| {
@@ -607,9 +605,7 @@ fn pull_request_line(said: String, tip: String, url: String) -> gpui::Div {
     div().h_flex().min_w_0().child(
         crate::controls::action("task-pull-request")
             .link()
-            .beside_meta()
-            .min_w_0()
-            .flex_shrink_1()
+            .gives_way()
             .debug_selector(|| "task-pull-request".into())
             .label(said)
             .tooltip(tip)

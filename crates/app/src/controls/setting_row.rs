@@ -39,10 +39,13 @@ pub(crate) fn setting_row(
 ) -> AnyElement {
     let known = offered.is_some();
     let (shown, more) = chips(offered.unwrap_or_default(), current);
-    let warning = crate::theme::status_ink(cx).warning;
-    let chip = |n: usize, label: SharedString, to: Option<String>, on: bool| {
+    let chip = |n: usize, label: SharedString, to: Option<String>, on: bool, warned: bool| {
         let pick = pick.clone();
-        onehand_ui::segment(
+        let segment = match warned {
+            true => onehand_ui::warned_segment,
+            false => onehand_ui::segment,
+        };
+        segment(
             SharedString::from(format!("{id}-{n}")),
             label,
             on,
@@ -56,35 +59,40 @@ pub(crate) fn setting_row(
     let chips = shown.into_iter().enumerate().map(|(n, (value, offered))| {
         let on = current == Some(value.as_str());
         match offered || !known {
-            true => chip(n + 1, value.clone().into(), Some(value), on),
+            true => chip(n + 1, value.clone().into(), Some(value), on, false),
             false if strict => chip(
                 n + 1,
                 format!("{value} · not offered").into(),
                 Some(value),
                 on,
+                true,
             )
-            .text_color(warning)
             // A refusal keeps its own tooltip.
             .when(refused.is_none(), |chip| {
                 chip.tooltip("The agent does not offer it: a run with it fails")
             }),
             // An option's values were learned under whatever model ran
             // then: one missing may be offered under the step's.
-            false => chip(n + 1, format!("{value} · not seen").into(), Some(value), on)
-                .text_color(crate::theme::meta_ink(cx))
-                .when(refused.is_none(), |chip| {
-                    chip.tooltip(
-                        "Not among what the agent offered under the model it last ran; \
+            false => chip(
+                n + 1,
+                format!("{value} · not seen").into(),
+                Some(value),
+                on,
+                false,
+            )
+            .when(refused.is_none(), |chip| {
+                chip.tooltip(
+                    "Not among what the agent offered under the model it last ran; \
                      the run checks it when the step starts",
-                    )
-                }),
+                )
+            }),
         }
     });
     div()
         .v_flex()
         .gap_1()
         .child(onehand_ui::choice_track(
-            std::iter::once(chip(0, run.into(), None, current.is_none())).chain(chips),
+            std::iter::once(chip(0, run.into(), None, current.is_none(), false)).chain(chips),
             cx,
         ))
         .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))

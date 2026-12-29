@@ -55,7 +55,7 @@ fn marks_take_the_palettes_inks(cx: &mut TestAppContext) {
             };
             let inks = Inks {
                 inline_code: gpui::HighlightStyle {
-                    background_color: Some(palette.accent),
+                    background_color: Some(palette.selected),
                     ..Default::default()
                 },
                 mono: palette.mono_font_family.clone(),
@@ -92,7 +92,7 @@ fn marks_take_the_palettes_inks(cx: &mut TestAppContext) {
             }
             let code = style("c");
             assert_eq!(code.family, Some(palette.mono_font_family.clone()));
-            assert_eq!(code.style.background_color, Some(palette.accent));
+            assert_eq!(code.style.background_color, Some(palette.selected));
         }
     });
 }
@@ -649,7 +649,8 @@ fn heights(
 }
 
 /// The lines of the frozen table under `[name]`. The table was taken from
-/// our view while gpui-component's agreed with it exactly.
+/// our view while gpui-component's agreed with it exactly, and again when a
+/// code block's and a table cell's room above and below came onto the scale.
 fn frozen(name: &str) -> Vec<&'static str> {
     let head = format!("[{name}]");
     include_str!("frozen.txt")

@@ -15,7 +15,7 @@ use onehand_core::push::request::Standing;
 use onehand_core::push::{COMMITS_SHOWN, Plan};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{Locked as _, Tall as _, TallLabel as _};
+use onehand_ui::{Locked as _, Tall as _};
 
 /// How tall the commits stand before they scroll.
 const COMMITS_H: gpui::Rems = gpui::rems(12.);
@@ -102,7 +102,7 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
                 crate::controls::action("cancel-push")
                     .tall()
                     .quiet(cx)
-                    .tall_label(match sending {
+                    .label(match sending {
                         true => "Stop",
                         false => "Cancel",
                     })
@@ -119,7 +119,7 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
                 crate::controls::action("commit-push")
                     .tall()
                     .primary()
-                    .tall_label(match (again, wanted, sends) {
+                    .label(match (again, wanted, sends) {
                         (true, _, _) => "Try again",
                         (false, true, true) => "Push and open",
                         (false, true, false) => "Open pull request",
@@ -185,8 +185,7 @@ fn pull_request(
             let merge = crate::controls::action("push-merge")
                 .tall()
                 .secondary()
-                .flex_none()
-                .tall_label("Merge…")
+                .label("Merge…")
                 .debug_selector(|| "push-merge".into())
                 // Merged now, the commits listed would be left behind.
                 .refuses(match (draft.locked, draft.sends) {
@@ -205,8 +204,7 @@ fn pull_request(
                     .child(
                         crate::controls::action("push-pull-request")
                             .link()
-                            .min_w_0()
-                            .flex_shrink_1()
+                            .gives_way()
                             .debug_selector(|| "push-updates".into())
                             .label(match draft.sends {
                                 true => format!("Updates #{number}, {title}"),

@@ -78,7 +78,8 @@ impl Composer {
         let add_open = self.overlay == Some(Overlay::Add);
         let add = {
             let session = session.clone();
-            chip("add", add_open, cx)
+            chip("add", cx)
+                .opened(add_open)
                 .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 // Named whether or not its menu is open; the tooltip only
                 // stands down over the menu.
@@ -103,7 +104,7 @@ impl Composer {
             .p_1p5()
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.palette().input)
+            .border_color(cx.palette().border_strong)
             .shadow(lift.clone())
             .rounded(cx.palette().radius_lg)
             // Held always, so the card's keys reach the input wherever the
@@ -182,22 +183,15 @@ impl Composer {
                     ))
                     // On the card's own fill: the card is the field, so the
                     // text area draws no fill of its own.
-                    .child(
-                        text_area(&self.state, cx)
-                            .bg(cx.palette().transparent)
-                            .border_0()
-                            .on_paste({
-                                let composer = cx.entity().downgrade();
-                                move |item, window, cx| {
-                                    let handle = window.window_handle();
-                                    composer
-                                        .update(cx, |composer, cx| {
-                                            composer.attach_pasted(item, handle, cx)
-                                        })
-                                        .unwrap_or(false)
-                                }
-                            }),
-                    ),
+                    .child(text_area(&self.state, cx).unframed().on_paste({
+                        let composer = cx.entity().downgrade();
+                        move |item, window, cx| {
+                            let handle = window.window_handle();
+                            composer
+                                .update(cx, |composer, cx| composer.attach_pasted(item, handle, cx))
+                                .unwrap_or(false)
+                        }
+                    })),
             )
             .child(
                 div()
@@ -271,7 +265,8 @@ impl Composer {
         let pick = fast_action(session, cx)?;
         let session = session.clone();
         Some(
-            chip("fast-selector", open, cx)
+            chip("fast-selector", cx)
+                .opened(open)
                 .child(bolt(pick.lit, cx))
                 .dropdown_caret(true)
                 .accessibility_label(pick.label.clone())
@@ -304,12 +299,12 @@ impl Composer {
         let branch_open = self.overlay == Some(Overlay::Branch);
         let branch = git.map(|line| {
             let session = session.clone();
-            chip("branch", branch_open, cx)
-                .flex_shrink_1()
-                .min_w_0()
+            chip("branch", cx)
+                .opened(branch_open)
+                .gives_way()
                 .accessibility_label(format!("Branch: {line}"))
-                .child(onehand_ui::glyph(onehand_ui::Icon::GitBranch).beside_chrome())
-                .child(chip_text(line))
+                .icon(onehand_ui::Icon::GitBranch)
+                .label(line)
                 .dropdown_caret(true)
                 .when(!branch_open, |chip| {
                     chip.tooltip("The branch checked out here")
@@ -390,9 +385,8 @@ pub(in crate::chat) fn status_chip(
     cx: &App,
 ) -> Action {
     let muted = cx.palette().muted_foreground;
-    chip(id, false, cx)
-        .gap_1p5()
-        .child(mark.beside_chrome().text_color(muted))
+    chip(id, cx)
+        .icon(mark.text_color(muted))
         .children(counts.into_iter().map(|(signal, n)| {
             div()
                 .h_flex()
@@ -424,15 +418,13 @@ fn control_chip(
         return None;
     }
     Some(
-        chip("control-onehand", false, cx)
-            .flex_shrink_1()
-            .min_w_0()
-            .child(
+        chip("control-onehand", cx)
+            .gives_way()
+            .icon(
                 onehand_ui::glyph(onehand_ui::Icon::Bot)
-                    .beside_chrome()
                     .text_color(crate::theme::status_ink(cx).warning),
             )
-            .child(chip_text("Controls onehand"))
+            .label("Controls onehand")
             .tooltip("This session's agent can use onehand's tools. Press to stop it")
             .on_click(cx.listener(move |_: &mut Composer, _, _, cx| {
                 crate::control::switch(uid, false, cx);
@@ -455,19 +447,17 @@ fn switch_offer(session: &Entity<ChatSession>, cx: &App) -> Option<impl IntoElem
     }
     // Its words give way before the level's at the strip's end; the tooltip
     // says them whole.
-    let trigger = chip(("switch-agent", chat.uid), false, cx)
-        .child(chip_text("Switch agent…"))
+    let trigger = chip(("switch-agent", chat.uid), cx)
+        .label("Switch agent…")
         .tooltip("Switch agent: a limit refuses this agent's prompts")
         .debug_selector(|| "composer-switch-agent".into())
-        .flex_shrink_1()
-        .min_w_0();
+        .gives_way();
     let session = session.clone();
     let menu = crate::controls::menu_below(
         ("switch-agent-popup", chat.uid),
         trigger,
         move |menu, _, cx| crate::chat::pane::agent_rows(menu, &session, cx),
     )
-    .trigger_style(gpui::StyleRefinement::default().min_w_0())
     // Above the strip, as the card's pickers beside it open.
     .anchor(gpui::Anchor::BottomLeft);
     Some(menu)
@@ -523,15 +513,11 @@ fn option_action(
     cx: &mut Context<Composer>,
 ) -> impl IntoElement + use<> {
     let session = session.clone();
-    chip("model-selector", open, cx)
-        .max_w(OPTION_MAX_W)
-        .flex_shrink_1()
-        .min_w_0()
-        // Children and not the button's `label`, which gpui-component 0.8.0
-        // boxed `flex_none`: against the cap it would push the caret past the clip,
-        // so the words are named for a screen reader here.
+    chip("model-selector", cx)
+        .opened(open)
+        .gives_way_to(OPTION_MAX_W)
         .accessibility_label(format!("Model: {label}"))
-        .child(chip_text(label))
+        .label(label)
         .dropdown_caret(true)
         .when(!open, |chip| {
             chip.tooltip("Choose the model and other options")
@@ -550,8 +536,8 @@ fn effort_chip(
     cx: &mut Context<Composer>,
 ) -> impl IntoElement + use<> {
     let session = session.clone();
-    chip("effort-selector", open, cx)
-        .flex_none()
+    chip("effort-selector", cx)
+        .opened(open)
         .accessibility_label(format!("Effort: {label}"))
         .child(div().text_color(crate::theme::meta_ink(cx)).child(label))
         .dropdown_caret(true)

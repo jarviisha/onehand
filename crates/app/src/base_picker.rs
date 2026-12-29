@@ -6,8 +6,7 @@
 
 use crate::controls::Refuses as _;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement as _, SharedString,
-    Styled as _, Window,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement as _, SharedString, Window,
 };
 use onehand_core::base::{Choices, StartFrom};
 use std::rc::Rc;
@@ -125,8 +124,7 @@ pub(crate) fn base_picker(
     };
     let trigger = onehand_ui::picker((id.clone(), "trigger"), words.clone(), set, size, cx)
         // Its words are cut where its place is narrower than they are.
-        .flex_shrink(1.)
-        .min_w_0()
+        .gives_way()
         .debug_selector(|| "base-picker".into());
     if refused.is_some() {
         return trigger.refuses(refused).into_any_element();
@@ -141,10 +139,6 @@ pub(crate) fn base_picker(
         })
         .collect();
     let then = Rc::new(then);
-    let gives_way = gpui::StyleRefinement::default()
-        .flex()
-        .min_w_0()
-        .flex_shrink(1.);
     crate::controls::menu_below((id, "menu"), trigger.tooltip(words), move |menu, _, _| {
         // Longer than a small window is tall.
         let mut menu = menu.scrollable(true);
@@ -158,7 +152,6 @@ pub(crate) fn base_picker(
         }
         menu.cut(&onehand_ui::Cut::more(cut).of(onehand_ui::Noun::new("branch", "branches")))
     })
-    .trigger_style(gives_way)
     .into_any_element()
 }
 

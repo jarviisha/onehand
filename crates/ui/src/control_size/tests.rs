@@ -1,7 +1,7 @@
 //! A tall button's words are lettered at the chrome size, as a field's are.
 
 use crate::Layout as _;
-use crate::{Tall as _, TallLabel as _, action, tokens};
+use crate::{Tall as _, action, tokens};
 use gpui::{
     InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext,
     Window, div,
@@ -28,7 +28,7 @@ impl Render for Probe {
                     action("tall")
                         .debug_selector(|| "tall".into())
                         .tall()
-                        .tall_label(WORDS),
+                        .label(WORDS),
                 ),
             )
     }
@@ -41,9 +41,9 @@ fn a_tall_buttons_words_take_the_chrome_size(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let words = cx.debug_bounds("words").expect("words drawn").size.width;
     let tall = cx.debug_bounds("tall").expect("button drawn").size.width;
-    // `Tall`'s inset and the button's 1px edge, a side each. Lettered at
-    // 14 the words alone ran 20px wider than this.
-    let inset = gpui::px((12. + 1.) * 2.);
+    // `Tall`'s inset, a side each. Lettered at 14 the words alone ran 20px
+    // wider than this.
+    let inset = gpui::px(12. * 2.);
     let off = (f32::from(tall) - f32::from(words + inset)).abs();
     assert!(
         off < 1.,

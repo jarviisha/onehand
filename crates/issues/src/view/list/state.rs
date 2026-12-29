@@ -5,7 +5,7 @@ use super::super::IssuesView;
 use super::Showing;
 use gpui::{
     AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, SharedString,
-    Styled as _, Window,
+    Window,
 };
 use onehand_core::issues::{self, Issues, LocalIssue};
 use onehand_core::task::work::{Next, WorkFilter};
@@ -110,14 +110,6 @@ pub(super) fn after_jump(filter: Option<WorkFilter>, to: Option<&Next>) -> Optio
     filter.filter(|filter| to.is_none_or(|next| next.passes(*filter)))
 }
 
-/// How the wrapper a bar lays out gives way with the picker in it.
-pub(super) fn gives_way() -> gpui::StyleRefinement {
-    gpui::StyleRefinement::default()
-        .flex()
-        .min_w_0()
-        .flex_shrink(1.)
-}
-
 /// The tab's picker of the half that shows, `open` and `closed` counting what
 /// the search and the label let through of each: a ghost on *Open*, where it
 /// starts, and on the secondary fill on *Closed*. The half's count stands
@@ -147,8 +139,7 @@ pub(super) fn half_filter(
     .accessibility_label(format!("Issues shown: {counted}"))
     .tooltip(format!("{counted}: show the open or the closed issues"))
     // Its words truncate where its bar is too narrow for every filter.
-    .flex_shrink(1.)
-    .min_w_0()
+    .gives_way()
     .debug_selector(|| "issues-half-trigger".into());
     let view = cx.entity();
     // The project's own, so a switch of project closes its counts.
@@ -168,7 +159,6 @@ pub(super) fn half_filter(
         menu.item(row(format!("Open {open}"), Showing::Open))
             .item(row(format!("Closed {closed}"), Showing::Closed))
     })
-    .trigger_style(gives_way())
     .into_any_element()
 }
 
@@ -194,8 +184,7 @@ pub(in crate::view) fn work_filter(
     )
     .accessibility_label(format!("Open issues by their work: {words}"))
     // Its words truncate where its bar is too narrow for every filter.
-    .flex_shrink(1.)
-    .min_w_0()
+    .gives_way()
     .debug_selector(|| "issues-work-trigger".into());
     if closed {
         return trigger
@@ -227,6 +216,5 @@ pub(in crate::view) fn work_filter(
             menu
         },
     )
-    .trigger_style(gives_way())
     .into_any_element()
 }

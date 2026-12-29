@@ -21,7 +21,7 @@ use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 
 mod agent;
 mod branch;
@@ -57,10 +57,10 @@ pub(crate) use route::route;
 pub(crate) use start_task::start_task;
 
 /// How tall a form's details field stands: a paragraph in view.
-const DETAILS_H: gpui::Rems = gpui::rems(8.);
+const DETAILS_LINES: u8 = 6;
 /// How tall a form's instructions field stands: a line or two, since they are
 /// optional and added to every step.
-const INSTRUCTIONS_H: gpui::Rems = gpui::rems(4.);
+const INSTRUCTIONS_LINES: u8 = 3;
 /// How tall the first prompt's preview grows before it scrolls, so the form's
 /// fields stay in reach under it.
 const PREVIEW_MAX_H: gpui::Rems = gpui::rems(12.);
@@ -297,7 +297,6 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
 
     Dialog::new(cx)
         .size(onehand_ui::DialogSize::Form, window)
-        .p_4()
         .close_button(false)
         .on_ok(enter_presses(
             cx.entity().downgrade(),
@@ -400,13 +399,13 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                                 .child(field(
                                     "Details",
                                     None,
-                                    text_area(&body, cx).h(DETAILS_H),
+                                    text_area(&body, cx).lines(DETAILS_LINES),
                                     cx,
                                 ))
                                 .child(field(
                                     "Instructions",
                                     None,
-                                    text_area(&instructions, cx).h(INSTRUCTIONS_H),
+                                    text_area(&instructions, cx).lines(INSTRUCTIONS_LINES),
                                     cx,
                                 ))
                                 .into_any_element(),
@@ -448,7 +447,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 crate::controls::action("cancel-workflow")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     // A fetch is called off; a worktree being made is not.
                     .refuses(cutting.then_some(STARTING))
                     .on_click(
@@ -461,7 +460,7 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
                 let run = crate::controls::action("run-workflow")
                     .tall()
                     .primary()
-                    .tall_label("Run")
+                    .label("Run")
                     .loading(busy);
                 let why = match busy {
                     true => Some(STARTING.to_string()),
@@ -550,8 +549,7 @@ fn way_on(
             .secondary()
             .label(label.clone())
             .tooltip(label)
-            .flex_shrink_1()
-            .min_w_0()
+            .gives_way()
             .debug_selector(|| "way-on".into())
             .on_click(move |_, window, cx| handle.update(cx, |shell, cx| then(shell, window, cx))),
     )

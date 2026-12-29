@@ -86,7 +86,7 @@ pub(crate) fn page_at_least(
         .v_flex()
         .w_full()
         .max_w(width)
-        .gap_10()
+        .gap_8()
         .child(heading(title, about, cx))
         .child(body);
     // Grown to the room, and no narrower than `least`, so the scroll around
@@ -133,7 +133,7 @@ fn boxed(key: &str, name: AnyElement, about: &str, body: impl IntoElement, cx: &
     div()
         .v_flex()
         .border_1()
-        .border_color(cx.palette().input)
+        .border_color(cx.palette().border_strong)
         .rounded(radius)
         .child(
             div()
@@ -142,7 +142,7 @@ fn boxed(key: &str, name: AnyElement, about: &str, body: impl IntoElement, cx: &
                 .px_4()
                 .py_3()
                 .rounded_t(radius)
-                .bg(cx.palette().sidebar)
+                .bg(cx.palette().window)
                 .border_b_1()
                 .border_color(cx.palette().border)
                 .child(name)

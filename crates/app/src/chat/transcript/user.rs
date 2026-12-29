@@ -285,13 +285,22 @@ impl RenderOnce for Prompt {
                     // it is what says the prompt goes on past the cut.
                     .children(toggle)
                     .child(
-                        copy_button(copy_id, self.text.clone(), "Copy the prompt", cx)
-                            .when(!shown, |copy| copy.text_color(cx.palette().transparent)),
-                    )
-                    .children(self.fork.then(|| {
-                        fork_button(fork_id, &self.session, self.target, cx)
-                            .when(!shown, |fork| fork.text_color(cx.palette().transparent))
-                    })),
+                        // Clear rather than hidden: a hidden control takes no
+                        // focus, and Tab is how the keyboard shows these.
+                        div()
+                            .h_flex()
+                            .when(!shown, |acts| acts.opacity(0.))
+                            .child(copy_button(
+                                copy_id,
+                                self.text.clone(),
+                                "Copy the prompt",
+                                cx,
+                            ))
+                            .children(
+                                self.fork
+                                    .then(|| fork_button(fork_id, &self.session, self.target, cx)),
+                            ),
+                    ),
             )
     }
 }

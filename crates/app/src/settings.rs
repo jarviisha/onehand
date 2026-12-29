@@ -241,16 +241,7 @@ pub(crate) fn page_head(
         .h_flex()
         .items_center()
         .gap_2()
-        .child(
-            onehand_ui::badge(
-                scope,
-                onehand_ui::Tint {
-                    fill: cx.palette().secondary,
-                    ink: cx.palette().secondary_foreground,
-                },
-            )
-            .flex_none(),
-        )
+        .child(onehand_ui::badge(scope, onehand_ui::BadgeTone::Neutral))
         .child(
             div()
                 .min_w_0()

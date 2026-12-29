@@ -9,7 +9,7 @@ use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::board::{MovesOn, Starts};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
+use onehand_ui::{ControlSize, Tall as _};
 
 /// One choice of a track: its words, whether it is the one picked, and what
 /// picking it sets.
@@ -211,7 +211,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                 crate::controls::action("cancel-column")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_column(cx);
                     })),
@@ -220,7 +220,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
                 crate::controls::action("save-column")
                     .tall()
                     .primary()
-                    .tall_label(act)
+                    .label(act)
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
                             shell.save_column(window, cx);

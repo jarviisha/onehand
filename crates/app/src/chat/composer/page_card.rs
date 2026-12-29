@@ -48,7 +48,7 @@ impl Composer {
         let me = cx.entity().downgrade();
         let add = onehand_ui::menu_below(
             "page-add",
-            super::attachments::chip("page-add-trigger", false, cx)
+            super::attachments::chip("page-add-trigger", cx)
                 .child(onehand_ui::glyph(onehand_ui::Icon::PlusLight).beside_chrome())
                 .accessibility_label("Attach a file, mention one or run a slash command")
                 .tooltip("Attach a file, mention one or run a slash command"),
@@ -101,7 +101,7 @@ impl Composer {
             )
             .bg(crate::theme::raised(cx))
             .border_1()
-            .border_color(cx.palette().input)
+            .border_color(cx.palette().border_strong)
             .shadow(lift.clone())
             .rounded(cx.palette().radius_lg)
             // A file dragged onto what is being written goes with it, as on a
@@ -159,8 +159,7 @@ impl Composer {
                     ))
                     .child(
                         text_area(&self.state, cx)
-                            .bg(cx.palette().transparent)
-                            .border_0()
+                            .unframed()
                             .locked(locked)
                             .on_paste({
                                 let composer = cx.entity().downgrade();

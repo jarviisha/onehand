@@ -2,7 +2,7 @@ use super::ask::user_icon;
 use super::metrics::{FRAME_PAD, STACK_GAP};
 use super::parts::{
     ActivityRow, Object, RowMark, activity_row, card_body, card_foot, card_head, copy_button,
-    detail_well, grows, pill, pinned_card, plain_box, tool_label,
+    detail_well, pill, pinned_card, plain_box, tool_label,
 };
 use super::tool::{CommandBlock, command_cwd};
 use super::{fold_key, live_index};
@@ -79,7 +79,7 @@ fn permission_record(
         p.command(),
         160,
     ))))
-    .meta(Some(pill(choice.to_string(), cx).into_any_element()))
+    .meta(Some(pill(choice.to_string()).into_any_element()))
     .fold(Some(open));
     let mut row = row;
     row.struck = denied;
@@ -318,7 +318,9 @@ fn permission_footer(
                 .req
                 .keyed(option.weight())
                 .is_some_and(|k| k.id == option.id);
-            grows(crate::controls::action(("perm", i)))
+            // The answer is worded by the agent: it takes the lines it needs.
+            crate::controls::action(("perm", i))
+                .wraps()
                 .debug_selector(move || format!("perm-answer-{i}"))
                 // One primary per card, but on work that deletes, and it is the
                 // grant that expires with this call. "Always allow" is the same

@@ -58,10 +58,8 @@ pub(super) fn page_menu(
     let trigger = trigger
         .tooltip(whole)
         .debug_selector(move || marked)
-        .flex_shrink_1()
-        .min_w_0();
+        .gives_way();
     onehand_ui::menu_below(id, trigger, build)
-        .trigger_style(gpui::StyleRefinement::default().min_w_0())
         .when(above, |menu| menu.anchor(gpui::Anchor::BottomLeft))
 }
 
@@ -879,8 +877,7 @@ impl ChatPane {
             .label(way.label())
             // Cut in a narrow pane at a large zoom, and then said whole.
             .tooltip(way.label())
-            .flex_shrink_1()
-            .min_w_0()
+            .gives_way()
             .debug_selector(|| "page-way-on".into())
             .refuses(self.page_refuses(cx))
             .on_click(cx.listener(|pane: &mut Self, _, _, cx| pane.take_page_way(cx)))

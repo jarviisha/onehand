@@ -5,13 +5,13 @@ use super::page_fill;
 use crate::shell::Shell;
 use crate::tokens::ROW_H;
 use gpui::{
-    App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
+    ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, Window, div,
 };
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::{Tint, badge, mark_slot};
+use onehand_ui::{count_badge, mark_slot};
 
 /// How many page rows the rail draws, each with a focus of its own.
 pub(super) const PAGES: usize = 4;
@@ -27,14 +27,10 @@ pub(super) fn pages(
     let [tasks_focus, issues, workflows, schedules] = focus;
     let ring = |focus: &FocusHandle| focus.is_focused(window) && window.last_input_was_keyboard();
     let (attention, to_review) = crate::task::needing(&shell.page_roots(), cx);
-    let secondary = cx.palette().secondary_foreground;
-    let muted = cx.palette().muted_foreground;
     // Two counts, never in one ink: what is wrong, then what is ready.
-    let tasks = (attention_pill(attention)
-        .map(|n| (n, secondary))
-        .into_iter())
-    .chain((to_review > 0).then(|| (format!("{to_review} to review"), muted)))
-    .collect();
+    let tasks = (attention_pill(attention).map(|n| (n, true)).into_iter())
+        .chain((to_review > 0).then(|| (format!("{to_review} to review"), false)))
+        .collect();
     div()
         .v_flex()
         .flex_none()
@@ -95,7 +91,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
     (focus, ring, id, label): (&FocusHandle, bool, &'static str, &'static str),
     icon: onehand_ui::Glyph,
     on: bool,
-    counts: Vec<(String, gpui::Hsla)>,
+    counts: Vec<(String, bool)>,
     (tip, key): (&'static str, Option<&'static dyn gpui::Action>),
     cx: &mut Context<Shell>,
     go: F,
@@ -140,22 +136,13 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
                 .h_flex()
                 .flex_none()
                 .gap_1()
-                .children((counts.into_iter()).enumerate().map(|(i, (said, ink))| {
+                .children((counts.into_iter()).enumerate().map(|(i, (said, needed))| {
                     div()
                         .debug_selector(move || format!("{id}-count-{i}"))
-                        .child(badge(said, rail_badge(ink, cx)))
+                        .child(count_badge(said, needed))
                 })),
         )
         .children(ring.then(|| super::row::key_ring(cx)))
-}
-
-/// A badge in the rail: sunk on the ramp's inset step, which stands off the
-/// rail's fill, its hovered row and its chosen row alike, in `ink`.
-pub(super) fn rail_badge(ink: gpui::Hsla, cx: &App) -> Tint {
-    Tint {
-        fill: crate::theme::inset(cx),
-        ink,
-    }
 }
 
 /// What the Tasks row's pill reads for `n` tasks needing a person: nothing

@@ -137,7 +137,7 @@ pub(crate) fn file_bar(
         });
         let trigger =
             onehand_ui::tab_select("editor-file-select", file.label.clone().into(), hint, cx)
-                .min_w_0()
+                .gives_way()
                 // The dirty dot, not a modified-name convention: the label
                 // truncates, and a marker inside it would go first.
                 .when(file.dirty, |select| select.child(dirty_dot(cx)));
@@ -152,10 +152,8 @@ pub(crate) fn file_bar(
         })
         .open(picking)
         .on_open_change(on_pick)
-        .p_0()
-        // A container's corner over the popover's own, a control's.
-        .rounded(cx.palette().radius_lg)
-        .w(TREE_DROPDOWN_W)
+        .flush()
+        .width(TREE_DROPDOWN_W)
     });
 
     // A mode's bar, a step lower than the Workbench's over it. No line under

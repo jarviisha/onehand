@@ -16,7 +16,7 @@ Rules are found by id: `T-*` and `C-01` to `C-15` in DESIGN.md, the rest (`C-16`
 | A principle, the frame, the transcript | DESIGN.md *Principles*, *Layout*, *Transcript* |
 | Text, colour, fill, a state's look | `T-01` to `T-08`, `T-17` to `T-24`, `T-27`; tokens in `crates/ui/src/ink.rs`, `crates/ui/src/palette/setup.rs` |
 | Space, size, corner, line | `T-09` to `T-16`, `T-26`; sizes in `crates/ui/src/tokens.rs` |
-| A button, a field, a control's size, an icon | `C-01` to `C-21`, `T-25` |
+| A button, a field, a control's size, an icon | `C-01` to `C-22`, `T-25` |
 | A page or panel | `K-01` to `K-08`, then `K-10` to `K-16` |
 | Hierarchy, gaps, density, boxes | `K-01` to `K-07`, `K-19`, `K-20`, `T-26` |
 | A row, a list, a strip, a filter row | `K-08`, `K-09`, `K-14`, `K-17`, `K-18`, `K-21` to `K-26`; under strain `L-01` to `L-14` |
@@ -87,7 +87,7 @@ action(("plugin-update", i)).short().secondary().disabled(busy)
 action(("plugin-update", i)).short().secondary().refuses(busy.then_some("Another change is running"))
 // A badge drawn by hand
 div().px_1p5().py_0().rounded(cx.palette().radius).bg(fill).text_color(ink)
-badge(text, tint)
+badge(text, BadgeTone::Warning)
 // The window decides, so a narrow dock in a wide window still splits
 let side_by_side = window.viewport_size().width > px(900.);
 let layout = list_detail(self.split.read(cx), &DOC_LIST, self.width.get(), rem);

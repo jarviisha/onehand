@@ -41,6 +41,7 @@ mod palette;
 mod parts;
 mod path_link;
 mod pick_row;
+mod picker_row;
 mod prose;
 mod resize;
 mod row;
@@ -57,7 +58,7 @@ mod tooltip;
 pub mod wait;
 mod whole;
 pub mod zoom;
-pub use badge::{badge, badge_edge, label_badge, label_tint};
+pub use badge::{Badge, BadgeTone, badge, count_badge, label_badge, label_ink};
 pub use boxes::{
     CardTitle, ListBox, card_title, list_box, note_bar, page_card, problems, problems_bar, ruled,
     under_title,
@@ -65,25 +66,27 @@ pub use boxes::{
 pub use button::{Action, Named, Quiet, Refuses, action, fold_toggle};
 pub use choice::{
     SegmentFills, choice, choice_track, locked_switch, picker, segment, switch, warned_picker,
+    warned_segment,
 };
 pub use choice_mark::choice_mark;
 pub use confirm::{Answer, Confirm, confirm_either_on, confirm_on};
-pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon, TallLabel};
+pub use control_size::{ControlSize, Short, ShortIcon, Tall, TallIcon};
 pub use diff::{LongLine, diff_row, diff_rows, line_counts};
 #[doc(hidden)]
 pub use dock::__private;
 pub use dock::{Dock, DockPanel, Side};
 pub use field::{
     AreaField, BoxEvent, CodeBuffer, Field, FieldEscape, INPUT_CONTEXT, OnFieldEscape, TextArea,
-    TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, disabled_field_fill,
-    field, on_typed, on_typed_in, search_input, text_area, text_input,
+    TextAreaSpec, TextBox, TextBoxSpec, Typed, Typing, code_buffer_view, field, on_typed,
+    on_typed_in, search_input, text_area, text_input,
 };
 pub use fold_row::{FOLD_ROW_INDENT, FoldRow, fold_row};
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
 pub use ink::{
-    StatusInk, Tint, change_ink, chosen_fill, chosen_ink, control_fill, control_fill_of,
-    faint_rule, meta_ink, middle_ink, neutral_tint, status_hue, status_ink, tint, tint_over,
+    StatusInk, change_ink, chosen_fill, chosen_ink, faint_rule, meta_ink, middle_ink, status_hue,
+    status_ink, tint_over,
 };
+pub(crate) use ink::{Tint, tint};
 pub use layout::{Layout, h_flex, v_flex};
 pub use lead_row::{LeadRow, lead_row};
 pub use lines::{cut_line, meta_line, problem_line, waiting_line};
@@ -115,11 +118,12 @@ pub use palette::{
 #[cfg(any(test, feature = "test-support"))]
 pub use parts::OnLanded;
 pub use parts::{
-    Badge, FloatingSurface, KeyCap, PromptBubble, Waiting, key_cap, key_cap_for, outlined_tag,
-    progress_ring, prompt_bubble, spinner,
+    FloatingSurface, KeyCap, PromptBubble, Waiting, key_cap, key_cap_for, progress_ring,
+    prompt_bubble, spinner,
 };
 pub use path_link::path_link;
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
+pub use picker_row::{PickerRow, picker_row};
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };

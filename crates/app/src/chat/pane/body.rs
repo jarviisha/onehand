@@ -67,7 +67,7 @@ impl ChatPane {
                 .p_1p5()
                 .bg(crate::theme::raised(cx))
                 .border_1()
-                .border_color(cx.palette().input)
+                .border_color(cx.palette().border_strong)
                 .shadow(crate::theme::composer_lift(cx))
                 .rounded(cx.palette().radius_lg)
                 .children(lines)
@@ -629,7 +629,6 @@ impl ChatPane {
                                 crate::controls::action("to-bottom")
                                     .quiet_icon(false, cx)
                                     .short_icon()
-                                    .rounded(cx.palette().radius)
                                     .icon(onehand_ui::glyph(Icon::ChevronDown))
                                     .named("Jump to the latest activity")
                                     .on_click(cx.listener(|pane: &mut Self, _, _, cx| {

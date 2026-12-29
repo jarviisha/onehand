@@ -261,7 +261,7 @@ fn a_label_never_spells_a_key() {
     let offenders: Vec<String> = drawn()
         .into_iter()
         .filter(|(_, line)| {
-            [".label(\"", ".tall_label(\""].iter().any(|opener| {
+            [".label(\""].iter().any(|opener| {
                 line.match_indices(opener).any(|(i, _)| {
                     quoted(&line[i + opener.len() - 1..])
                         .first()

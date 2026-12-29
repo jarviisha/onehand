@@ -583,7 +583,7 @@ impl RenderOnce for View {
         text.refine(&self.outer.text);
         let body = text.font_size.to_pixels(rem);
         let mut inline_code = self.style.inline_code;
-        inline_code.background_color = inline_code.background_color.or(Some(palette.accent));
+        inline_code.background_color = inline_code.background_color.or(Some(palette.selected));
         let mut outer = div().id(self.id).relative().text_color(palette.foreground);
         if self.scroll.is_some() {
             outer = outer.size_full();
@@ -617,7 +617,7 @@ impl RenderOnce for View {
                         on_link: self.on_link.clone(),
                         selectable: self.selectable,
                         code_radius: palette.radius / 2.,
-                        code_fill: palette.muted,
+                        code_fill: palette.well,
                         corner: palette.radius,
                         syntax: palette.syntax.clone(),
                         dark: palette.dark,

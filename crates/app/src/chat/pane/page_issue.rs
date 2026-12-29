@@ -15,7 +15,7 @@ use onehand_ui::{Layout as _, Locked as _, Overlays as _, Refuses as _, ShortIco
 use std::path::{Path, PathBuf};
 
 /// How tall the prompt stands before it scrolls.
-const PROMPT_SHOWN_H: gpui::Rems = gpui::rems(28.);
+const PROMPT_SHOWN_LINES: u8 = 22;
 
 impl FromIssue {
     /// Where a session started in `start` works the issue: a worktree cut for
@@ -156,10 +156,7 @@ impl ChatPane {
                         .child(
                             crate::controls::action("page-issue-show")
                                 .link()
-                                .beside_meta()
-                                .flex_shrink_1()
-                                .min_w_0()
-                                .max_w_full()
+                                .gives_way()
                                 .label(words)
                                 .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
                                     let root = show_at.clone();
@@ -249,7 +246,7 @@ fn show_prompt(prompt: String, window: &mut Window, cx: &mut App) {
             .titled(SharedString::from("Prompt"), cx)
             .child(
                 crate::controls::text_area(&text, cx)
-                    .h(PROMPT_SHOWN_H)
+                    .lines(PROMPT_SHOWN_LINES)
                     .locked(true),
             )
             .actions(onehand_ui::dialog_actions(

@@ -208,16 +208,15 @@ fn a_right_press_moves_the_caret_unless_on_the_selection(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn a_small_unframed_box_keeps_its_mark_inside_its_padding(cx: &mut TestAppContext) {
-    fn small(field: Entity<FieldState>) -> AnyElement {
-        Field::new(field)
-            .small()
+fn an_unframed_box_keeps_its_mark_inside_its_padding(cx: &mut TestAppContext) {
+    fn bare(field: Entity<FieldState>) -> AnyElement {
+        let bare = Field::new(field)
             .unframed()
             .lead(div().w(px(12.)))
-            .with_clear()
-            .into_any_element()
+            .with_clear();
+        div().h(px(24.)).child(bare).into_any_element()
     }
-    let mut rig = rig(cx, Mode::Line, "words", small);
+    let mut rig = rig(cx, Mode::Line, "words", bare);
     rig.click(MouseButton::Left, point(px(WIDE - 8. - 6.), px(12.)));
     assert_eq!(rig.says(), "");
 }
@@ -255,7 +254,7 @@ fn a_press_in_the_padding_reaches_the_words(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_press_below_an_areas_rows_puts_the_caret_at_its_end(cx: &mut TestAppContext) {
     fn tall(field: Entity<FieldState>) -> AnyElement {
-        AreaField::new(field).h(px(200.)).into_any_element()
+        AreaField::new(field).lines(10).into_any_element()
     }
     let area = Mode::Area {
         grow: None,

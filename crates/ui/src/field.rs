@@ -22,7 +22,7 @@ use crate::palette::Mix as _;
 use crate::tokens;
 use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
-/// A text field, edged in `input`, at the theme's
+/// A text field, edged in `border_strong`, at the theme's
 /// corner: the corner [`action`](crate::action) gives a button, so a field and
 /// the button beside it are one shape. Focus changes nothing on it: the caret
 /// says where the typing goes, and a ring around every field the keyboard
@@ -87,9 +87,8 @@ pub fn search_input(field: &TextBox, cx: &App) -> Field {
 /// one, so the two read as one control in a form, and like it unchanged by
 /// focus.
 ///
-/// A caller whose card or well is the field takes its fill and edge off with
-/// `.bg(transparent)` and `.border_0()`, and a disabled one takes
-/// [`disabled_field_fill`].
+/// Where a card or a well is itself the field, `unframed` leaves the fill and
+/// the edge to it.
 pub fn text_area(field: &TextArea, _: &App) -> AreaField {
     AreaField::new(field.0.clone())
 }
@@ -114,15 +113,16 @@ impl<E: gpui::InteractiveElement> OnFieldEscape for E {}
 /// A field's fill: the page's by day; by night the edge's grey, thinned.
 pub(crate) fn field_fill(theme: &crate::Palette) -> gpui::Hsla {
     match theme.dark {
-        true => theme.input.mix_oklab(theme.transparent, 0.3),
+        true => theme.border_strong.mix_oklab(theme.transparent, 0.3),
         false => theme.background,
     }
 }
 
-/// A disabled field's fill, for a [`text_area`], which a caller locks by its
-/// fill.
-pub fn disabled_field_fill(cx: &App) -> gpui::Hsla {
-    cx.palette().input.mix_oklab(cx.palette().transparent, 0.8)
+/// A locked [`text_area`]'s fill.
+pub(crate) fn disabled_field_fill(cx: &App) -> gpui::Hsla {
+    cx.palette()
+        .border_strong
+        .mix_oklab(cx.palette().transparent, 0.8)
 }
 
 /// What a box holds at one moment, to tell whether it changed: cheap to keep

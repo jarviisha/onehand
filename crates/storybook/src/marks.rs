@@ -10,10 +10,10 @@ use gpui::{
 use onehand_ui::tokens::CHROME_TEXT;
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
-    Cut, Icon, Layout as _, Noun, Paint as _, StepMark, badge, cut_line, glyph, hint, key_cap,
-    key_cap_for, key_hint, label_badge, mark_slot, markdown, meta_ink, meta_line, neutral_tint,
-    outlined_tag, problem_line, progress_ring, prompt_bubble, spinner, status_ink, status_line,
-    step_dot, step_line, tint, waiting_line,
+    BadgeTone, Cut, Icon, Layout as _, Noun, StepMark, badge, count_badge, cut_line, glyph, hint,
+    key_cap, key_cap_for, key_hint, label_badge, mark_slot, markdown, meta_ink, meta_line,
+    problem_line, progress_ring, prompt_bubble, spinner, status_ink, status_line, step_dot,
+    step_line, waiting_line,
 };
 
 fn lines(cx: &App) -> Vec<AnyElement> {
@@ -73,7 +73,6 @@ fn lines(cx: &App) -> Vec<AnyElement> {
 }
 
 fn small(window: &Window, cx: &App) -> Vec<AnyElement> {
-    let palette = cx.palette();
     let ink = status_ink(cx);
     let key = |stroke: &str| Keystroke::parse(stroke).expect("a sample key that parses");
     let steps: Vec<AnyElement> = [
@@ -88,29 +87,35 @@ fn small(window: &Window, cx: &App) -> Vec<AnyElement> {
     vec![
         section(
             "badge",
-            "A short state or label in a tint's fill and ink",
+            "A short state, count or label, coloured by what it means",
             states(
-                vec![
+                [
+                    ("Neutral", BadgeTone::Neutral),
+                    ("Info", BadgeTone::Info),
+                    ("Success", BadgeTone::Success),
+                    ("Warning", BadgeTone::Warning),
+                    ("Danger", BadgeTone::Danger),
+                    ("Settled", BadgeTone::Settled),
+                ]
+                .map(|(name, tone)| (name, badge("Review", tone).into_any_element()))
+                .into_iter()
+                .chain([
+                    ("Label", label_badge("enhancement").into_any_element()),
+                    ("Count, needed", count_badge("3", true).into_any_element()),
                     (
-                        "Neutral",
-                        badge("Draft", neutral_tint(cx)).into_any_element(),
+                        "Count",
+                        count_badge("2 to review", false).into_any_element(),
                     ),
                     (
-                        "Hue",
-                        badge("Running", tint(palette.blue, cx)).into_any_element(),
+                        "Giving way",
+                        div()
+                            .w(crate::roles::TIGHT_W)
+                            .h_flex()
+                            .child(badge("A longer answer", BadgeTone::Neutral).gives_way())
+                            .into_any_element(),
                     ),
-                    ("Label", label_badge("enhancement", cx).into_any_element()),
-                    (
-                        "Outlined",
-                        outlined_tag(
-                            palette.secondary,
-                            palette.secondary_foreground,
-                            palette.border,
-                        )
-                        .child("pinned")
-                        .into_any_element(),
-                    ),
-                ],
+                ])
+                .collect(),
                 cx,
             ),
             cx,

@@ -14,7 +14,7 @@ impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         eprintln!("corner_gallery scale_factor={}", window.scale_factor());
         let theme = cx.palette();
-        let (surface, panel_fill, ink) = (theme.background, theme.muted, theme.foreground);
+        let (surface, panel_fill, ink) = (theme.background, theme.well, theme.foreground);
         let checks = [theme.blue, theme.red];
         div()
             .size_full()

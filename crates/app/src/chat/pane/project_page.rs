@@ -778,10 +778,8 @@ fn board_link(
             .child(
                 crate::controls::action("project-board")
                     .link()
-                    .beside_meta()
                     .debug_selector(|| "project-page-board".into())
-                    .flex_shrink(1.)
-                    .min_w_0()
+                    .gives_way()
                     .label(label)
                     .tooltip(tip)
                     .on_click(cx.listener(move |_: &mut ChatPane, _, _, cx| {

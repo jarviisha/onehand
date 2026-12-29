@@ -218,8 +218,7 @@ pub fn item(
         // failure's attached text is.
         ChatItem::User(u) if u.note => {
             let (head, quoted) = u.text.split_once('\n').unwrap_or((&u.text, ""));
-            let detail =
-                |ink| (!quoted.is_empty()).then(|| notice_detail(session, target, quoted, ink, cx));
+            let detail = (!quoted.is_empty()).then(|| notice_detail(session, target, quoted, cx));
             notice_divider(head, None, detail, cx)
         }
         ChatItem::User(u) => {
@@ -315,10 +314,8 @@ fn notice(
     carry_on: Option<&Entity<ChatSession>>,
     cx: &App,
 ) -> impl IntoElement + use<> {
-    // What the agent attached, folded, in the ink of the line it sits in.
-    let detail = |ink| {
-        detail.map(|(session, target, detail)| notice_detail(session, target, detail, ink, cx))
-    };
+    // What the agent attached, folded.
+    let detail = detail.map(|(session, target, detail)| notice_detail(session, target, detail, cx));
     let (failed, past) = match notice_shape(level, past) {
         NoticeShape::Divider => return notice_divider(text, restart, detail, cx),
         NoticeShape::Card { failed, past } => (failed, past),
@@ -362,7 +359,7 @@ fn notice(
                 // error ran out past the column.
                 .child(div().min_w_0().text_color(words).child(text.to_string()))
                 .children(restart.map(|key| restart_line(key).text_color(words)))
-                .children(detail(cx.palette().muted_foreground)),
+                .children(detail),
         )
         .into_any_element()
 }
@@ -461,7 +458,7 @@ fn notice_shape(level: NoticeLevel, past: bool) -> NoticeShape {
 fn notice_divider(
     text: &str,
     restart: Option<onehand_ui::KeyCap>,
-    detail: impl Fn(gpui::Hsla) -> Option<gpui::AnyElement>,
+    detail: Option<gpui::AnyElement>,
     cx: &App,
 ) -> gpui::AnyElement {
     let (ink, rule) = (cx.palette().muted_foreground, cx.palette().border);
@@ -489,7 +486,7 @@ fn notice_divider(
         // their width, and in a narrow dock a lost agent's error wrapped word
         // by word.
         .children(restart.map(restart_line))
-        .children(detail(ink))
+        .children(detail)
         .into_any_element()
 }
 
@@ -517,7 +514,7 @@ fn host_waiting(
         .items_center()
         .gap_1()
         .w_full()
-        .child(notice_divider(text, None, |_| None, cx))
+        .child(notice_divider(text, None, None, cx))
         .child(restart)
         .into_any_element()
 }
@@ -542,7 +539,6 @@ fn notice_detail(
     session: &Entity<ChatSession>,
     target: TranscriptItemId,
     detail: &str,
-    ink: gpui::Hsla,
     cx: &App,
 ) -> gpui::AnyElement {
     let open = session.read(cx).section_is_open(target);
@@ -552,7 +548,6 @@ fn notice_detail(
         if open { "Hide details" } else { "Show details" },
         cx,
     )
-    .text_color(ink)
     .on_click(move |_, _, cx: &mut App| {
         session.update(cx, |session, cx| {
             session.toggle_section(target);

@@ -5,25 +5,25 @@
 use super::state::{FieldState, keys};
 use crate::Paint as _;
 use crate::menu::{ContextMenu as _, Menu, menu_item};
-use gpui::Refineable as _;
+use crate::tokens;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClipboardItem, Entity, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, Rems, RenderOnce, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, div, px, rems,
+    Styled as _, Window, div, px, rems,
 };
 use std::rc::Rc;
 
 /// Every box's line, whatever the size of its words.
 const LINE: Rems = rems(1.25);
-/// A small box's paddings and the gap to what leads or ends it.
-const SMALL_PAD_X: Pixels = px(8.);
-const SMALL_PAD_Y: Pixels = px(2.);
-const SMALL_GAP: Pixels = px(4.);
-/// A box at its own size: paddings and gap.
-const PAD_X: Pixels = px(10.);
-const PAD_Y: Pixels = px(8.);
-const GAP: Pixels = px(6.);
+/// Every box's inset at its sides, so a field's words and an area's under it
+/// read down one edge, and the gap to what leads or ends a field.
+const PAD_X: Pixels = px(8.);
+const GAP: Pixels = px(4.);
+/// An area's room above and below its words.
+const AREA_PAD_Y: Pixels = px(8.);
+/// An area's edge, above and below.
+const EDGES: Pixels = px(2.);
 /// The clear mark's glyph.
 const CLEAR: Rems = rems(0.75);
 /// A locked box's frame and what it holds, against an open one.
@@ -95,32 +95,41 @@ fn edit_menu(
 #[derive(IntoElement)]
 pub struct Field {
     state: Entity<FieldState>,
-    small: bool,
-    framed: bool,
+    height: Rems,
+    place: Place,
     locked: bool,
     clear: bool,
     lead: Option<AnyElement>,
     end: Option<AnyElement>,
-    style: StyleRefinement,
+}
+
+/// What a field stands on, which says how much of a frame it draws.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    /// Among other controls: its fill, edge and corner.
+    Page,
+    /// The whole of a bar whose own lines frame it: none of the three.
+    WholeBar,
+    /// On a bar beside other things: its edge alone, its words quieter.
+    OnBar,
 }
 
 impl Field {
     pub(crate) fn new(state: Entity<FieldState>) -> Self {
         Self {
             state,
-            small: false,
-            framed: true,
+            height: tokens::CONTROL_H,
+            place: Place::Page,
             locked: false,
             clear: false,
             lead: None,
             end: None,
-            style: StyleRefinement::default(),
         }
     }
 
-    /// At the small size: the size the dense rows and the forms take.
-    pub(crate) fn small(mut self) -> Self {
-        self.small = true;
+    /// `height` high: its size role's.
+    pub(crate) fn high(mut self, height: Rems) -> Self {
+        self.height = height;
         self
     }
 
@@ -130,10 +139,18 @@ impl Field {
         self
     }
 
-    /// Its fill, edge and corner left off, for a box a bar's own lines frame
-    /// (the Issues tab's filter bar).
+    /// Its fill, edge and corner left off and as high as what holds it, for a
+    /// box a bar's own lines frame (the Issues tab's filter bar).
     pub fn unframed(mut self) -> Self {
-        self.framed = false;
+        self.place = Place::WholeBar;
+        self
+    }
+
+    /// On a bar of the window's: its edge alone parts it from the bar, whose
+    /// fill it stands on, and its words are the bar's quietest, a step under
+    /// its controls at the regular weight.
+    pub fn on_bar(mut self) -> Self {
+        self.place = Place::OnBar;
         self
     }
 
@@ -163,12 +180,6 @@ impl Field {
     }
 }
 
-impl Styled for Field {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
 impl crate::Locked for Field {
     fn locked(mut self, locked: bool) -> Self {
         self.locked = locked;
@@ -179,15 +190,11 @@ impl crate::Locked for Field {
 impl RenderOnce for Field {
     #[expect(
         clippy::disallowed_methods,
-        reason = "a box letters its words as gpui-component 0.8.0's did, and its clear mark is a press that acts"
+        reason = "a box letters its own words, and its clear mark is a press that acts"
     )]
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         lock(&self.state, self.locked, cx);
         let p = cx.palette();
-        let (pad_x, pad_y, gap) = match self.small {
-            true => (SMALL_PAD_X, SMALL_PAD_Y, SMALL_GAP),
-            false => (PAD_X, PAD_Y, GAP),
-        };
         let field = self.state.read(cx);
         let clear = (self.clear && !self.locked && field.text.len() > 0).then(|| {
             let state = self.state.clone();
@@ -206,30 +213,33 @@ impl RenderOnce for Field {
                 })
         });
         let ends = clear.is_some() || self.end.is_some();
-        let mut frame = div()
+        let fill = match (self.place, self.locked) {
+            (Place::OnBar | Place::WholeBar, _) => p.transparent,
+            (Place::Page, true) => super::disabled_field_fill(cx).opacity(LOCKED),
+            (Place::Page, false) => super::field_fill(&p),
+        };
+        div()
             .id(("field", self.state.entity_id()))
             .flex()
             .items_center()
             .w_full()
             .line_height(LINE)
-            .px(pad_x)
-            .py(pad_y)
-            .gap(gap)
-            .text_sm()
-            .map(|frame| match self.small {
-                true => frame.h_6(),
-                false => frame.h_8(),
+            .px(PAD_X)
+            .gap(GAP)
+            .map(|frame| match self.place {
+                Place::Page => frame.h(self.height).text_size(tokens::CHROME_TEXT),
+                Place::WholeBar => frame.h_full().text_size(tokens::CHROME_TEXT),
+                Place::OnBar => frame
+                    .h(self.height)
+                    .text_xs()
+                    .font_weight(gpui::FontWeight::NORMAL),
             })
-            .when(self.framed, |frame| {
-                let fill = match self.locked {
-                    true => super::disabled_field_fill(cx).opacity(LOCKED),
-                    false => super::field_fill(&p),
-                };
+            .when(self.place != Place::WholeBar, |frame| {
                 frame
                     .bg(fill)
                     .rounded(p.radius)
                     .border_1()
-                    .border_color(p.input)
+                    .border_color(p.border_strong)
             })
             .children(self.lead.map(|lead| {
                 div()
@@ -244,26 +254,39 @@ impl RenderOnce for Field {
                         .flex()
                         .flex_none()
                         .items_center()
-                        .gap(gap)
+                        .gap(GAP)
                         .cursor_default()
                         .when(self.locked, |row| row.opacity(LOCKED))
                         .children(clear)
                         .children(self.end),
                 )
             })
-            .on_mouse_down(MouseButton::Left, press(&self.state, self.locked));
-        frame.style().refine(&self.style);
-        frame.context_menu(edit_menu(&self.state))
+            .on_mouse_down(MouseButton::Left, press(&self.state, self.locked))
+            .context_menu(edit_menu(&self.state))
     }
 }
 
 /// A field of several lines drawn: what [`text_area`](super::text_area) makes.
+/// As tall as the rows it was told to hold, unless a caller says how much is
+/// expected in it.
 #[derive(IntoElement)]
 pub struct AreaField {
     state: Entity<FieldState>,
     locked: bool,
+    framed: bool,
+    room: Room,
     paste: Option<Paste>,
-    style: StyleRefinement,
+}
+
+/// How tall an area stands.
+#[derive(Clone, Copy)]
+enum Room {
+    /// Its rows' height.
+    Rows,
+    /// This many lines, whatever is in it; more scrolls.
+    Lines(u8),
+    /// Its container's height.
+    Slot,
 }
 
 impl AreaField {
@@ -271,9 +294,30 @@ impl AreaField {
         Self {
             state,
             locked: false,
+            framed: true,
+            room: Room::Rows,
             paste: None,
-            style: StyleRefinement::default(),
         }
+    }
+
+    /// As tall as `lines` of words, whatever is in it: how much is expected
+    /// there. More scrolls.
+    pub fn lines(mut self, lines: u8) -> Self {
+        self.room = Room::Lines(lines);
+        self
+    }
+
+    /// As tall as the box it stands in.
+    pub fn fills(mut self) -> Self {
+        self.room = Room::Slot;
+        self
+    }
+
+    /// Its fill and edge left off, for an area whose container is the box a
+    /// person sees (the composer).
+    pub fn unframed(mut self) -> Self {
+        self.framed = false;
+        self
     }
 
     /// What a paste into it runs, before the pasted text goes in; `true`
@@ -287,12 +331,6 @@ impl AreaField {
     }
 }
 
-impl Styled for AreaField {
-    fn style(&mut self) -> &mut StyleRefinement {
-        &mut self.style
-    }
-}
-
 impl crate::Locked for AreaField {
     fn locked(mut self, locked: bool) -> Self {
         self.locked = locked;
@@ -301,26 +339,39 @@ impl crate::Locked for AreaField {
 }
 
 impl RenderOnce for AreaField {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a box letters its words as gpui-component 0.8.0's did"
-    )]
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    #[expect(clippy::disallowed_methods, reason = "a box letters its own words")]
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         lock(&self.state, self.locked, cx);
         let p = cx.palette();
         let paste = self.paste.filter(|_| !self.locked);
-        let mut frame = div()
+        let fill = match self.locked {
+            true => super::disabled_field_fill(cx).opacity(LOCKED),
+            false => super::field_fill(&p),
+        };
+        div()
             .id(("area", self.state.entity_id()))
             .flex()
             .w_full()
-            .bg(super::field_fill(&p))
-            .border_1()
-            .border_color(p.input)
+            .map(|frame| match self.room {
+                Room::Rows => frame,
+                Room::Lines(lines) => {
+                    let rem = window.rem_size();
+                    frame.h(LINE.to_pixels(rem) * f32::from(lines) + AREA_PAD_Y * 2. + EDGES)
+                }
+                Room::Slot => frame.h_full(),
+            })
+            .when(self.framed, |frame| {
+                frame.bg(fill).border_1().border_color(p.border_strong)
+            })
             .rounded(p.radius)
             .line_height(LINE)
             .px(PAD_X)
-            .py(PAD_Y)
-            .text_sm()
+            .py(AREA_PAD_Y)
+            .map(|frame| match self.framed {
+                true => frame.text_size(tokens::CHROME_TEXT),
+                // Said in a conversation, so lettered as one.
+                false => frame.text_sm(),
+            })
             .when(!self.locked, |frame| frame.cursor_text())
             .when_some(paste, |frame, paste| {
                 frame.capture_action(move |_: &keys::Paste, window, cx| {
@@ -332,9 +383,8 @@ impl RenderOnce for AreaField {
                 })
             })
             .child(self.state.clone())
-            .on_mouse_down(MouseButton::Left, press(&self.state, self.locked));
-        frame.style().refine(&self.style);
-        frame.context_menu(edit_menu(&self.state))
+            .on_mouse_down(MouseButton::Left, press(&self.state, self.locked))
+            .context_menu(edit_menu(&self.state))
     }
 }
 

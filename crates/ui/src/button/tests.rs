@@ -65,27 +65,24 @@ fn a_short_action_stands_at_the_control_height(cx: &mut TestAppContext) {
     assert_eq!(height, tokens::CONTROL_H.to_pixels(px(16.)));
 }
 
-/// A removing button's words take the danger ink, on the secondary fill.
-#[gpui::test]
-fn a_removing_action_words_take_the_danger_ink(cx: &mut gpui::TestAppContext) {
-    use gpui::Styled as _;
-    cx.update(crate::init);
-    cx.update(|cx| {
-        let mut button = crate::action("remove").label("Remove…").removes(cx);
-        assert_eq!(
-            button.style().text.color,
-            Some(crate::status_ink(cx).danger)
-        );
-    });
-}
-
-/// Each variant's colours at every step agree with what gpui-component's button
-/// drew from the same palette, in both modes.
+/// What each role draws at each state, in both modes.
 mod looks {
-    use super::super::look::{Colors, Step, Variant};
+    use super::super::{Colors, Held, Step, Variant};
     use crate::Paint as _;
     use crate::palette::{Mode, set_mode};
     use gpui::{Hsla, TestAppContext};
+
+    const ROLES: [(&str, Variant); 9] = [
+        ("primary", Variant::Primary),
+        ("secondary", Variant::Secondary),
+        ("removes", Variant::Removes),
+        ("danger", Variant::Danger),
+        ("ghost", Variant::Ghost),
+        ("quiet-muted", Variant::QuietMuted),
+        ("quiet-warning", Variant::QuietWarning),
+        ("link", Variant::Link),
+        ("text", Variant::Text),
+    ];
 
     /// `ours` within 2e-3 a channel of a frozen `r,g,b,a`.
     fn near(ours: Hsla, frozen: &str) -> bool {
@@ -97,59 +94,87 @@ mod looks {
             .all(|(a, b)| (a - b).abs() < 2e-3)
     }
 
-    /// Every variant's fill, edge and ink at rest, hovered, pressed, chosen
-    /// and refusing, in both modes, as gpui-component's buttons coloured them:
-    /// taken while ours agreed within 2e-3 a channel.
+    /// A role's steps: at rest, hovered, pressed, held each way, refusing.
+    fn steps(variant: Variant, p: &crate::Palette) -> [(&'static str, Step); 7] {
+        [
+            ("rest", variant.rest(p)),
+            ("hovered", variant.hovered(p)),
+            ("pressed", variant.pressed(p)),
+            ("selected", variant.held(Held::Selected, p)),
+            ("open", variant.held(Held::Open, p)),
+            ("highlighted", variant.held(Held::Highlighted, p)),
+            ("refusing", variant.refusing(None, p)),
+        ]
+    }
+
+    /// Every role's fill and ink at every state, in both modes: a colour of a
+    /// shared button moves only on purpose.
     #[gpui::test]
-    fn every_variant_takes_the_table_colours(cx: &mut TestAppContext) {
+    fn every_role_takes_the_table_colours(cx: &mut TestAppContext) {
         let mut frozen = include_str!("frozen.txt").lines();
         cx.update(|cx| {
             crate::init(cx);
             for mode in [Mode::Dark, Mode::Light] {
                 set_mode(mode, None, cx);
                 let p = cx.palette();
-                let own = (p.blue, p.yellow, p.green, p.red);
-                let colors = Colors::new(cx)
-                    .color(own.0)
-                    .foreground(own.1)
-                    .hover(own.2)
-                    .active(own.3);
-                for (name, variant) in [
-                    ("plain", Variant::Plain),
-                    ("primary", Variant::Primary),
-                    ("secondary", Variant::Secondary),
-                    ("danger", Variant::Danger),
-                    ("ghost", Variant::Ghost),
-                    ("link", Variant::Link),
-                    ("text", Variant::Text),
-                    ("own", Variant::Own(colors)),
-                ] {
-                    let ours: [Step; 5] = [
-                        variant.rest(&p),
-                        variant.hovered(&p),
-                        variant.pressed(&p),
-                        variant.chosen(&p),
-                        variant.refusing(&p),
-                    ];
-                    for (i, ours) in ours.iter().enumerate() {
-                        let line = frozen.next().expect("a frozen line a step");
+                let own = Colors::new(cx)
+                    .color(p.blue)
+                    .foreground(p.yellow)
+                    .hover(p.green)
+                    .active(p.red);
+                for (name, variant) in ROLES.into_iter().chain([("own", Variant::Own(own))]) {
+                    for (state, ours) in steps(variant, &p) {
+                        let line = frozen.next().expect("a frozen line a state");
                         let (head, inks) = line.split_once(": ").expect("a head");
-                        assert_eq!(head, format!("{mode:?} {name} {i}"));
-                        let inks: Vec<&str> = inks.split(' ').collect();
-                        assert!(
-                            near(ours.bg, inks[0])
-                                && near(ours.border, inks[1])
-                                && near(ours.fg, inks[2]),
-                            "{line}: ours {:?} {:?} {:?}",
-                            ours.bg,
-                            ours.border,
-                            ours.fg
-                        );
+                        assert_eq!(head, format!("{mode:?} {name} {state}"));
+                        let (bg, fg) = inks.split_once(' ').expect("a fill and an ink");
+                        assert!(near(ours.bg, bg) && near(ours.fg, fg), "{line}: {ours:?}");
                     }
                 }
             }
         });
         assert!(frozen.next().is_none());
+    }
+
+    /// Pointed at, held and refusing each look like none of the others nor
+    /// like rest, for every role that can stand so.
+    #[gpui::test]
+    fn each_state_is_told_apart(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            crate::init(cx);
+            for mode in [Mode::Dark, Mode::Light] {
+                set_mode(mode, None, cx);
+                let p = cx.palette();
+                for (name, variant) in ROLES {
+                    let mut seen = vec![
+                        ("rest", variant.rest(&p)),
+                        ("hovered", variant.hovered(&p)),
+                        ("refusing", variant.refusing(None, &p)),
+                    ];
+                    // A link is never held, and a tab's name, held, stands on
+                    // its tab's fill.
+                    if !variant.bare() {
+                        assert_ne!(variant.pressed(&p), variant.rest(&p), "{mode:?} {name}");
+                        assert_ne!(variant.pressed(&p), variant.hovered(&p), "{mode:?} {name}");
+                        seen.push(("held", variant.held(Held::Selected, &p)));
+                    }
+                    for (i, (a, one)) in seen.iter().enumerate() {
+                        for (b, other) in &seen[i + 1..] {
+                            assert_ne!(one, other, "{mode:?} {name}: {a} is {b}");
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /// Held in more than one way, the choice in force is what shows.
+    #[test]
+    fn a_choice_shows_over_an_open_menu_and_a_highlight() {
+        assert_eq!(Held::of(false, false, false), None);
+        assert_eq!(Held::of(true, true, true), Some(Held::Selected));
+        assert_eq!(Held::of(false, true, true), Some(Held::Open));
+        assert_eq!(Held::of(false, false, true), Some(Held::Highlighted));
     }
 
     /// A link alone is underlined at rest.
@@ -158,86 +183,168 @@ mod looks {
         cx.update(|cx| {
             crate::init(cx);
             let p = cx.palette();
-            for variant in [Variant::Plain, Variant::Ghost, Variant::Text, Variant::Link] {
+            for (_, variant) in ROLES {
                 assert_eq!(variant.rest(&p).underline, variant == Variant::Link);
             }
         });
     }
 }
 
-/// A button takes the room gpui-component's button took, at each size, with
-/// words and as an icon alone, as a frozen table holds it.
+/// The room a button takes at each size, with words, alone, giving way,
+/// wrapping and at work.
 mod room {
-    use super::super::{Action, action};
-    use crate::Icon;
+    use super::super::{Action, Size, action};
+    use crate::{Icon, Layout as _, tokens};
     use gpui::{
-        Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
-        TestAppContext, VisualTestContext, Window, div, px,
+        AnyElement, App, Bounds, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+        Pixels, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, px, rems,
     };
 
-    #[derive(Clone, Copy, Debug)]
-    enum Step {
-        XSmall,
-        Small,
-        Medium,
-    }
+    const LONG: &str = "Give this session's branch back to the workspace";
 
-    struct One {
-        step: Step,
-        words: bool,
-        link: bool,
-    }
+    struct Drawn<F>(F);
 
-    impl Render for One {
-        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            window.set_rem_size(px(16.));
-            let ours: Action = action("ours").icon(Icon::Plus);
-            let ours = match self.words {
-                true => ours.label("Run it"),
-                false => ours,
-            };
-            let ours = match self.link {
-                true => ours.link().dropdown_caret(true),
-                false => ours.dropdown_caret(self.words),
-            };
-            let ours = match self.step {
-                Step::XSmall => ours.xsmall_step(),
-                Step::Small => ours.small_step(),
-                Step::Medium => ours,
-            };
-            div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .child(div().debug_selector(|| "ours".into()).child(ours))
+    impl<F: Fn(&App) -> AnyElement + 'static> Render for Drawn<F> {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            (self.0)(cx)
         }
     }
 
-    /// Width and height at each step, with words, alone, and as a link,
-    /// as gpui-component's button took them.
-    #[gpui::test]
-    fn a_button_takes_the_table_room(cx: &mut TestAppContext) {
+    /// `draw` in a window at `rem`.
+    fn drawn(
+        rem: f32,
+        draw: impl Fn(&App) -> AnyElement + 'static,
+        cx: &mut TestAppContext,
+    ) -> &mut VisualTestContext {
         cx.update(crate::init);
-        let room = [
-            (Step::XSmall, [(86., 20.), (20., 20.), (76., 15.)]),
-            (Step::Small, [(105., 24.), (24., 24.), (87., 17.5)]),
-            (Step::Medium, [(121., 32.), (32., 32.), (99., 17.5)]),
-        ];
-        for (step, sizes) in room {
-            for ((words, link), (w, h)) in [(true, false), (false, false), (true, true)]
-                .into_iter()
-                .zip(sizes)
-            {
-                let (_, cx): (_, &mut VisualTestContext) =
-                    cx.add_window_view(move |_, _| One { step, words, link });
-                cx.run_until_parked();
-                let ours = cx.debug_bounds("ours").expect("ours drawn").size;
-                assert_eq!(
-                    ours,
-                    gpui::size(px(w), px(h)),
-                    "{step:?}, words {words}, link {link}"
+        let (_, cx) = cx.add_window_view(move |window, _| {
+            window.set_rem_size(px(rem));
+            Drawn(draw)
+        });
+        cx.run_until_parked();
+        cx
+    }
+
+    fn bounds(cx: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
+        cx.debug_bounds(name)
+            .unwrap_or_else(|| panic!("{name} drawn"))
+    }
+
+    /// `button`, marked, at the start of a row `width` wide.
+    fn in_row(width: f32, button: Action) -> AnyElement {
+        div()
+            .w(rems(width))
+            .h_flex()
+            .child(button.debug_selector(|| "button".into()))
+            .into_any_element()
+    }
+
+    /// Height and least width of each size, and the square of an icon alone.
+    #[gpui::test]
+    fn a_button_takes_its_sizes_room(cx: &mut TestAppContext) {
+        for (size, height) in [(Size::Plate, 20.), (Size::Short, 24.), (Size::Tall, 28.)] {
+            for words in [true, false] {
+                let cx = drawn(
+                    16.,
+                    move |_| {
+                        let button = action("sized").icon(Icon::Plus).sized(size);
+                        in_row(20., if words { button.label("Go") } else { button })
+                    },
+                    cx,
                 );
+                let room = bounds(cx, "button").size;
+                if !words {
+                    assert_eq!(room, gpui::size(px(height), px(height)), "{size:?} alone");
+                }
+                assert_eq!(room.height, px(height), "{size:?}");
+                assert!(room.width >= px(height), "{size:?}");
             }
+        }
+    }
+
+    /// Work starting or ending moves nothing: each size and role, with an
+    /// icon and without, keeps the box it had, and so does one cut or
+    /// wrapped in a narrow row.
+    #[gpui::test]
+    fn busy_keeps_the_box(cx: &mut TestAppContext) {
+        type Make = fn(Action) -> Action;
+        let makes: [(&str, Make); 13] = [
+            ("short", |b| b.label("Save")),
+            ("short with an icon", |b| b.icon(Icon::Plus).label("Save")),
+            ("short icon", |b| b.icon(Icon::Plus)),
+            ("tall", |b| b.sized(Size::Tall).primary().label("Save")),
+            ("tall icon", |b| b.sized(Size::Tall).icon(Icon::Plus)),
+            ("one letter", |b| b.label("x")),
+            ("cut", |b| b.label(LONG).gives_way()),
+            ("cut with an icon", |b| {
+                b.icon(Icon::Plus).label(LONG).gives_way()
+            }),
+            ("wrapped", |b| b.label(LONG).wraps()),
+            ("caret", |b| b.label("Model").dropdown_caret(true)),
+            ("cut with a caret", |b| {
+                b.label(LONG).dropdown_caret(true).gives_way()
+            }),
+            ("plate", |b| b.icon(Icon::Plus).on_plate()),
+            ("link", |b| b.link().label("Open")),
+        ];
+        for rem in [16., 24.] {
+            for (name, make) in makes {
+                let room = [false, true].map(|busy| {
+                    let cx = drawn(
+                        rem,
+                        move |_| in_row(8., make(action("busy")).loading(busy)),
+                        cx,
+                    );
+                    bounds(cx, "button")
+                });
+                assert_eq!(room[0], room[1], "{name} at {rem}");
+            }
+        }
+    }
+
+    /// Out of room, a button is cut to its icon and never past the press
+    /// area its height gives it.
+    #[gpui::test]
+    fn a_button_that_gives_way_keeps_its_icon_and_press_area(cx: &mut TestAppContext) {
+        for rem in [16., 24.] {
+            let cx = drawn(
+                rem,
+                |_| in_row(0.5, action("cut").icon(Icon::Plus).label(LONG).gives_way()),
+                cx,
+            );
+            let (button, icon) = (bounds(cx, "button"), bounds(cx, "icon"));
+            assert!(button.size.width >= tokens::CONTROL_H.to_pixels(px(rem)));
+            assert!(
+                icon.left() >= button.left() && icon.right() <= button.right(),
+                "at {rem}: {icon:?} in {button:?}"
+            );
+            assert_eq!(icon.size.width, px(0.75 * rem));
+        }
+    }
+
+    /// Given the room, a button that gives way is as wide as one that does
+    /// not, up to the most its caller allows.
+    #[gpui::test]
+    fn giving_way_costs_nothing_where_there_is_room(cx: &mut TestAppContext) {
+        let width = |make: fn(Action) -> Action, cx: &mut TestAppContext| {
+            let cx = drawn(16., move |_| in_row(60., make(action("b").label(LONG))), cx);
+            bounds(cx, "button").size.width
+        };
+        let own = width(|b| b, cx);
+        assert_eq!(width(|b| b.gives_way(), cx), own);
+        assert_eq!(width(|b| b.gives_way_to(rems(10.)), cx), px(160.));
+    }
+
+    /// Asked for both, in either order, its words wrap and none is cut.
+    #[gpui::test]
+    fn wrapping_wins_over_cutting(cx: &mut TestAppContext) {
+        let orders: [fn(Action) -> Action; 2] =
+            [|b| b.wraps().gives_way(), |b| b.gives_way().wraps()];
+        for make in orders {
+            let cx = drawn(16., move |_| in_row(8., make(action("b").label(LONG))), cx);
+            let button = bounds(cx, "button").size;
+            assert!(button.width <= px(128.), "{button:?}");
+            assert!(button.height > tokens::CONTROL_H.to_pixels(px(16.)) * 2.);
         }
     }
 }
@@ -351,47 +458,29 @@ mod behaviour {
         assert!(ring_shows(cx));
     }
 
-    /// A popup's row the keyboard reaches shows no ring beside its list's
-    /// own fill.
+    /// Its ring takes the button's own box, whole where its words are cut, so
+    /// nothing that cuts flush against the button cuts the ring.
     #[gpui::test]
-    fn a_popup_row_shows_no_ring(cx: &mut TestAppContext) {
-        struct Listed;
-        impl Render for Listed {
+    fn its_ring_is_whole_when_cut(cx: &mut TestAppContext) {
+        struct Cut;
+        impl Render for Cut {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                div().child(action("row").label("Go").popup_row())
-            }
-        }
-        cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Listed);
-        press_key(cx, "tab");
-        cx.update(|window, cx| window.focus_next(cx));
-        cx.update(|window, cx| assert!(window.focused(cx).is_some()));
-        assert!(!ring_shows(cx));
-    }
-
-    /// Its ring takes the button's own box, edge and all, so nothing that
-    /// cuts flush against the button cuts the ring.
-    #[gpui::test]
-    fn the_ring_stays_inside_the_button(cx: &mut TestAppContext) {
-        struct Edged;
-        impl Render for Edged {
-            fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                window.set_rem_size(px(16.));
-                div().p_4().child(
-                    action("edged")
-                        .secondary()
-                        .label("Go")
-                        .border_1()
-                        .debug_selector(|| "edged".into()),
+                div().w(px(60.)).flex().overflow_hidden().child(
+                    action("cut")
+                        .label("Words past the row's end")
+                        .gives_way()
+                        .debug_selector(|| "cut".into()),
                 )
             }
         }
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Edged);
+        let (_, cx) = cx.add_window_view(|_, _| Cut);
         press_key(cx, "tab");
         cx.update(|window, cx| window.focus_next(cx));
         assert!(ring_shows(cx));
-        assert_eq!(cx.debug_bounds("focus-ring"), cx.debug_bounds("edged"));
+        let cut = cx.debug_bounds("cut").expect("drawn");
+        assert_eq!(cx.debug_bounds("focus-ring"), Some(cut));
+        assert_eq!(cut.size.width, px(60.));
     }
 
     /// Refusing, a press runs nothing, reaches nothing under it, and Tab

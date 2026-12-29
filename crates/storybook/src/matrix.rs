@@ -251,7 +251,7 @@ fn cell(
                 .px_2()
                 .py_1()
                 .rounded(cx.palette().radius)
-                .bg(cx.palette().sidebar)
+                .bg(cx.palette().window)
                 .child(meta_line("This part has no such state", cx)),
             false,
             cx,
@@ -389,7 +389,7 @@ fn bar(part: Part, focus: Focus, this: &Entity<Storybook>, cx: &App) -> AnyEleme
         .gap_y_2()
         .px_8()
         .py_2()
-        .bg(cx.palette().sidebar)
+        .bg(cx.palette().window)
         .border_b_1()
         .border_color(cx.palette().border)
         .child(
@@ -456,7 +456,7 @@ pub(crate) fn matrix(
         // grid would push its first columns out of the scroll's reach.
         .mx_auto()
         .v_flex()
-        .gap_10()
+        .gap_8()
         .px_8()
         .py_6()
         .child(heading(

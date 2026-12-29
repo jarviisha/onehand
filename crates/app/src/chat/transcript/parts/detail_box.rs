@@ -132,7 +132,7 @@ pub(in crate::chat::transcript) fn detail_box(detail: DetailBox, cx: &App) -> gp
                 .top(TIGHT_GAP)
                 .right(SCROLLBAR_W)
                 .rounded(cx.palette().radius)
-                .bg(cx.palette().muted)
+                .bg(cx.palette().well)
                 .child(copy_button(("detail-copy", key), text, "Copy this", cx))
         }));
     let foot = box_words(total, drawn, from_end, detail.files_left).map(|words| {
@@ -202,7 +202,7 @@ impl RenderOnce for ShortBody {
             .absolute()
             .size_0()
         };
-        let surface = cx.palette().muted;
+        let surface = cx.palette().well;
         let corner = cx.palette().radius_lg;
         div()
             .debug_selector(|| "detail-short".into())

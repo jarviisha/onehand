@@ -6,7 +6,6 @@ use super::section;
 use crate::controls::Named as _;
 use crate::settings::{list_row, list_rows};
 use crate::shell::Shell;
-use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, Styled, div,
 };
@@ -16,7 +15,7 @@ use onehand_core::chat::Permissions;
 use onehand_core::project::Toward;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
-use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
+use onehand_ui::{ControlSize, Tall as _};
 use onehand_ui::{Refuses as _, Short as _, ShortIcon as _};
 use std::path::Path;
 
@@ -49,8 +48,8 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
             .child(
                 crate::controls::action("board-remove")
                     .tall()
-                    .removes(cx)
-                    .tall_label("Remove the board…")
+                    .removes()
+                    .label("Remove the board…")
                     .on_click(move |_, window, cx| {
                         handle.update(cx, |shell, cx| shell.remove_board(root.clone(), window, cx));
                     }),
@@ -271,12 +270,9 @@ fn columns_field(
                     1 => Some("Move its issue out first".to_string()),
                     n => Some(format!("Move its {n} issues out first")),
                 };
-                // A refused removal is not drawn in the danger ink.
-                let ink = why.is_none().then(|| crate::theme::status_ink(cx).danger);
                 crate::controls::action(("remove-column", at))
                     .short()
-                    .secondary()
-                    .when_some(ink, |button, ink| button.text_color(ink))
+                    .removes()
                     .label("Remove")
                     .refuses(why)
                     .on_click(move |_, _, cx| {

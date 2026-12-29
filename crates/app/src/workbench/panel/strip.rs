@@ -11,7 +11,6 @@ use gpui::{
 use onehand_ui::Action;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
-use onehand_ui::Paint;
 use onehand_workbench::{ModeId, WorkbenchModeSpec};
 
 impl Workbench {
@@ -148,10 +147,6 @@ fn mode_tab(
     cx: &mut Context<Workbench>,
 ) -> impl IntoElement + use<> {
     let chosen = which == active;
-    let ink = match chosen {
-        true => onehand_ui::chosen_ink(cx),
-        false => cx.palette().tab_foreground,
-    };
     onehand_ui::panel_tab_frame(
         gpui::ElementId::Name(format!("workbench-mode-tab-{}", which.as_str()).into()),
         chosen,
@@ -164,11 +159,9 @@ fn mode_tab(
         crate::controls::action(which.as_str())
             .words_only()
             .short()
-            .min_w_0()
-            // At the chrome size, as every other tab's name is.
-            .text_size(onehand_ui::tokens::CHROME_TEXT)
-            .text_color(ink)
-            .child(div().min_w_0().truncate().child(label))
+            .gives_way()
+            .selected(chosen)
+            .label(label)
             .on_click(cx.listener(move |panel: &mut Workbench, _, _, cx| {
                 panel.set_mode(which, cx);
             })),

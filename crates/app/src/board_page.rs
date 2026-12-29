@@ -337,13 +337,16 @@ impl BoardPage {
             .v_flex()
             .child(body)
             .children(read.map(|(said, ink, selector)| {
-                // Inset with the line's own, to the page's edge.
                 div()
                     .when(selector == READING && !shows, |line| line.invisible())
                     .debug_selector(|| selector.into())
-                    .px_5()
-                    .pb_2()
-                    .child(onehand_ui::status_line(said, ink))
+                    // The page's own inset, so it starts under the columns.
+                    .px_8()
+                    .pt_1()
+                    .pb_3()
+                    .text_xs()
+                    .text_color(ink)
+                    .child(said)
             }))
             .into_any_element();
         self.frame(head, body)

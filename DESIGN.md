@@ -13,8 +13,8 @@ they change only when the owner asks. A departure from a rule is a bug, put righ
 
 Each rule has an id that is never reused: `T` tokens and type, `C` controls and icons, `K`
 containers and composition, `L` layout under strain, `S` states and feedback, `W` keys and words.
-`T` and `C` are here; the rest are in `docs/ui-patterns.md`, and [`C-16`](docs/ui-patterns.md#c-16-each-role-takes-its-component-and-its-size) to [`C-21`](docs/ui-patterns.md#c-21-under-zoom-parts-line-up-by-centring-never-by-matching-a-number), on control
-sizes, stand there beside the layouts they size.
+`T` and `C` are here; the rest are in `docs/ui-patterns.md`, and `C-16` to `C-22`, on control
+sizes and shared parts, stand there.
 
 - **When** names the situation, never a screen. What only one screen can meet is written in the
   feature's own document where it has one, otherwise in `docs/screens.md`.
@@ -38,7 +38,7 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
    narrow for both, the Workbench takes the area under *← Conversation*, which steps it aside.
    Pages take the agent pane and put the docks away; a page opens over a session only when picked.
 2. **Content leads; navigation recedes.** Neutral surfaces carry the layout; hue is for meaning
-   only ([`T-20`](#t-20-a-hue-on-screen-means-something)), never a decorative section background. Attention is earned: the signals that call
+   only ([`T-20`](#t-20-a-hue-on-screen-means-something)). Attention is earned: the signals that call
    for the person (a state's hue, a count or badge of what waits, a dot, weight past what the role
    takes) mark only what needs them or has just changed, so a view at rest is calm. Hierarchy and
    identity are not attention: a heading keeps its weight, a list its muted count, a label its
@@ -48,8 +48,7 @@ already in the app does (*Principles*, 4); where there is none, ask the owner.
 3. **Mono for machines, sans for people.** Code, paths, terminal output and diffs use
    `mono_font_family`; anything a person wrote uses the default family.
 4. **Same role, same treatment.** Across app and feature crates, equivalent rows, headers and
-   controls share size, spacing, corners and states. A valid token alone does not make a
-   consistent view.
+   controls share size, spacing, corners and states.
 5. **Say nothing twice.** A fact already on screen near what it describes is not repeated in a
    badge, a bar or a title.
 6. **Bounded, and say so.** Every list has a named cap, and when the cap cuts something off, the
@@ -311,8 +310,8 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 #### T-05 Text on a fill takes the ink paired with that fill
 
 - When: text stands on a fill.
-- Then: a button's variant and `onehand_ui`'s controls set their own; a chosen row `chosen_ink`; a
-  badge its `Tint`'s ink.
+- Then: a button's variant, a badge's tone and `onehand_ui`'s controls set their own; a chosen
+  row `chosen_ink`.
 - Checked by: tests `the_primary_word_reads_on_the_primary_fill`, `a_tint_reads_on_its_own_fill`.
 
 #### T-06 Text that carries meaning takes its semantic ink
@@ -341,8 +340,9 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 
 - When: a gap, an inset or a padding is set.
 - Then: one of `0p5`, `1`, `1p5`, `2`, `3`, `4`, `6`, `8`, picked by the relationship ([`K-05`](docs/ui-patterns.md#k-05-a-gap-follows-the-relationship)), not
-  by one screenshot. A named spacing constant equals one; `0`, `auto` and `full` stay allowed.
-- Checked by: review.
+  by one screenshot. A named space equals one; `0`, `auto`, `full` and a line's `px` are allowed.
+- Unless: geometry that lines up with something else, listed with what in the guard.
+- Checked by: guard `a_space_is_on_the_scale`.
 
 #### T-10 A size is in rems, has a name, and is written once
 
@@ -379,9 +379,10 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 #### T-14 A badge is the shared builder's
 
 - When: a tag stands on its own (a state, a count, *Default*).
-- Then: `badge`.
-- Unless: in a line of meta text a label is its kind's ink, unframed.
-- Checked by: review.
+- Then: `badge` in the `BadgeTone` that says its meaning, `count_badge`, or `label_badge`, whose
+  hue comes from the label. No caller mixes its colours.
+- Unless: in a line of meta text a label is its kind's ink (`label_ink`), unframed.
+- Checked by: api; review for the tone.
 
 #### T-15 Regions part by the gap
 
@@ -396,7 +397,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - When: two parts inside one region have to be told apart.
 - Then: a 1px `border`: under a strip; down a list's side facing its detail; under a page's head.
   A list page's line over its foot is `faint_rule`, so the edge-to-edge list reads as one
-  surface. A box on a page takes `input`; a settings group keeps the hairline.
+  surface. A box on a page takes `border_strong`; a settings group keeps the hairline.
 - Unless: a folding block has no edge (*Transcript*).
 - Checked by: review.
 
@@ -447,30 +448,29 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | Token | Use |
 |---|---|
 | `background` / `foreground` | every region's box and its text |
-| `sidebar` | the window's fill: title bar, rail, gaps between boxes |
-| `muted` / `muted_foreground` | quiet fills (every well), meta text |
+| `window` | the window's fill: title bar, rail, gaps between boxes |
+| `well` / `muted_foreground` | quiet fills (every well), meta text |
 | `bubble_fill` / `said` | a prompt's bubble; what was said in a conversation |
 | `border` | every hairline: a region's box, a settings group |
-| `input` | a field's edge, a box's on a page |
+| `border_strong` | a field's edge, a box's on a page |
 | `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
-| `accent` | the selected grey: the chosen item, the keys' row in a popup, the pointer on a ghost |
+| `selected` | the selected grey: the chosen item, the keys' row in a popup, an open tab, a ghost chosen or open |
 | `link` | a link button's words; a link in prose takes the ink round it |
 | `info` | what runs |
-| `list_hover` | hover on a pickable row (on the rail `sidebar_accent`); a whole drop target (an empty board column, the Backlog, Done) |
+| `list_hover` | hover on a pickable row (on the rail `window_hover`); a whole drop target (an empty board column, the Backlog, Done) |
 | `primary` | the single primary action in a view |
 | `status_ink()` | danger, warning and success text; `closed` for what is over and settled |
 | `popover` | floating surfaces |
-| `secondary` | a document's code on a dock, a tab bar's open tab |
+| `secondary` | a button's own fill, a document's code on a dock |
 
 - `theme::dock_surface`, `theme::meta_ink`, `theme::raised`, `chosen_fill` and `chosen_ink` say
   their roles in their doc comments.
-- Checked by: review. Several palette slot names mislead (`accent` is the selected grey, `muted`
-  the well, `link` the prose ink): the table says what each holds.
+- Checked by: review.
 
 #### T-22 Hover is a fill, a neutral step from the surface under it
 
 - When: the pointer is over something pickable.
-- Then: a row takes `list_hover` (rail: `sidebar_accent`); a ghost its own hover step; a
+- Then: a row takes `list_hover` (rail: `window_hover`); a ghost a wash of ink, seen on any surface; a
   secondary button its pointed-at step, the selected step being a chosen row's alone. Hover
   changes a fill, never an ink or a layout ([`K-04`](docs/ui-patterns.md#k-04-hover-changes-a-fill-never-an-ink-or-a-layout)).
 - Checked by: test `hover_stays_neutral`; look.
@@ -479,16 +479,19 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 
 - When: one item among several is chosen, or the keys rest on a row inside a popup.
 - Then: `chosen_fill`, solid and a step past hover (a row's fade and its controls are painted in
-  it), its name in `chosen_ink`; in a popup `accent`. A hovered selected row stays recognisable.
-- Checked by: test `the_chosen_row_reads_and_stands_off_a_hovered_one`; look.
+  it), its name in `chosen_ink`; in a popup `selected`. A hovered selected row stays recognisable.
+  A list that also holds a choice marks it with a check, apart from the keys' row
+  (`picker_row`).
+- Checked by: tests `the_chosen_row_reads_and_stands_off_a_hovered_one`,
+  `each_state_is_told_apart`; look.
 
 #### T-24 Keyboard focus is the ring, drawn only when the keyboard moved it
 
 - When: a control holds keyboard focus.
 - Then: `ring`, inside the control's edge, only while the keyboard was the last thing used.
-- Unless: a field and the input surface show focus by the caret alone, their `input` edge
-  unchanged; a list whose arrow keys move the selection draws no ring ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
-- Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `the_ring_stays_inside_the_button`; look.
+- Unless: a field and the input surface show focus by the caret alone, their `border_strong` edge
+  unchanged; a list whose arrow keys move the selection draws none, but on a `picker_row` Tab reached ([`K-17`](docs/ui-patterns.md#k-17-a-list-pages-keys-move-the-selection-itself)).
+- Checked by: tests `focus_moved_without_the_keyboard_shows_no_ring`, `its_ring_is_whole_when_cut`; look.
 
 #### T-25 At most one primary in a view
 
@@ -511,7 +514,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-27 One control carries a lift
 
 - When: a pick-one track is drawn.
-- Then: a sunk `muted` fill with no edge, the pick raised a step lighter under a tight lift (the
+- Then: a sunk `well` fill with no edge, the pick raised a step lighter under a tight lift (the
   page fill by day, the selected step by night). No
   other control is lifted.
 - Checked by: test `a_segment_pick_is_raised_off_its_track`.
@@ -542,7 +545,7 @@ Code: `crates/ui/`
 #### C-03 A field is unchanged by focus
 
 - When: a field stands in a form, a dialog, a page's top or a search.
-- Then: edged in `input` on the page's fill, unchanged by focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); a search adds its mark and
+- Then: edged in `border_strong` on the page's fill, unchanged by focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); a search adds its mark and
   a clear mark, which takes the pointer only.
 - Unless: a search standing on a bar is drawn as that bar's entry.
 - Checked by: look.
@@ -551,16 +554,16 @@ Code: `crates/ui/`
 
 | Variant | Role |
 |---|---|
-| `primary` | the one commitment in a decision area ([`T-25`](#t-25-at-most-one-primary-in-a-view)) |
-| `secondary` | an ordinary action beside it; a set picker's trigger; every button on a page that only sets values |
-| `outline` | an action needing a lighter boundary |
-| `segment` | a choice in a pick-one track ([`T-27`](#t-27-one-control-carries-a-lift)) |
-| `choice` | a filter chip: a ghost, selected when taken |
-| `danger` | [`C-09`](#c-09-danger-is-a-word-and-a-fill-only-to-end-or-confirm) |
-| ghost (`.quiet(cx)`) | familiar low-emphasis commands in a toolbar, strip or row; an unset picker's trigger |
+| `primary` | the one commitment in a decision area (`T-25`) |
+| `secondary`, the default | an ordinary action beside it; a set picker's trigger; every button on a page that only sets values |
+| `danger`, `removes` | `C-09` |
+| ghost (`.quiet(cx)`) | a familiar command in a toolbar, strip or row; an unset picker's trigger |
+| `quiet_muted`, `quiet_warning` | a ghost beside louder ones; one standing for what waits on the person |
+| `link`, `words_only` | words in a line of text; a tab's name, framed by its tab |
 
-- Then: each is drawn as its variant in `action` draws it.
-- Checked by: review.
+- Then: one variant, the last asked for; a tone has no spelling of its own, so none contradicts
+  another. A pick-one track is `switch` (`T-27`), a filter chip `choice`.
+- Checked by: api, test `every_role_takes_the_table_colours`; review for the role.
 
 #### C-05 A control that cannot act refuses, and says why
 
@@ -598,8 +601,8 @@ Code: `crates/ui/`
 #### C-09 Danger is a word, and a fill only to end or confirm
 
 - When: an action destroys something.
-- Then: a word in the danger tint. The solid `danger` fill marks two buttons only: *Stop* in the
-  composer while a turn runs, and the button confirming a removal in its modal ([`S-13`](docs/ui-patterns.md#s-13-a-removal-that-cannot-be-undone-asks-first)).
+- Then: a word in the danger ink (`.removes()` on a button). The danger tint fills two buttons
+  only (`.danger()`): *Stop* while a turn runs, and the one confirming a removal in its modal ([`S-13`](docs/ui-patterns.md#s-13-a-removal-that-cannot-be-undone-asks-first)).
 - Unless: nothing that destroys nothing takes the danger ink.
 - Checked by: review.
 
@@ -632,8 +635,7 @@ Code: `crates/ui/`
 
 - When: an icon is drawn.
 - Then: an `onehand_ui::Icon` drawn with `glyph` (`crates/ui/src/icon.rs` says where a shape
-  comes from and how one is added). Never a Unicode or emoji glyph; an approximate shape is
-  accepted.
+  comes from and how one is added). Never a Unicode or emoji glyph.
 - Checked by: api (test `every_icon_names_a_served_path`); guard
   `no_pictograph_stands_in_for_an_icon` for a glyph in quoted words; review for the shape.
 
@@ -655,7 +657,5 @@ Code: `crates/ui/`
 #### C-15 An icon is added only when it helps
 
 - When: an icon is about to be added.
-- Then: only when it helps recognition or names an action with no visible text; a word reads
-  faster than an unlearned shape. No icon on a tile of its own: a fill behind one belongs to its
-  control or row.
+- Then: only when it helps recognition or names an action with no visible text. No icon on a tile of its own.
 - Checked by: review.

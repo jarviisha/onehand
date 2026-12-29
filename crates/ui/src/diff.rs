@@ -66,7 +66,7 @@ pub fn diff_row(
     let muted = cx.palette().muted_foreground;
     // A changed line's wash: its hue mixed into the well it lies in, one solid
     // step rather than the hue thinned over whatever is under it.
-    let wash = |base| crate::tint_over(base, cx.palette().muted, cx.palette().foreground).fill;
+    let wash = |base| crate::tint_over(base, cx.palette().well, cx.palette().foreground).fill;
     let (sign, ink, text) = match line {
         // A skipped run is a line of its own in meta text: nothing opens
         // it, so it says how much is behind it and takes no fill.

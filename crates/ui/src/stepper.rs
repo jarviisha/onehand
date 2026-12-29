@@ -43,7 +43,11 @@ pub enum StepMark {
 pub fn step_dot(mark: StepMark, cx: &App) -> Div {
     let theme = cx.palette();
     let (fill, edge, ink) = match mark {
-        StepMark::Waiting(_) => (theme.background, theme.input, theme.muted_foreground),
+        StepMark::Waiting(_) => (
+            theme.background,
+            theme.border_strong,
+            theme.muted_foreground,
+        ),
         StepMark::Current(_) => (theme.background, theme.info, theme.info),
         StepMark::Done => (theme.primary, theme.primary, theme.primary_foreground),
         StepMark::Picked(_) => {
@@ -91,7 +95,7 @@ pub fn step_line(
     content: impl IntoElement,
     cx: &App,
 ) -> AnyElement {
-    let rail = cx.palette().input;
+    let rail = cx.palette().border_strong;
     let half = || div().absolute().left(RAIL_X).w(RAIL_W).bg(rail);
     div()
         .relative()

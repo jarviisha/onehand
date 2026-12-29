@@ -10,7 +10,7 @@ use gpui::{
 use onehand_core::config::Preset;
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 
 /// The agent form: a new agent, or the one being edited, in a window of its
 /// own over the list it belongs to.
@@ -145,7 +145,7 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
                 crate::controls::action("cancel-agent")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
                             shell.close_agent_form(window, cx);
@@ -158,7 +158,7 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
                     .primary()
                     // Refused, saying why, until the agent could be started.
                     .refuses(refusal)
-                    .tall_label(if editing.is_some() { "Save" } else { "Add" })
+                    .label(if editing.is_some() { "Save" } else { "Add" })
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {
                             shell.save_agent_draft(window, cx);

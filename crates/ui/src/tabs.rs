@@ -68,7 +68,7 @@ pub fn tab_select(
     crate::action(id)
         .quiet(cx)
         .short()
-        .max_w(TAB_MAX_W)
+        .gives_way_to(TAB_MAX_W)
         .tooltip(hint)
         .dropdown_caret(true)
         // Children and not `label`, so it truncates; named here instead.
@@ -133,7 +133,7 @@ pub fn tab_bar(cx: &App) -> gpui::Div {
 
 /// One tab of a [`tab_bar`], for a tab whose press is a control of its own (a
 /// button the keyboard reaches): a small control's height, the chosen one a
-/// rounded fill (`secondary`) with its name in the content ink, the rest in
+/// rounded fill (the selected grey) with its name in the content ink, the rest in
 /// the bar's muted ink and inked under the pointer. The caller insets what it
 /// holds and caps its width.
 pub fn panel_tab_frame(
@@ -154,7 +154,7 @@ pub fn panel_tab_frame(
         .rounded(theme.radius)
         .text_size(crate::tokens::CHROME_TEXT)
         .map(|tab| match chosen {
-            true => tab.bg(theme.secondary).text_color(crate::chosen_ink(cx)),
+            true => tab.bg(theme.selected).text_color(crate::chosen_ink(cx)),
             false => tab
                 .text_color(theme.tab_foreground)
                 .hover(move |tab| tab.text_color(lit)),
@@ -167,7 +167,6 @@ pub fn tab_close(id: impl Into<ElementId>, hint: &'static str, cx: &App) -> crat
     crate::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .flex_none()
         .icon(crate::Icon::Close)
         .named(hint)
 }

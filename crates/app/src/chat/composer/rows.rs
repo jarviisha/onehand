@@ -1,13 +1,8 @@
 use super::presentation::Row;
-use crate::controls::Quiet as _;
-use crate::tokens::ROW_H;
-use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ParentElement, Rems, SharedString, Styled, div, rems};
-use onehand_ui::Action;
-use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::{mark_slot, middle_ink};
+use onehand_ui::{PickerRow, mark_slot, middle_ink, picker_row};
 
 /// The leading column every popup row's name stands in.
 ///
@@ -27,56 +22,6 @@ const NAME_COLUMN: Rems = rems(14.);
 /// How much room either option action may take before its current value truncates.
 pub(super) const OPTION_MAX_W: Rems = rems(9.);
 
-/// The shell both kinds of popup row are built from.
-///
-/// **Two facts, two ways of drawing them.** Which value is in force is a
-/// property of the setting and outlives the popup; where the keyboard is
-/// standing is a property of this moment. Drawn the same way they cannot be
-/// told apart, and the list opens *on* the current value, so the one frame
-/// where they coincide is the frame most people see.
-///
-/// **One fill, and it means one thing: the row about to be taken.** It follows
-/// the pointer and the arrow keys alike -- whichever moved last -- so what is
-/// lit is always what `Enter` or a click would pick. The value already in force
-/// is said by the tick at the row's end and by nothing else.
-///
-/// The two were drawn apart once, a strong fill for the value in force and a
-/// faint one for the cursor. Which is readable standing still and unreadable in
-/// motion: a list opens *on* its current value, so the two coincide on the
-/// first frame, and walking away from that row left a second fill behind that
-/// looked exactly like a second candidate. A mark cannot be confused with a
-/// fill however the two move.
-///
-/// The fill is `accent`, solid, with the ink that goes on it, the one spelling
-/// a selected thing takes everywhere in this window -- a tab, a mode chip, a
-/// rail row. The pointer moves the fill as the arrows do, so the ghost's hover,
-/// the same step, never stands beside it as a second one.
-pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &App) -> Action {
-    crate::controls::action(id)
-        .quiet(cx)
-        // Not for the geometry, which is set outright below and lands after
-        // `onehand_ui`'s. A text size set on the row would not reach its words:
-        // `onehand_ui` letters a button from its `Size`, on the box holding the
-        // words and so closer to them than anything the call site sets. The
-        // name, a step under a small button's, is set on its own box below.
-        .popup_row()
-        .h_flex()
-        .gap_2()
-        .w_full()
-        .min_w_0()
-        .overflow_hidden()
-        .px_2()
-        .rounded(cx.palette().radius)
-        // No border, on either state, and `popup_row` leaves out the focus
-        // ring: a second rectangle around the row, in a list where the
-        // keyboard is somewhere else entirely, would be claiming otherwise.
-        .border_0()
-        .when(highlighted, |el| {
-            el.bg(cx.palette().accent)
-                .text_color(cx.palette().accent_foreground)
-        })
-}
-
 /// A completion candidate: the name, and the part that tells two of the same
 /// name apart beside it.
 ///
@@ -84,7 +29,7 @@ pub(crate) fn popup_row(id: impl Into<gpui::ElementId>, highlighted: bool, cx: &
 /// is its folder, which is *where the name is* rather than something about it —
 /// stacked under the name it would double the height of a list whose whole job
 /// is to put fifty paths in front of somebody typing.
-pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Action {
+pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) -> PickerRow {
     let id = ("candidate", id);
     // **The name is one ink, and the match moved off the ramp onto weight.**
     //
@@ -108,7 +53,7 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
     // that could never share — the detail and the *name lying beside it on the
     // same line* — is now two whole steps apart.
     let name_ink = match highlighted {
-        true => cx.palette().accent_foreground,
+        true => cx.palette().selected_foreground,
         false => cx.palette().foreground,
     };
     // The middle step, for the detail and for the type icon. Both are context
@@ -116,8 +61,8 @@ pub(super) fn candidate_row(id: usize, row: Row, highlighted: bool, cx: &App) ->
     // so they take the step directly under it — far enough down that the name
     // leads, not so far that a path is hard to read.
     let second = detail_ink(highlighted, cx);
-    popup_row(id, highlighted, cx)
-        .h(ROW_H)
+    picker_row(id, highlighted, cx)
+        .selected(row.checked)
         // **The icon is what holds the name's left edge still.** Without it a
         // row with no folder and a row with a long one start their names in
         // different places, and the column a reader scans down stops being a
@@ -252,11 +197,11 @@ fn marked(
 /// other menus put a key, so every row of a menu stands at one height and the
 /// list can be bounded in whole rows. The name gives way only once the detail
 /// has gone.
-pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Action {
+pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> PickerRow {
     let id = ("candidate", id);
     let detail_ink = detail_ink(highlighted, cx);
-    popup_row(id, highlighted, cx)
-        .h(ROW_H)
+    picker_row(id, highlighted, cx)
+        .selected(row.checked)
         // A glyph leading the name takes the name's ink, in a slot of its own.
         .children(row.mark.map(|mark| mark_slot(mark.beside_chrome())))
         .child(
@@ -279,10 +224,6 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Ac
                         .map(|detail| div().min_w_0().truncate().child(detail)),
                 ),
         )
-        .children(
-            row.checked
-                .then(|| onehand_ui::glyph(Icon::Check).beside_chrome().flex_none()),
-        )
 }
 
 /// The ink of what sits beside a row's name: the middle step, mixed under the
@@ -291,7 +232,7 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Ac
 fn detail_ink(highlighted: bool, cx: &App) -> gpui::Hsla {
     match highlighted {
         true => middle_ink(
-            cx.palette().accent_foreground,
+            cx.palette().selected_foreground,
             cx.palette().muted_foreground,
         ),
         false => crate::theme::meta_ink(cx),

@@ -11,7 +11,7 @@ use gpui::{
 };
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{ControlSize, Tall as _, TallLabel as _};
+use onehand_ui::{ControlSize, Tall as _};
 
 /// The *Start task…* dialog. **No trigger**, for the other forms' reason:
 /// the shell decides whether it exists.
@@ -146,7 +146,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 crate::controls::action("cancel-start-task")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .refuses(starting.then(|| "The task is starting".to_string()))
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_start_task(cx);
@@ -156,7 +156,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
                 crate::controls::action("commit-start-task")
                     .tall()
                     .primary()
-                    .tall_label("Start")
+                    .label("Start")
                     .loading(starting)
                     .refuses(refusal)
                     .on_click(

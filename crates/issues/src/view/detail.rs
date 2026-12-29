@@ -1,5 +1,4 @@
 use super::actions;
-use super::list::chip;
 use super::mentions::FILE_LINK;
 use super::{FILES_SHOWN, HISTORY_SHOWN, IssuesView};
 use gpui::prelude::FluentBuilder as _;
@@ -18,7 +17,6 @@ use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
-use onehand_ui::TallLabel as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
 use onehand_ui::{action, card_box, middle_ink, status_ink, tab_chip};
 use priority::{priority, priority_icon, priority_name};
@@ -147,8 +145,13 @@ pub(super) fn issue_view(
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(state_badge(issue, cx))
-        .children(issue.labels().iter().map(|label| chip(label.clone(), cx)));
+        .child(state_badge(issue))
+        .children(
+            issue
+                .labels()
+                .iter()
+                .map(|label| onehand_ui::label_badge(label.clone())),
+        );
 
     // The title, the largest words on the issue: the whole of it, wrapped on
     // a title's leading.
@@ -349,16 +352,11 @@ fn centred(inner: gpui::Div) -> gpui::Div {
 }
 
 /// Whether the issue is open or closed, in the hue its mark on a list has.
-fn state_badge(issue: &LocalIssue, cx: &App) -> AnyElement {
-    let ink = status_ink(cx);
-    let (words, hue) = match issue.open() {
-        true => ("Open", ink.success),
-        false => ("Closed", ink.closed),
-    };
-    div()
-        .flex_none()
-        .child(onehand_ui::badge(words, onehand_ui::tint(hue, cx)))
-        .into_any_element()
+fn state_badge(issue: &LocalIssue) -> onehand_ui::Badge {
+    match issue.open() {
+        true => onehand_ui::badge("Open", onehand_ui::BadgeTone::Success),
+        false => onehand_ui::badge("Closed", onehand_ui::BadgeTone::Settled),
+    }
 }
 
 /// The issue's reference in the trail: a link opening it on its forge where
@@ -369,9 +367,13 @@ fn reference_link(issue: &LocalIssue, named: String, cx: &mut Context<IssuesView
     match (issue.reference(), &issue.link()) {
         (Some(_), Some(link)) => action("issue-reference")
             .link()
-            .flex_none()
-            .font_family(mono)
-            .tall_label(named)
+            .accessibility_label(named.clone())
+            .child(
+                div()
+                    .font_family(mono)
+                    .text_size(onehand_ui::tokens::CHROME_TEXT)
+                    .child(named),
+            )
             .tooltip(format!("Open on {}", link.connector))
             .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                 view.with_url(number, |url, cx| cx.open_url(&url), cx)
@@ -441,16 +443,19 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
                         )
                         .child(div().flex_1().min_w_0().child(text))
                         .children(session.map(|session| {
-                            action(("issue-history-session", i))
-                                .link()
-                                .flex_none()
-                                // On the line of the words before it.
-                                .line_height(gpui::phi())
-                                .tall_label("Open session")
-                                .tooltip("Show the conversation that took this issue up")
-                                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-                                    view.open_session(session.clone(), window, cx)
-                                }))
+                            // Held on the line of the words before it, which
+                            // stand in a taller one.
+                            div().flex_none().py_0p5().child(
+                                action(("issue-history-session", i))
+                                    .link()
+                                    .label("Open session")
+                                    .tooltip("Show the conversation that took this issue up")
+                                    .on_click(cx.listener(
+                                        move |view, _: &ClickEvent, window, cx| {
+                                            view.open_session(session.clone(), window, cx)
+                                        },
+                                    )),
+                            )
                         }))
                 }),
         )
@@ -591,11 +596,14 @@ fn referenced(files: Vec<String>, cx: &mut Context<IssuesView>) -> Option<AnyEle
                         .enumerate()
                         .map(|(i, path)| {
                             let open = path.clone();
-                            onehand_ui::path_link(("issue-file", i), path, cx)
-                                .self_start()
-                                .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
-                                    view.open_path(&open, window, cx)
-                                }))
+                            // In a row of its own, so only its words answer.
+                            div().h_flex().child(
+                                onehand_ui::path_link(("issue-file", i), path, cx).on_click(
+                                    cx.listener(move |view, _: &ClickEvent, window, cx| {
+                                        view.open_path(&open, window, cx)
+                                    }),
+                                ),
+                            )
                         }),
                 ),
             )
@@ -619,7 +627,7 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
             gpui::StyleRefinement::default()
                 .p(CODE_INSET)
                 .text_size(CODE_TEXT)
-                .bg(theme.muted)
+                .bg(theme.well)
                 .border_0(),
         )
         // Inline code on the well, the quiet fill, rather than the renderer's
@@ -628,7 +636,7 @@ fn body_style(rem: gpui::Pixels, cx: &App) -> MarkdownStyle {
         // code through a highlight, which carries colour and background but
         // no font family and no padding, so those two are out of reach here.
         .inline_code(HighlightStyle {
-            background_color: Some(theme.muted),
+            background_color: Some(theme.well),
             ..HighlightStyle::default()
         })
 }

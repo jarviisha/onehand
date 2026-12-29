@@ -66,7 +66,7 @@ fn a_floating_surface_is_lifted_off_the_page(cx: &mut gpui::TestAppContext) {
                     layer(black, 4., 3., -1.),
                     layer(black, 2., 2., -2.),
                 ])
-                .rounded(p.radius);
+                .rounded(p.radius_lg);
             let mut ours = div().floating_surface(cx);
             assert_eq!(
                 format!("{:?}", ours.style()),
@@ -75,59 +75,6 @@ fn a_floating_surface_is_lifted_off_the_page(cx: &mut gpui::TestAppContext) {
             );
         }
     });
-}
-
-mod badge {
-    use gpui::{
-        AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-        Styled as _, TestAppContext, VisualTestContext, Window, div, px,
-    };
-
-    /// A badge and a small tag.
-    struct Pairs;
-
-    impl Render for Pairs {
-        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            window.set_rem_size(px(16.));
-            let p = crate::Paint::palette(&**cx);
-            let tint = crate::Tint {
-                fill: p.secondary,
-                ink: p.secondary_foreground,
-            };
-            let edge = crate::badge_edge(tint);
-            let cell = |key: &'static str, child: AnyElement| {
-                div()
-                    .flex_none()
-                    .debug_selector(move || key.into())
-                    .child(child)
-            };
-            div()
-                .flex()
-                .items_start()
-                .child(cell(
-                    "ours badge",
-                    crate::badge("Needs review", tint).into_any_element(),
-                ))
-                .child(cell(
-                    "ours tag",
-                    crate::outlined_tag(tint.fill, tint.ink, edge)
-                        .child("3 of 5")
-                        .into_any_element(),
-                ))
-        }
-    }
-
-    /// A badge and a small tag take the room the library's tag took.
-    #[gpui::test]
-    fn a_badge_takes_the_room_the_library_tag_took(cx: &mut TestAppContext) {
-        cx.update(crate::init);
-        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
-        cx.run_until_parked();
-        for (name, w, h) in [("ours badge", 94., 15.5), ("ours tag", 50., 18.5)] {
-            let ours = cx.debug_bounds(name).expect("drawn").size;
-            assert_eq!(ours, gpui::size(px(w), px(h)), "{name}");
-        }
-    }
 }
 
 mod key_cap {
@@ -212,8 +159,17 @@ mod key_cap {
                 .items_start()
                 .child(cell(
                     "ours cap",
-                    crate::key_cap(stroke()).px_2().into_any_element(),
+                    crate::key_cap(stroke()).into_any_element(),
                 ))
+                .child(
+                    div().w(px(20.)).flex().child(
+                        div()
+                            .w(px(20.))
+                            .flex()
+                            .debug_selector(|| "ours squeezed".into())
+                            .child(crate::key_cap(stroke())),
+                    ),
+                )
                 .child(cell(
                     "ours short",
                     crate::key_cap(Keystroke::parse("a").expect("a keystroke")).into_any_element(),
@@ -225,14 +181,16 @@ mod key_cap {
         }
     }
 
-    /// A cap takes the room the library's took, bare or capped.
+    /// A cap takes its room on one line, however little there is for it, and
+    /// a bare key the room of its words.
     #[gpui::test]
-    fn a_key_cap_takes_the_room_the_library_cap_took(cx: &mut TestAppContext) {
+    fn a_key_cap_takes_its_own_room_and_never_wraps(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Pairs);
         cx.run_until_parked();
         for (name, w, h) in [
-            ("ours cap", 103., 16.),
+            ("ours cap", 95., 16.),
+            ("ours squeezed", 20., 16.),
             ("ours short", 20., 16.),
             ("ours bare", 116., 26.),
         ] {

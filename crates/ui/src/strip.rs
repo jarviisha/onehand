@@ -57,9 +57,5 @@ pub fn strip_control(
     on: bool,
     cx: &App,
 ) -> crate::Action {
-    crate::action(id)
-        .quiet_icon(on, cx)
-        .short_icon()
-        .flex_none()
-        .icon(icon)
+    crate::action(id).quiet_icon(on, cx).short_icon().icon(icon)
 }

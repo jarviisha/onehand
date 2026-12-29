@@ -11,9 +11,8 @@ use crate::tokens::LEADING;
 use crate::tokens::SCROLLBAR_W;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, ClickEvent, Entity, InteractiveElement, IntoElement, Length, ParentElement, Rems,
-    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    relative, rems,
+    App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, Rems, RenderOnce,
+    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, relative, rems,
 };
 use onehand_core::acp::{ToolKind, ToolStatus};
 use onehand_core::chat::{Reply, TranscriptItemId};
@@ -165,7 +164,6 @@ fn copy_control(id: impl Into<gpui::ElementId>, tip: &'static str, cx: &App) -> 
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .flex_none()
         .icon(Icon::Copy)
         .named(tip)
 }
@@ -183,7 +181,6 @@ pub(super) fn fork_button(
     crate::controls::action(id)
         .quiet_icon(false, cx)
         .short_icon()
-        .flex_none()
         .icon(onehand_ui::glyph(onehand_ui::Icon::GitFork))
         .named(
             "Fork from here: a new session from just before this prompt, with it in the \
@@ -244,8 +241,6 @@ pub(super) fn show_more(
     crate::controls::action(id)
         .quiet(cx)
         .short()
-        .flex_none()
-        .font_family(cx.palette().font_family.clone())
         .label(label.into())
 }
 
@@ -496,34 +491,6 @@ pub(super) fn plain_box(cx: &App) -> gpui::Div {
     onehand_ui::well(cx).line_height(relative(LEADING))
 }
 
-/// Let a control take the height its own text needs.
-///
-/// `onehand_ui` sizes every button to **one fixed row** — 32px at the
-/// medium size — which is right for a control the app worded and wrong for
-/// every control on the two blocking cards, where the wording is the agent's:
-/// a permission's options, a question's choices and their explanations are
-/// sentences, in whatever language the conversation is being held in. A
-/// sentence that wraps to three lines inside a row that reserved one is laid
-/// out at 32px and *painted* at ninety, so every line past the first is drawn
-/// over whatever the card put below it and the card reads as a pile of
-/// overlapping text rather than as a form. Auto height is what puts the space
-/// reserved and the text drawn back in agreement.
-///
-/// **The floor and the padding come with it.** A button has no vertical
-/// padding at all, because the fixed row plus centring already held the label
-/// off both edges — so taking the row away and nothing else leaves every
-/// control shrink-wrapped around its text, which is a different card to be
-/// wrong about in the same place. A single line lands back on exactly the row
-/// `.short()` draws: [`crate::tokens::CONTROL_H`] is that height, and the
-/// padding is what a second line grows by rather than what a first line needs.
-pub(super) fn grows(button: Action) -> Action {
-    button
-        .short()
-        .h(Length::Auto)
-        .min_h(crate::tokens::CONTROL_H)
-        .py_1()
-}
-
 // ── permission — blocking; the agent parks until answered ───────────────────
 
 /// The surface every card and strip that floats over the composer is built on.
@@ -599,7 +566,7 @@ pub(super) fn card_head(
         .gap_2()
         .w_full()
         .px(CARD_PAD)
-        .py_2p5()
+        .py_2()
         .border_b_1()
         .border_color(cx.palette().border)
         .children(mark.map(|mark| mark.beside_chrome().flex_none()))
@@ -686,27 +653,12 @@ pub(super) fn tool_label(kind: ToolKind) -> &'static str {
     }
 }
 
-/// What came of an exchange, in a small neutral badge: the secondary fill and
-/// its own ink, as every badge takes, cut short rather than pushing the row.
+/// What came of an exchange, in a neutral badge, cut short rather than pushing
+/// the row: a long answer is an unattended session's whole sentence.
 /// **Neutral even for a refusal**: nothing failed, somebody decided, and the
 /// struck words already say which way.
-pub(super) fn pill(label: impl Into<SharedString>, cx: &App) -> onehand_ui::Badge {
-    let theme = cx.palette();
-    let edge = onehand_ui::badge_edge(onehand_ui::Tint {
-        fill: theme.secondary,
-        ink: theme.secondary_foreground,
-    });
-    onehand_ui::outlined_tag(theme.secondary, theme.secondary_foreground, edge)
-        // The shape and the edge `badge` gives every other one.
-        .rounded_full()
-        .py_1()
-        // Shrinks with the row, never below nothing: a long answer (an
-        // unattended session's whole sentence) is cut, not pushed out of the
-        // box. Flex shares the cut by width, so a short badge keeps its words.
-        .min_w_0()
-        .whitespace_nowrap()
-        .overflow_hidden()
-        .child(div().min_w_0().truncate().child(label.into()))
+pub(super) fn pill(label: impl Into<SharedString>) -> onehand_ui::Badge {
+    onehand_ui::badge(label, onehand_ui::BadgeTone::Neutral).gives_way()
 }
 
 #[cfg(test)]

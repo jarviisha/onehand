@@ -10,7 +10,7 @@ use gpui::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// A short path and one past the column's width, as links down a column.
+/// A short path and one past the column's width, each in a row of a column.
 struct Links {
     opened: Rc<Cell<usize>>,
 }
@@ -23,11 +23,16 @@ impl Render for Links {
             .v_flex()
             .w(rems(15.))
             .child(
-                path_link(("file", 0usize), "a.rs", cx)
-                    .self_start()
-                    .on_click(move |_, _, _| opened.set(opened.get() + 1)),
+                div().h_flex().child(
+                    path_link(("file", 0usize), "a.rs", cx)
+                        .on_click(move |_, _, _| opened.set(opened.get() + 1)),
+                ),
             )
-            .child(path_link(("file", 1usize), "crates/long/".repeat(20), cx).self_start())
+            .child(
+                div()
+                    .h_flex()
+                    .child(path_link(("file", 1usize), "crates/long/".repeat(20), cx)),
+            )
     }
 }
 

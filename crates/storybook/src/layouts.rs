@@ -17,9 +17,9 @@ use gpui::{
 use onehand_ui::tokens::{PAGE_NARROW, PAGE_PROSE, PAGE_WIDE};
 use onehand_ui::{
     ControlSize, Cut, Layout as _, ListWidths, Noun, Paint as _, Refuses as _, Short as _,
-    SplitState, Tall as _, TallLabel as _, TextBox, action, back_link, choice, field, h_resizable,
-    labelled_toggle, list_detail, meta_line, named_row, page_card, page_head, page_search,
-    page_top, pick_row, picker, problems, split_panel, surface_title, text_input,
+    SplitState, Tall as _, TextBox, action, back_link, choice, field, h_resizable, labelled_toggle,
+    list_detail, meta_line, named_row, page_card, page_head, page_search, page_top, pick_row,
+    picker, problems, split_panel, surface_title, text_input,
 };
 
 /// The list's widths beside its detail: the Markdown mode's document list,
@@ -240,7 +240,7 @@ fn form(key: &'static str, name: &TextBox, width: Rems, cx: &App) -> AnyElement 
     let submit = action(format!("{key}-create"))
         .primary()
         .tall()
-        .tall_label("Create task")
+        .label("Create task")
         .refuses(Some(blocked));
     let card = page_card("New task", None, None, cx).child(
         div()

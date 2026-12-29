@@ -12,7 +12,7 @@ use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::workspace::HostName;
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 use std::rc::Rc;
 
 /// The offload form. **No trigger**, for the other forms' reason: the shell
@@ -120,7 +120,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 crate::controls::action("cancel-offload")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_offload(cx);
                     })),
@@ -129,7 +129,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
                 crate::controls::action("commit-offload")
                     .tall()
                     .primary()
-                    .tall_label(act)
+                    .label(act)
                     .loading(sending.is_some())
                     .refuses(refusal)
                     .on_click(

@@ -9,7 +9,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement as _, ParentElement, Styled, Window, div};
 use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::{Tall as _, TallLabel as _};
+use onehand_ui::Tall as _;
 
 /// The host builds form. **No trigger**, for the other forms' reason: the
 /// shell decides whether it exists.
@@ -89,7 +89,7 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
                 crate::controls::action("cancel-host-builds")
                     .tall()
                     .quiet(cx)
-                    .tall_label("Cancel")
+                    .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
                         shell.cancel_host_builds(cx);
                     })),
@@ -98,7 +98,7 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
                 crate::controls::action("save-host-builds")
                     .tall()
                     .primary()
-                    .tall_label("Save")
+                    .label("Save")
                     .refuses(reading.then_some("Reading how many builds it runs at once"))
                     .on_click(
                         cx.listener(|shell: &mut Shell, _: &ClickEvent, window, cx| {

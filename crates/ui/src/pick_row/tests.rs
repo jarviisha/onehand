@@ -19,7 +19,7 @@ fn a_picked_row_quietens_its_parts_once(cx: &mut TestAppContext) {
     cx.update(crate::init);
     cx.update(|cx| {
         let picked_muted = crate::row_muted(true, cx);
-        let label = crate::label_tint("bug", cx).ink;
+        let label = crate::label_ink("blocked", cx).expect("a hue");
         let warning = crate::status_ink(cx).warning;
         assert_eq!(ink_of(PartInk::Facts, true, cx), picked_muted);
         assert_eq!(ink_of(PartInk::Own(label), true, cx), picked_muted);
@@ -62,7 +62,7 @@ struct Narrow(f32);
 impl Render for Narrow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(px(16.));
-        let label = crate::label_tint("bug", cx).ink;
+        let label = crate::label_ink("blocked", cx).expect("a hue");
         div().w(rems(self.0)).child(
             pick_row("narrow", false, "a title")
                 .part("#123", PartInk::Facts)

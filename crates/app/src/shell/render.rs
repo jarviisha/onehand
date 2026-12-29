@@ -78,7 +78,7 @@ impl Render for Shell {
             .w_full()
             .pr(onehand_ui::tokens::REGION_GAP)
             .pb(onehand_ui::tokens::REGION_GAP)
-            .bg(cx.palette().sidebar)
+            .bg(cx.palette().window)
             .child(body);
         let frame = div()
             .size_full()
