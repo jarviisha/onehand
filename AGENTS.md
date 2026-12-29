@@ -12,11 +12,11 @@ Nothing here is read in full by default: open what the change touches.
 
 | Changing | Read first |
 |---|---|
-| Anything visible: a region, page, row, control, colour, size, key, word on screen | the `ui` skill ([.claude/skills/ui/](.claude/skills/ui/SKILL.md)); it names the rule ids the change touches in [DESIGN.md](DESIGN.md) and [docs/ui-patterns.md](docs/ui-patterns.md), and the checks and handover a UI change ends on |
+| Anything visible: a region, page, row, control, colour, size, key, word on screen | the `ui` skill ([.claude/skills/ui/](.claude/skills/ui/SKILL.md)); it names the rules to read in [DESIGN.md](DESIGN.md) and [docs/ui-patterns.md](docs/ui-patterns.md) |
 | What a region holds, its order, where it leads | [docs/screens.md](docs/screens.md), or the feature's own document |
 | Behaviour: a new state, command or effect, anything a drive decides | [docs/drives.md](docs/drives.md) |
 | A feature as built | its document in `docs/`: [workflows](docs/workflows.md), [tasks](docs/tasks.md), [agents](docs/agents.md), [control](docs/control.md), [schedules](docs/schedules.md), [board](docs/board.md), [hosts](docs/hosts.md); its `Code:` line names the modules |
-| A word in a name, a doc or on screen | [GLOSSARY.md](GLOSSARY.md): use its terms, never its _Avoid_ words |
+| A word in a name, a doc or on screen | [GLOSSARY.md](GLOSSARY.md), never its _Avoid_ words |
 | The terminal grid, Neovim, `vendor/gpui-terminal` | [.claude/rules/terminal.md](.claude/rules/terminal.md) |
 | A rule's reason, or what a guard does not catch | [docs/rules-and-gotchas.md](docs/rules-and-gotchas.md) |
 | Whether something is missing on purpose | [docs/known-gaps.md](docs/known-gaps.md) |
@@ -35,25 +35,44 @@ list the modules.
   to it.
 - Hold a rule with a test, lint or type before writing it down; never restate code. The
   documents are a closed set with a size each (`DOCUMENT_BUDGETS` in `guards/docs.rs`): a new
-  document, skill or rule, or a bigger budget, needs the owner's ask. A plan, spec or mock-up
-  goes in `localDocs/`, whatever a skill's default path says.
+  document, skill or rule, or a bigger budget, needs the owner's ask. Plans, specs
+  and mock-ups go in `localDocs/`, whatever a skill says.
 - A skill's availability does not authorize its side effects. `drive` runs only when the owner
   explicitly asks. No npm, Husky, Prettier or TypeScript setup here: the Makefile and Cargo.
+
+## Delivery
+
+One feature is one usable outcome: one branch, one writer, one pull request, one squash merge. Split
+only for a release, rollback, compatibility, dependency or integration reason in the approved plan,
+never for size or context alone. A change of one checkpoint needs no plan.
+
+- **Plan**, in the main checkout's `localDocs/`: boundary and wider effects, acceptance criteria,
+  invariants, checkpoints, dependencies, their checks, feature checks, final review, delivery.
+  Approved, it allows commits, pushes and the pull request, not the merge.
+- **Checkpoint**: narrow checks, commit, push, go on without CI. Its body: done, checked, left, risks;
+  the first adds the approved scope. Saved data, async lifetimes and crate boundaries also need
+  their users' tests and an independent review. Visible work takes `ui-try`'s checks and a handover,
+  and stops only where the plan says; a trial the owner asked for follows `ui-try` and `ui-ship`.
+- **Resume** from plan, log and diffs; without the approved scope, change nothing and ask.
+- **Deliver**: merge origin/main in, run the guards and CI's checks for each crate reached, review
+  the whole diff, finish as `ui` says. A pass stands until what it covers changes. A failed push
+  stops no local work, only a handoff or the pull request.
+- **Merge** the head the owner approved, never past a rule, with `--match-head-commit`. An edit needs
+  approval again, a clean merge of main does not. Turn auto-merge off before a push.
 
 ## Commands
 
 ```bash
-cargo run --bin onehand [-- /path]  # the app; the arg seeds the workspace's first project
-make dev | make showcase | make storybook  # see `make help`; the agent never runs them (below)
-cargo test -p onehand-core          # core only (fast, no GUI); `cargo test <substring>` for one
-cargo test -p onehand --lib guards  # the source guards: the rules below that a check holds
+cargo run --bin onehand [-- /path]  # the app; the arg is its first project
+make dev | make showcase | make storybook  # see `make help`; the agent never runs them
+make test PKG=onehand-core T=workflow  # one crate, one name; PKG also for check
+cargo test -p onehand --lib guards  # the source guards
 make fmt                            # never bare `cargo fmt`: vendor/ must stay upstream + our patches
 make clippy CLIPPY_EXTRA="-- -D warnings"  # what CI runs
 ```
 
-- **The app's chrome without an API key:** the Mock UI agent (`crates/core/examples/mock_ui_agent.js`;
-  its header lists the words that change its play), added in Settings ▸ Agents or `onehand.toml`:
-  `[[agents]] name = "Mock UI", command = "node", args = ["crates/core/examples/mock_ui_agent.js"]`.
+- **The app's chrome without an API key:** the header of
+  `crates/core/examples/mock_ui_agent.js` says how to add the Mock UI agent and steer it.
 - **CI** is `.github/workflows/ci.yml`, all `--locked`. Nothing goes to crates.io.
 
 ## Repo layout
@@ -109,11 +128,9 @@ Held by no check, so by the author and review:
   only when the owner asked; a new local size is said in the PR.
 - **Keep rendering bounded**: a named cap per list, and say on screen when it bites.
 - **Code describes; it never cites** a document. Documents point at code, never the reverse.
-- **Update the owning document** with a behaviour change, and take a closed gap off
-  `docs/known-gaps.md`.
+- **Take a closed gap off** `docs/known-gaps.md`.
 - **The agent does not run the app; the owner looks.** No GUI, headless session, screenshot or
-  storybook window of the agent's own; it runs builds, lints and tests and hands the owner what to
-  look at, as the `ui` skill says.
+  storybook window; it runs builds, lints and tests and says what to look at (`ui` skill).
 
 ## Gotchas
 
