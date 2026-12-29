@@ -8,7 +8,6 @@
 
 use crate::Layout as _;
 use crate::Paint as _;
-use crate::Quiet as _;
 use crate::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -126,10 +125,11 @@ fn fit(dragged: Option<f32>, widths: &ListWidths, container: f32) -> (bool, f32)
 }
 
 /// The way back from a detail shown alone to the list it was picked from,
-/// named for that list. The caller says what a press does.
-pub fn back_link(id: &'static str, list: &'static str, cx: &App) -> crate::Action {
+/// named for that list, on the secondary fill, as it starts its line alone.
+/// The caller says what a press does.
+pub fn back_link(id: &'static str, list: &'static str) -> crate::Action {
     crate::action(id)
-        .quiet(cx)
+        .secondary()
         .short()
         .icon(crate::Icon::ArrowLeft)
         .label(list)

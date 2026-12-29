@@ -547,8 +547,7 @@ fn way_on(
         crate::controls::action("way-on")
             .short()
             .secondary()
-            .label(label.clone())
-            .tooltip(label)
+            .label(label)
             .gives_way()
             .debug_selector(|| "way-on".into())
             .on_click(move |_, window, cx| handle.update(cx, |shell, cx| then(shell, window, cx))),

@@ -7,12 +7,13 @@ use crate::rows::Case;
 use crate::sample::SHORT;
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, div,
+    Styled as _, div, relative,
 };
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
-    Icon, Layout as _, Refuses as _, Short as _, TAB_MAX_W, action, meta_line, mode_strip,
-    page_head, page_top, panel_tab_frame, strip, strip_control, tab_bar, tab_chip, workbench_strip,
+    ControlSize, Icon, Layout as _, Named as _, Quiet as _, Refuses as _, Short as _,
+    ShortIcon as _, TAB_MAX_W, action, fit_row, meta_line, mode_strip, page_head, page_top,
+    panel_tab_frame, picker, strip, strip_control, tab_bar, tab_chip, workbench_strip,
 };
 
 /// A page's head named `title`, its one act in `case`, or `None` where the
@@ -101,6 +102,39 @@ fn filled(bar: gpui::Div, key: &'static str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// One row of controls in ever less room, each part needed less than the one
+/// before it.
+fn fitted(cx: &App) -> AnyElement {
+    let row = |i: usize, share: f32| {
+        let chip = |id: &'static str, words: &'static str| {
+            picker((id, i), words, false, ControlSize::Short, cx)
+        };
+        let mark = action(("strips-fit-mark", i))
+            .quiet_icon(false, cx)
+            .short_icon()
+            .icon(Icon::Settings2)
+            .named("Model: Opus 4.8");
+        let field = cx.focus_handle();
+        div()
+            .w(relative(share))
+            .h_flex()
+            .gap_2()
+            .child(chip("strips-fit-agent", "Claude Code").gives_way())
+            .child(
+                fit_row(format!("strips-fit-{i}"), field)
+                    .part_or(chip("strips-fit-model", "Opus 4.8"), mark)
+                    .part(chip("strips-fit-effort", "Default")),
+            )
+    };
+    let shares = [1., 0.4, 0.3, 0.2];
+    div()
+        .v_flex()
+        .w_full()
+        .gap_2()
+        .children((shares.into_iter().enumerate()).map(|(i, share)| row(i, share)))
+        .into_any_element()
+}
+
 /// Every head and strip in a section of its own, each framed at the page's
 /// width so their heights and their ends can be compared.
 pub(crate) fn strips(cx: &App) -> AnyElement {
@@ -144,6 +178,11 @@ pub(crate) fn strips(cx: &App) -> AnyElement {
             "tab_bar",
             "A dock's bar of tabs, a line under it; its tabs are panel_tab_frame, capped",
             Some(dock_tabs(cx)),
+        ),
+        shown(
+            "fit_row",
+            "Controls that give way in an order: the last goes first, each whole or as its mark",
+            Some(fitted(cx)),
         ),
     ];
     page(

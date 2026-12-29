@@ -493,30 +493,26 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
         zoom_pane(&shell, steps, cx);
         width(cx, NARROWEST);
         width(cx, WIDE);
-        assert!(
-            bounds(cx, "page-agent-default").top() + SLACK < bounds(cx, "page-agent-row").bottom(),
-            "the agent's default line is not shown in a wide pane at {zoom}%"
-        );
+        // Drawn in a wide pane, or this fails here.
+        bounds(cx, "page-agent-default");
         width(cx, NARROWEST);
         let (card, column, send) = (
             bounds(cx, "page-card"),
             bounds(cx, "project-page-column"),
             bounds(cx, "page-send"),
         );
-        // The agent's default line goes whole, out of sight, once it does
-        // not fit beside the agent's name, and the row keeps its height.
+        // The agent's default line is left out whole once it does not fit
+        // beside the agent's name, and the row keeps its height.
         let line = bounds(cx, "page-agent-row");
         let agent = bounds(cx, "page-agent");
         assert!(
             same(line.size.height, agent.size.height),
             "the agent's row grows to {line:?} beside its picker's {agent:?} at {zoom}%"
         );
-        let parts = std::iter::once(("page-agent", bounds(cx, "page-agent")))
-            .chain([("page-agent-default", bounds(cx, "page-agent-default"))]);
+        let words = cx.debug_bounds("page-agent-default");
+        let parts = std::iter::once(("page-agent", agent))
+            .chain(words.map(|at| ("page-agent-default", at)));
         for (part, at) in parts {
-            if at.top() + SLACK >= line.bottom() {
-                continue;
-            }
             assert!(
                 at.right() <= line.right() + SLACK,
                 "{part} is cut at {zoom}%: {at:?} in {line:?}"
@@ -596,6 +592,87 @@ fn the_composers_controls_stay_inside_their_boxes(_: &mut TestAppContext) {
                 "{part} is squeezed to {at:?} beside the branch field at {zoom}%"
             );
         }
+        app.quit();
+    }
+}
+
+/// What the agent offers gives way the least needed first: each chip whole,
+/// the model down to its mark, and the agent's name cut last.
+#[gpui::test]
+fn the_composers_chips_go_one_by_one_and_none_is_cut(_: &mut TestAppContext) {
+    let choice = |value: &str| onehand_core::acp::ConfigChoice {
+        value: value.into(),
+        name: value.into(),
+        description: None,
+    };
+    let option = |id: &str, values: [&str; 2]| onehand_core::acp::ConfigOption {
+        id: id.into(),
+        name: id.into(),
+        category: None,
+        current: Some(values[0].into()),
+        choices: values.map(choice).to_vec(),
+    };
+    // Offered in an order of the agent's own.
+    let facts = onehand_core::config::AgentFacts {
+        options: vec![
+            option("fast", ["off", "on"]),
+            option("effort", ["Default", "High"]),
+            option("model", ["Opus 4.8 (1M context)", "Sonnet 5.6"]),
+        ],
+        ..Default::default()
+    };
+    const CHIPS: [&str; 4] = [
+        "page-group-model",
+        "page-group-effort",
+        "page-fast",
+        "page-group-model-mark",
+    ];
+    for (seed, &(zoom, steps, _)) in (913_190..).zip(DRAWN) {
+        let mut app = TestAppContext::single();
+        let (shell, cx) = page(&format!("strain-home-chips-{zoom}"), seed, &[], &mut app);
+        let facts = facts.clone();
+        cx.update(|_, cx| {
+            gpui::BorrowAppContext::update_global::<crate::state::Shared, _>(cx, |shared, _| {
+                let _ = shared.settings.saw_facts("nowhere".into(), facts);
+            })
+        });
+        zoom_pane(&shell, steps, cx);
+        width(cx, WIDE);
+        let whole = CHIPS.map(|chip| cx.debug_bounds(chip).map(|at| at.size.width));
+        assert!(
+            whole[..3].iter().all(Option::is_some) && whole[3].is_none(),
+            "{whole:?} in a wide pane at {zoom}%"
+        );
+        let agent = bounds(cx, "page-agent").size.width;
+        let mut stood = 3;
+        for w in (720..1500).rev().step_by(20) {
+            width(cx, px(w as f32));
+            let send = bounds(cx, "page-send");
+            let drawn = CHIPS.map(|chip| cx.debug_bounds(chip));
+            for (chip, (at, whole)) in CHIPS.iter().zip(drawn.iter().zip(&whole)) {
+                let Some(at) = at else { continue };
+                assert!(
+                    whole.is_none_or(|whole| same(at.size.width, whole)),
+                    "{chip} is cut to {at:?} at {w}, {zoom}%"
+                );
+                assert!(at.right() <= send.left() + SLACK, "{chip} at {w}, {zoom}%");
+            }
+            let stand = drawn[..3].iter().take_while(|at| at.is_some()).count();
+            assert!(
+                drawn[..3].iter().flatten().count() == stand && stand <= stood,
+                "{drawn:?} at {w}, {zoom}%"
+            );
+            assert_eq!(drawn[3].is_some(), stand == 0, "the mark at {w}, {zoom}%");
+            assert!(
+                same(bounds(cx, "page-agent").size.width, agent),
+                "the agent is cut at {w}, {zoom}%"
+            );
+            stood = stand;
+        }
+        assert!(
+            stood < 3,
+            "every chip still fits at {zoom}%: no strain here"
+        );
         app.quit();
     }
 }

@@ -1,14 +1,15 @@
 //! A part drawn whole or not at all: one its strip cannot hold whole is left
 //! out of the frame entirely, so it is neither half drawn nor a tab stop
-//! nobody can see.
+//! nobody can see. A row of them ([`fit_row`]) gives way in an order.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
+use crate::Layout as _;
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, FocusHandle, GlobalElementId, InspectorElementId,
-    InteractiveElement as _, IntoElement, LayoutId, ParentElement as _, Pixels, Styled as _,
-    Window,
+    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, FocusHandle, GlobalElementId,
+    InspectorElementId, InteractiveElement as _, IntoElement, LayoutId, ParentElement as _, Pixels,
+    RenderOnce, SharedString, Styled as _, Window,
 };
 
 /// How far past the clip a part may reach and still count as whole: under a
@@ -45,8 +46,9 @@ pub(crate) fn whole(
             .track_focus(&holder)
             .child(child)
             .into_any_element(),
+        mark: None,
         keys: Some((holder, back)),
-        shown: false,
+        drawn: Drawn::Out,
     }
 }
 
@@ -56,20 +58,30 @@ pub(crate) fn whole_still(strip: StripBounds, child: impl IntoElement) -> Whole 
     Whole {
         strip,
         child: gpui::div().flex_none().child(child).into_any_element(),
+        mark: None,
         keys: None,
-        shown: false,
+        drawn: Drawn::Out,
     }
+}
+
+/// What of a [`Whole`] this frame draws.
+#[derive(Clone, Copy, PartialEq)]
+enum Drawn {
+    Out,
+    Child,
+    Mark,
 }
 
 pub(crate) struct Whole {
     strip: StripBounds,
     child: AnyElement,
+    /// What stands in the child's place where only it fits.
+    mark: Option<AnyElement>,
     /// What tracks the keyboard on the child, and where it goes when the
     /// child is left out; none for a part the keyboard never reaches.
     keys: Option<(FocusHandle, FocusHandle)>,
-    /// Whether the child was found whole in this frame's prepaint, so its
-    /// paint follows.
-    shown: bool,
+    /// What was found to fit in this frame's prepaint, so its paint follows.
+    drawn: Drawn,
 }
 
 impl IntoElement for Whole {
@@ -114,6 +126,7 @@ impl Element for Whole {
     // The strip recorded its bounds in its first child's prepaint, so
     // whether the child fits is known here, in the frame that draws it; a
     // child left out registers no hitbox and, never painted, no tab stop.
+    // Its mark is measured only then, at the place the child had.
     fn prepaint(
         &mut self,
         _: Option<&GlobalElementId>,
@@ -123,10 +136,22 @@ impl Element for Whole {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.shown = self.strip.get().is_some_and(|strip| inside(bounds, strip));
-        if self.shown {
+        let strip = self.strip.get();
+        let fits = |at| strip.is_some_and(|strip| inside(at, strip));
+        self.drawn = Drawn::Out;
+        if fits(bounds) {
+            self.drawn = Drawn::Child;
             self.child.prepaint(window, cx);
-        } else if let Some((holder, back)) = &self.keys
+            return;
+        }
+        if let Some(mark) = &mut self.mark {
+            let size = mark.layout_as_root(AvailableSpace::min_size(), window, cx);
+            if fits(Bounds::new(bounds.origin, size)) {
+                self.drawn = Drawn::Mark;
+                mark.prepaint_at(bounds.origin, window, cx);
+            }
+        }
+        if let Some((holder, back)) = &self.keys
             && holder.contains_focused(window, cx)
         {
             // The keyboard was on it in the frame before: it goes back to the
@@ -148,8 +173,81 @@ impl Element for Whole {
         window: &mut Window,
         cx: &mut App,
     ) {
-        if self.shown {
-            self.child.paint(window, cx);
+        match (self.drawn, &mut self.mark) {
+            (Drawn::Child, _) => self.child.paint(window, cx),
+            (Drawn::Mark, Some(mark)) => mark.paint(window, cx),
+            (Drawn::Mark, None) | (Drawn::Out, _) => {}
         }
     }
 }
+
+/// Controls on one line that give way in an order rather than all alike: the
+/// parts in the order they are needed, the most needed first, each whole, as
+/// its mark alone where it has one, or left out, the last going first. It
+/// takes the room its line has left, and always keeps a mark's; the keyboard
+/// on a part left out goes to `back`.
+///
+/// What a part left out does has to be reached another way: the first one's
+/// menu, say, offering what the rest do.
+pub fn fit_row(id: impl Into<SharedString>, back: FocusHandle) -> FitRow {
+    FitRow {
+        id: id.into(),
+        back,
+        parts: Vec::new(),
+    }
+}
+
+/// What [`fit_row`] draws.
+#[derive(IntoElement)]
+pub struct FitRow {
+    id: SharedString,
+    back: FocusHandle,
+    parts: Vec<(AnyElement, Option<AnyElement>)>,
+}
+
+impl FitRow {
+    /// The next part, needed less than those before it: whole, or left out.
+    pub fn part(mut self, part: impl IntoElement) -> Self {
+        self.parts.push((part.into_any_element(), None));
+        self
+    }
+
+    /// The next part: whole, or `mark` in its place where only that fits. The
+    /// two take ids of their own, both being laid out where the mark is drawn.
+    pub fn part_or(mut self, part: impl IntoElement, mark: impl IntoElement) -> Self {
+        self.parts
+            .push((part.into_any_element(), Some(mark.into_any_element())));
+        self
+    }
+}
+
+impl RenderOnce for FitRow {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let strip = StripBounds::default();
+        let parts: Vec<_> = (self.parts.into_iter().enumerate())
+            .map(|(i, (part, mark))| {
+                let key = SharedString::from(format!("{}-holder-{i}", self.id));
+                let holder = window
+                    .use_keyed_state(key, cx, |_, cx| cx.focus_handle())
+                    .read(cx)
+                    .clone();
+                Whole {
+                    mark,
+                    ..whole(strip.clone(), holder, self.back.clone(), part)
+                }
+            })
+            .collect();
+        gpui::div()
+            .relative()
+            .h_flex()
+            .gap_2()
+            .flex_1()
+            .min_w(crate::tokens::CONTROL_H)
+            .overflow_hidden()
+            .child(strip_bounds(strip))
+            .children(parts)
+    }
+}
+
+#[cfg(test)]
+mod tests;

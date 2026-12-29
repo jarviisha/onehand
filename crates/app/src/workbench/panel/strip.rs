@@ -39,7 +39,7 @@ impl Workbench {
             // maximized panel has its own way back at the other end.
             .when(back, |strip| {
                 strip.child(div().h_flex().items_center().px_1().child(
-                    onehand_ui::back_link("step-aside", "Conversation", cx).on_click(cx.listener(
+                    onehand_ui::back_link("step-aside", "Conversation").on_click(cx.listener(
                         |_: &mut Self, _, _, cx| {
                             cx.emit(WorkbenchEvent::StepAside);
                         },

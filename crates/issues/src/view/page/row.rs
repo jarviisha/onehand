@@ -214,7 +214,11 @@ pub(super) fn issue_row(
                 .labels()
                 .iter()
                 .take(ROW_LABELS)
-                .map(|label| onehand_ui::label_badge(label.clone()).gives_way()),
+                .enumerate()
+                .map(|(n, label)| {
+                    let id = SharedString::from(format!("issues-page-label-{i}-{n}"));
+                    onehand_ui::label_badge(label.clone()).gives_way(id)
+                }),
         )
         .when(more > 0, |labels| {
             labels.child(

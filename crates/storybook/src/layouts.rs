@@ -174,7 +174,7 @@ fn list_and_detail(
             .p_2()
             // In a row, as the reader's header holds it, so it keeps its
             // own width.
-            .child(div().h_flex().child(back_link(key, "Issues", cx)))
+            .child(div().h_flex().child(back_link(key, "Issues")))
             .child(issue_detail(key, cx))
             .into_any_element(),
     };

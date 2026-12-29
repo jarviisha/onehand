@@ -87,11 +87,7 @@ fn list_and_detail(
             .v_flex()
             .gap_2()
             .p_2()
-            .child(
-                div()
-                    .h_flex()
-                    .child(back_link("splits-back", "Documents", cx)),
-            )
+            .child(div().h_flex().child(back_link("splits-back", "Documents")))
             .child(issue_detail(id, cx))
             .into_any_element(),
     };

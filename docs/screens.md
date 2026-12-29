@@ -240,8 +240,10 @@ Code: `crates/app/src/chat/pane/project_page.rs`, `crates/app/src/schedules_page
   *Run check*.
 - The page's composer: the field, `+`, the agent chip (the first agent while none is picked or the
   pick is gone), then what that agent offered when a session of it last came up, each on what was
-  then in force; *Agent's default* before any has. Picking another agent drops the picks. A pick no
-  longer offered is not sent, and that is said.
+  then in force; *Agent's default* before any has. Short of room *Fast* goes first, then the
+  effort, each whole; the model is down to its mark, its menu holding them all, before the
+  agent's name is cut. Picking another agent drops the picks. A pick no longer offered is not
+  sent, and that is said.
 - *Send* refuses with no issue, words or file (*Write a prompt first*), while a staged file
   cannot be read, while the branch fails its rule, and while a worktree is being made.
 - *Start in*: *Project folder*, each recorded worktree on disk (20), and on a repository whose

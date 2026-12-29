@@ -79,7 +79,9 @@ fn permission_record(
         p.command(),
         160,
     ))))
-    .meta(Some(pill(choice.to_string()).into_any_element()))
+    .meta(Some(
+        pill(("perm-choice", fold_key(target)), choice.to_string()).into_any_element(),
+    ))
     .fold(Some(open));
     let mut row = row;
     row.struck = denied;

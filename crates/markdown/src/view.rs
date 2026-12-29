@@ -432,7 +432,7 @@ impl MarkdownView {
         let lead = match alone {
             true => (
                 Some(
-                    back_link("markdown-back", "Documents", cx)
+                    back_link("markdown-back", "Documents")
                         .on_click(cx.listener(|view: &mut Self, _, _, cx| {
                             view.detail = false;
                             cx.notify();

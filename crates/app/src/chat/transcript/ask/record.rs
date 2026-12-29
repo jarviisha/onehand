@@ -41,10 +41,13 @@ pub(super) fn ask_record(
             .map(|(question, _)| question.to_string())
             .unwrap_or_else(|| a.req.message.to_string()),
     })))
-    .meta(Some(match many {
-        true => pill(a.outcome_words().unwrap_or_else(|| answer.to_string())).into_any_element(),
-        false => pill(answer.to_string()).into_any_element(),
-    }))
+    .meta(
+        Some(match many {
+            true => a.outcome_words().unwrap_or_else(|| answer.to_string()),
+            false => answer.to_string(),
+        })
+        .map(|said| pill(("ask-answer", fold_key(target)), said).into_any_element()),
+    )
     .fold(many.then_some(open));
 
     div()
@@ -62,25 +65,32 @@ pub(super) fn ask_record(
                     // in several parts, not several records -- ruled apart they
                     // read as separate exchanges with the agent, which is the
                     // one thing a form is not.
-                    .children(pairs.into_iter().map(|(question, chosen)| {
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .justify_between()
-                            .gap(PART_GAP)
-                            .w_full()
-                            .min_w_0()
-                            .h(CONTROL_H)
-                            .child(
+                    .children(
+                        pairs
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, (question, chosen))| {
+                                let id = format!("ask-chosen-{}-{i}", fold_key(target));
+                                let chosen = pill(SharedString::from(id), chosen);
                                 div()
-                                    .flex_1()
+                                    .h_flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(PART_GAP)
+                                    .w_full()
                                     .min_w_0()
-                                    .truncate()
-                                    .text_color(cx.palette().muted_foreground)
-                                    .child(question),
-                            )
-                            .child(div().flex_none().max_w(relative(0.5)).child(pill(chosen)))
-                    })),
+                                    .h(CONTROL_H)
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .truncate()
+                                            .text_color(cx.palette().muted_foreground)
+                                            .child(question),
+                                    )
+                                    .child(div().flex_none().max_w(relative(0.5)).child(chosen))
+                            }),
+                    ),
             ))
         })
         .into_any_element()

@@ -41,7 +41,7 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 
 /// A picker of the page's composer: its words cut, rather than run past the
 /// card or the pane, when its row runs short, as it does in a narrow pane at
-/// a large zoom, and said whole, `whole`, in its tooltip.
+/// a large zoom, and then said whole in its tooltip.
 ///
 /// A picker inside the card (`above`) opens its menu above its chip, as the
 /// session composer's menus open; below, it stood over the chips under the
@@ -49,16 +49,12 @@ const BRANCH_FIELD_W: gpui::Rems = gpui::rems(16.);
 pub(super) fn page_menu(
     id: impl Into<gpui::ElementId>,
     trigger: onehand_ui::Action,
-    whole: impl Into<SharedString>,
     above: bool,
     build: impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static,
 ) -> onehand_ui::MenuBelow {
     let id = id.into();
     let marked = id.to_string();
-    let trigger = trigger
-        .tooltip(whole)
-        .debug_selector(move || marked)
-        .gives_way();
+    let trigger = trigger.debug_selector(move || marked).gives_way();
     onehand_ui::menu_below(id, trigger, build)
         .when(above, |menu| menu.anchor(gpui::Anchor::BottomLeft))
 }
@@ -628,27 +624,15 @@ impl ChatPane {
         let refuses = self.page_refuses(cx);
         let locked = self.page_locked(root);
         let name = self.page_agent(root, cx).unwrap_or_default();
-        // While nothing is known of the agent, its row holds the agent's
-        // name and the muted "Agent's default": on one line that wraps, its
-        // second line out of sight, so the words go whole where they do not
-        // fit rather than as a stray ellipsis. Its chips, once known, are
-        // controls and are cut instead.
-        let known = crate::state::Shared::global(cx)
-            .settings
-            .facts_of(&name)
-            .is_some();
+        // Who answers stays the longest: its name is cut only once what it
+        // offers is down to a mark.
         let agent = div()
             .debug_selector(|| "page-agent-row".into())
             .h_flex()
             .items_center()
             .gap_2()
+            .flex_1()
             .min_w_0()
-            .when(!known, |row| {
-                row.h(crate::tokens::CONTROL_H)
-                    .flex_wrap()
-                    .gap_y_0()
-                    .overflow_hidden()
-            })
             .child(self.agent_chip(root, cx))
             .children(self.page_options(root, &name, cx))
             .into_any_element();
@@ -821,7 +805,6 @@ impl ChatPane {
                 onehand_ui::ControlSize::Short,
                 cx,
             ),
-            picked.clone(),
             true,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label("Agent"));
@@ -875,8 +858,6 @@ impl ChatPane {
             .short()
             .secondary()
             .label(way.label())
-            // Cut in a narrow pane at a large zoom, and then said whole.
-            .tooltip(way.label())
             .gives_way()
             .debug_selector(|| "page-way-on".into())
             .refuses(self.page_refuses(cx))
@@ -916,12 +897,11 @@ impl ChatPane {
             "page-start-in",
             onehand_ui::picker(
                 "page-start-in-trigger",
-                label.clone(),
+                label,
                 false,
                 onehand_ui::ControlSize::Short,
                 cx,
             ),
-            label,
             false,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label("Start in"));

@@ -20,7 +20,7 @@ impl Render for Row {
             .w(rems(self.width))
             .h_flex()
             .child(match self.gives_way {
-                true => one.gives_way(),
+                true => one.gives_way("one"),
                 false => one,
             })
     }

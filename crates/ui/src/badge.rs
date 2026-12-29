@@ -5,8 +5,8 @@ use crate::palette::Mix as _;
 use crate::{Layout as _, Paint as _, Palette, Tint, tint, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, SharedString,
-    Styled as _, Window, div,
+    App, ElementId, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
+    SharedString, Styled as _, Window, div,
 };
 use onehand_core::issues::LabelKind;
 
@@ -45,7 +45,8 @@ enum Look {
 pub struct Badge {
     words: SharedString,
     look: Look,
-    gives_way: bool,
+    /// What tells it from the others of its row, where it gives way.
+    gives_way: Option<ElementId>,
 }
 
 /// `words` as a tag that means `tone`: lettered at the micro size a step
@@ -145,14 +146,15 @@ impl Badge {
         Self {
             words: words.into(),
             look,
-            gives_way: false,
+            gives_way: None,
         }
     }
 
     /// Where its row runs out of room it narrows, its words cut with an
-    /// ellipsis: for words the app did not write.
-    pub fn gives_way(mut self) -> Self {
-        self.gives_way = true;
+    /// ellipsis and said whole in a tooltip: for words the app did not write.
+    /// `id` tells it from the others of its row.
+    pub fn gives_way(mut self, id: impl Into<ElementId>) -> Self {
+        self.gives_way = Some(id.into());
         self
     }
 }
@@ -174,13 +176,19 @@ impl RenderOnce for Badge {
             .line_height(gpui::relative(LEADING))
             .font_medium()
             .rounded(cx.palette().radius)
-            .whitespace_nowrap();
-        tag.map(|tag| match self.gives_way {
-            true => tag.flex_shrink_1().min_w_0().overflow_hidden(),
-            false => tag.flex_none(),
-        })
-        .when(cfg!(test), |tag| tag.debug_selector(|| "badge".into()))
-        .child(div().min_w_0().truncate().child(self.words))
+            .whitespace_nowrap()
+            .when(cfg!(test), |tag| tag.debug_selector(|| "badge".into()));
+        match self.gives_way {
+            Some(id) => {
+                let (words, whole) = crate::cut_words::cut_words(id, self.words);
+                tag.flex_shrink_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(words)
+                    .child(whole)
+            }
+            None => tag.flex_none().child(self.words),
+        }
     }
 }
 

@@ -106,7 +106,7 @@ pub(crate) fn file_bar(
 
     let (back, toggle) = match lead {
         Lead::Back => (
-            Some(onehand_ui::back_link("editor-back", "Files", cx).on_click(on_back)),
+            Some(onehand_ui::back_link("editor-back", "Files").on_click(on_back)),
             None,
         ),
         // The toggle's icon is the panel's *state*, open or shut, and the
