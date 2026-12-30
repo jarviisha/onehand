@@ -445,53 +445,20 @@ pub(super) fn plain_box(cx: &App) -> gpui::Div {
 
 // ── permission — blocking; the agent parks until answered ───────────────────
 
-/// The surface every card and strip that floats over the composer is built on.
+/// The box both cards that ask share, a permission's and a question's, so one
+/// parked above the other reads as the same kind of interruption twice: a head,
+/// a body and a foot, each inset by [`CARD_PAD`]. While it is pinned it rests
+/// on the composer, its foot [`TUCK`] under it; drawn back in the history it is
+/// a block of the column like any other.
 ///
-/// **One function for both parked cards**, a permission and a question, so a
-/// permission parked above a question reads as the same kind of interruption
-/// twice. They rest on the composer, foot tucked under it, at the composer's
-/// corner: one window drawing the two at two corners is a difference nobody
-/// chose.
-///
-/// **Neutral, whatever it asks.** A hairline edge at the theme's corner, the
-/// one its own lines are drawn in, and no wash: on the composer's fill the edge
-/// is all that parts the card from the page, and the control grey a field takes
-/// drew it heavier than the composer laid over it. A tinted card over a flat
-/// transcript was the loudest box on screen even for a question nobody was in
-/// a hurry about, so the tone lives in its mark and title (see [`card_head`])
-/// and the surface stays one shape for every kind of waiting.
-///
-/// **The composer's own surface, and lifted only while it is pinned.** A card
-/// waiting on an answer stands on [`crate::theme::raised`] with the composer's
-/// own lift, as everything stacked on the composer does: the app's heavier
-/// shadow under a card the composer is laid over read as the card standing
-/// above it. One drawn back in the history is a block of the column like any
-/// other, on the page's own fill.
-pub(in crate::chat) fn floating_card(pinned: bool, cx: &App) -> gpui::Div {
-    // Opaque, and not the reading surface: the transcript runs underneath
-    // these and text showing through a box that is asking a question is the
-    // one place in the app that cannot afford it.
-    let fill = match pinned {
-        true => crate::theme::raised(cx),
-        false => cx.palette().background,
-    };
-    div()
-        .w_full()
-        .rounded(cx.palette().radius_lg)
-        .border_1()
-        .border_color(cx.palette().border)
-        .bg(fill)
-        .when(pinned, |card| card.shadow(crate::theme::composer_lift(cx)))
-}
-
-/// The shell both pinned cards share: the floating surface holding a head, a
-/// body and a foot, each inset by [`CARD_PAD`], with no rule between them. A
-/// pinned one keeps [`TUCK`] more at its foot, the part the composer covers.
-pub(super) fn pinned_card(pinned: bool, cx: &App) -> gpui::Div {
-    floating_card(pinned, cx)
-        .v_flex()
-        .overflow_hidden()
-        .when(pinned, |card| card.pb(TUCK))
+/// Neutral, whatever it asks: a tinted card over a flat transcript was the
+/// loudest box on screen even for a question nobody was in a hurry about, so
+/// the tone lives in its mark and title (see [`card_head`]).
+pub(super) fn pinned_card(pinned: bool, cx: &App) -> onehand_ui::Boxed {
+    match pinned {
+        true => onehand_ui::waiting_box(TUCK, cx),
+        false => onehand_ui::record_box(cx),
+    }
 }
 
 /// A pinned card's body, between its head and its foot. The caller sets the

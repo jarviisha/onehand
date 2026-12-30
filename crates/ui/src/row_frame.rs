@@ -251,9 +251,15 @@ impl InteractiveElement for RowFrame {
     }
 }
 
+/// Whether the keyboard, and not a press, holds `focus`.
+pub(crate) fn keyed(focus: Option<&FocusHandle>, window: &Window) -> bool {
+    focus.is_some_and(|f| f.is_focused(window) && window.last_input_was_keyboard())
+}
+
 /// The ring on the row the keyboard is on: laid over its edge, last, so it
-/// takes no room and nothing the row holds covers it.
-fn ring(cx: &App) -> Div {
+/// takes no room and nothing the row holds covers it. A card and a plate
+/// pressed whole are ringed by it too, each at its own `corner`.
+pub(crate) fn ring(corner: gpui::Pixels, cx: &App) -> Div {
     let p = cx.palette();
     div()
         .when(cfg!(any(test, feature = "test-support")), |ring| {
@@ -261,7 +267,7 @@ fn ring(cx: &App) -> Div {
         })
         .absolute()
         .inset_0()
-        .rounded(p.radius)
+        .rounded(corner)
         .border_1()
         .border_color(p.ring)
 }
@@ -279,9 +285,7 @@ impl RenderOnce for RowFrame {
         let chosen = self.chosen.unwrap_or(false);
         let live = self.press.is_some() && self.refused.is_none();
         let (_, hovered) = row_fills(false, self.on_window, cx);
-        let ringed = self.here
-            || (self.focus.as_ref())
-                .is_some_and(|f| f.is_focused(window) && window.last_input_was_keyboard());
+        let ringed = self.here || keyed(self.focus.as_ref(), window);
         let keys_only = self.keys_only;
         let inset = |depth: usize| {
             gpui::rems(
@@ -350,7 +354,7 @@ impl RenderOnce for RowFrame {
             })
         })
         .children(self.children)
-        .children(ringed.then(|| ring(cx)))
+        .children(ringed.then(|| ring(cx.palette().radius, cx)))
     }
 }
 

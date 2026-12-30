@@ -255,50 +255,10 @@ pub(crate) fn page_head(
 /// The scope tag for a page whose settings reach every window and workspace.
 pub(crate) const APP: &str = "App";
 
-/// A group of settings on a page: a box
-/// with an edge at `radius_lg`, its heading and its line about itself at the
-/// top inside it, then its settings. A group with no title is the page's
-/// first, and its box holds only its settings, the page's head naming them.
-pub(crate) fn section(title: Option<&'static str>, about: Option<SharedString>, cx: &App) -> Div {
-    let group = div()
-        .v_flex()
-        .gap_4()
-        .w_full()
-        .p_4()
-        .rounded(cx.palette().radius_lg)
-        .border_1()
-        .border_color(cx.palette().border);
-    match title {
-        Some(title) => group.child(group_head(title, about, cx)),
-        None => group,
-    }
-}
-
-/// The page's first group when it has a title of its own: the same box.
-pub(crate) fn lead_section(title: &'static str, about: Option<SharedString>, cx: &App) -> Div {
-    section(Some(title), about, cx)
-}
-
-/// A group's heading, and its line about itself under it.
-fn group_head(title: &'static str, about: Option<SharedString>, cx: &App) -> Div {
-    div()
-        .v_flex()
-        .gap_1()
-        .child(
-            div()
-                .text_size(crate::tokens::CHROME_TEXT)
-                .font_semibold()
-                .child(title),
-        )
-        .when_some(about, |head, about| {
-            head.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.palette().muted_foreground)
-                    .child(about),
-            )
-        })
-}
+/// A group of settings on a page, its heading and its line about itself at the
+/// top inside it. A group with no title is the page's first, the page's head
+/// naming its settings.
+pub(crate) use onehand_ui::form_box;
 
 /// One setting, stacked: the UI crate's, where a feature crate's form reaches it
 /// too.

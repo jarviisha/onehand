@@ -12,6 +12,7 @@
 #![warn(unreachable_pub)]
 
 mod badge;
+mod boxed;
 mod boxes;
 mod button;
 mod choice;
@@ -44,6 +45,7 @@ mod parts;
 mod path_link;
 mod pick_row;
 mod picker_row;
+mod plate;
 mod prose;
 mod reading_line;
 mod resize;
@@ -63,6 +65,10 @@ pub mod wait;
 mod whole;
 pub mod zoom;
 pub use badge::{Badge, BadgeTone, badge, count_badge, label_badge, label_ink};
+pub use boxed::{
+    Boxed, InputSurface, PressCard, card_box, float_panel, form_box, input_surface, list_frame,
+    press_card, record_box, waiting_box, waiting_edge,
+};
 pub use boxes::{
     CardTitle, ListBox, card_title, list_box, note_bar, page_card, problems, problems_bar, ruled,
     under_title,
@@ -86,11 +92,8 @@ pub use field::{
 };
 pub use fold_row::{FOLD_ROW_INDENT, FoldRow, fold_row};
 pub use icon::{Assets, Glyph, Icon, glyph, glyph_at};
-pub use ink::{
-    StatusInk, change_ink, chosen_fill, chosen_ink, faint_rule, meta_ink, middle_ink, status_hue,
-    status_ink, tint_over,
-};
-pub(crate) use ink::{Tint, tint};
+pub use ink::{StatusInk, change_ink, faint_rule, meta_ink, status_hue, status_ink, tint_over};
+pub(crate) use ink::{Tint, chosen_fill, chosen_ink, middle_ink, tint};
 pub use layout::{Layout, h_flex, v_flex};
 pub use lead_row::{LeadRow, lead_row};
 pub use lines::{cut_line, meta_line, problem_line, waiting_line};
@@ -129,6 +132,7 @@ pub use parts::{
 pub use path_link::path_link;
 pub use pick_row::{PartInk, PickRow, pick_row, row_muted};
 pub use picker_row::{PickerRow, picker_row};
+pub use plate::{Plate, THUMB_H, THUMB_W, plate};
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };
@@ -153,8 +157,8 @@ pub use selection::{InSelectionScope, SelectionScope};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
 pub use strip::{mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{
-    Bar, Capped, RowScroll, Rows, Scrolled, Scrolls, Travel, afloat, capped, card_box,
-    dock_surface, end_fade, foot_fade, region, scroll_mask, scroll_mask_sideways, scrollbar,
+    Bar, Capped, RowScroll, Rows, Scrolled, Scrolls, Travel, afloat, capped, dock_surface,
+    end_fade, foot_fade, region, scroll_mask, scroll_mask_sideways, scrollbar,
     scrollbar_horizontal, top_fade, well,
 };
 pub use tabs::{

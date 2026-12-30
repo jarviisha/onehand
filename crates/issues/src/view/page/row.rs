@@ -174,10 +174,6 @@ pub(super) fn issue_row(
     };
     let chosen = place.choice.as_ref().map(|(chosen, _)| *chosen);
     let changed = issue.changed();
-    let age_ink = match place.picked {
-        true => onehand_ui::chosen_ink(cx),
-        false => meta_ink(cx),
-    };
     let updated = div()
         .id(("issues-page-updated", i))
         .flex_none()
@@ -189,7 +185,7 @@ pub(super) fn issue_row(
         // is is read down the column as the titles are.
         .font_medium()
         .text_xs()
-        .text_color(age_ink)
+        .when(!place.picked, |age| age.text_color(meta_ink(cx)))
         .tooltip(onehand_ui::tip(move |window, cx| {
             onehand_ui::Tip::new(moment(changed)).build(window, cx)
         }))

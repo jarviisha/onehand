@@ -2,7 +2,7 @@
 //! workflow it runs first, then its columns, how many tasks work at once,
 //! and the way to take it away.
 
-use super::section;
+use super::form_box;
 use crate::controls::Named as _;
 use crate::settings::{list_row, list_rows};
 use crate::shell::Shell;
@@ -56,7 +56,7 @@ pub(super) fn board_section(handle: &Entity<Shell>, root: &Path, cx: &App) -> An
             )
             .debug_selector(|| "board-remove".into())
     };
-    let section = section(Some("Board"), None, cx);
+    let section = form_box(Some("Board"), None, cx);
     // A board this build cannot read is never written, nor taken away:
     // why, alone.
     if bound.is_none() && unreadable_board(project.as_ref(), cx) {

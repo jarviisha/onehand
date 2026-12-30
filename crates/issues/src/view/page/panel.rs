@@ -127,7 +127,6 @@ impl IssuesView {
             Some(Some(line)) => line,
             _ => body,
         };
-        let theme = cx.palette();
         div()
             .id("issues-page-panel")
             .occlude()
@@ -146,15 +145,11 @@ impl IssuesView {
                 }
             })
             .v_flex()
-            .rounded(theme.radius_lg)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
-            .text_color(theme.popover_foreground)
-            .shadow(onehand_ui::tokens::lift(cx))
-            .overflow_hidden()
-            .children(bar)
-            .child(div().flex_1().min_h_0().v_flex().child(body))
+            .child(
+                onehand_ui::float_panel(cx)
+                    .children(bar)
+                    .child(div().flex_1().min_h_0().v_flex().child(body)),
+            )
             // The edge a drag sizes the panel by; covering the area, the
             // panel has no edge to drag.
             .when(!whole, |panel| {

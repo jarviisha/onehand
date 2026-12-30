@@ -235,7 +235,7 @@ pub(in crate::chat) fn permission(
 /// card that happened to list it first. An option no card offers is no key at
 /// all, since there is nothing to send.
 fn permission_keys(
-    card: gpui::Div,
+    card: onehand_ui::Boxed,
     session: &Entity<ChatSession>,
     p: &PermItem,
     idx: usize,
@@ -252,7 +252,11 @@ fn permission_keys(
     let deny = pick(PermissionWeight::Deny);
     let session = session.clone();
     let card_focus = focus.clone();
-    card.id(("perm-card", idx))
+    // The card in what takes its keys.
+    div()
+        .id(("perm-card", idx))
+        .w_full()
+        .child(card)
         .key_context("PermissionCard")
         .track_focus(&focus)
         // **Enter only while the card itself holds the caret**, which is the

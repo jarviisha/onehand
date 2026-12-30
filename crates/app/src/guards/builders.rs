@@ -31,7 +31,7 @@ const SPACES: [&str; 19] = [
 
 /// Constants handed to a space that are off its scale: geometry, not a gap
 /// somebody picked.
-const GEOMETRY: [(&str, &str); 12] = [
+const GEOMETRY: [(&str, &str); 11] = [
     (
         "BAR_H",
         "the height of the bar a page's content starts under",
@@ -64,7 +64,6 @@ const GEOMETRY: [(&str, &str); 12] = [
         "TREE_ROW_ABOVE",
         "what a tree row's odd fill leaves of its pitch",
     ),
-    ("TUCK", "how far a card slides under the one over it"),
 ];
 
 /// The methods that hand their caller a whole style to change on an event.
@@ -81,11 +80,11 @@ const EVENT_STYLES: [&str; 9] = [
 ];
 
 /// One token and the line it starts on.
-type Token = (usize, String);
+pub(super) type Token = (usize, String);
 
 /// `lines` as names, numbers and marks, with comments, strings and chars left
 /// out: a string is the token `""`.
-fn tokens(lines: &[(usize, String)]) -> Vec<Token> {
+pub(super) fn tokens(lines: &[(usize, String)]) -> Vec<Token> {
     let mut out: Vec<Token> = Vec::new();
     let mut string = false;
     // Inside a raw string, how many `#` close it.
@@ -383,16 +382,45 @@ fn closures(args: &[Token], out: &mut Vec<usize>) {
     }
 }
 
-/// A style handed to a shared button or a picker's row through an interaction
-/// method in its own chain, or in a closure `when` or `map` runs on it. One
-/// reached through a variable or a helper is not seen.
+/// The builders that draw their own states, by the name each is called by: a
+/// button's, every row's, and every box's.
+const SHARED: [&str; 26] = [
+    "action",
+    "picker_row",
+    "path_link",
+    "fold_toggle",
+    "row_frame",
+    "frame",
+    "tree_row",
+    "named_row",
+    "lead_row",
+    "pick_row",
+    "fold_row",
+    "nav_row",
+    "reading_line",
+    "card_box",
+    "page_card",
+    "form_box",
+    "list_frame",
+    "record_box",
+    "input_surface",
+    "waiting_box",
+    "waiting_edge",
+    "float_panel",
+    "press_card",
+    "plate",
+    "card_title",
+    "list_box",
+];
+
+/// A style handed to a shared part through an interaction method in its own
+/// chain, or in a closure `when` or `map` runs on it. One reached through a
+/// variable or a helper is not seen.
 fn restyled_buttons(tokens: &[Token]) -> Vec<usize> {
     let mut out = Vec::new();
     for i in 0..tokens.len().saturating_sub(1) {
-        let made = matches!(
-            tokens[i].1.as_str(),
-            "action" | "picker_row" | "path_link" | "fold_toggle"
-        ) && tokens[i + 1].1 == "("
+        let made = SHARED.contains(&tokens[i].1.as_str())
+            && tokens[i + 1].1 == "("
             && (i == 0 || !matches!(tokens[i - 1].1.as_str(), "fn" | "."));
         if made {
             event_calls(tokens, past(tokens, i + 1), &mut out);
@@ -516,6 +544,8 @@ fn the_scan_finds_a_button_restyled_on_an_event() {
             "action(\"a\").when(on, |b| b.child(div().when(x, |d| d.hover(f))))",
             false,
         ),
+        ("nav_row(\"a\", i, w, k).hover(f)", true),
+        ("frame(id, keys).when(on, |r| r.hover(f))", true),
         ("action(\"a\").on_click(|_, w, cx| w.focus(&f, cx))", false),
         ("div().child(action(\"a\").label(\"x\")).hover(f)", false),
         ("action(\"a\").child(div().hover(f))", false),

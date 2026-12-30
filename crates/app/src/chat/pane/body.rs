@@ -58,19 +58,10 @@ impl ChatPane {
         // behind them ran its words straight through theirs.
         let mut pinned: Vec<gpui::AnyElement> = Vec::new();
         pinned.extend((!lines.is_empty()).then(|| {
-            div()
-                .v_flex()
-                .gap_2()
-                .w_full()
-                // The card's inset, so the words here start on the edge the
-                // field's do.
-                .p_1p5()
-                .bg(crate::theme::raised(cx))
-                .border_1()
-                .border_color(cx.palette().border_strong)
-                .shadow(crate::theme::composer_lift(cx))
-                .rounded(cx.palette().radius_lg)
-                .children(lines)
+            // The card's inset, so the words here start on the edge the
+            // field's do.
+            onehand_ui::input_surface(cx)
+                .child(div().v_flex().gap_2().w_full().children(lines))
                 .into_any_element()
         }));
         let tucked = cards.is_some();
@@ -259,15 +250,10 @@ const PEEK_INSET: f32 = 0.75;
 /// edge only, on the cards' own fill and inset a share of the gutter per
 /// place, so the stack reads as cards behind cards.
 fn peek(depth: usize, cx: &App) -> gpui::AnyElement {
-    let theme = cx.palette();
     div()
         .h(PEEK_H)
         .mx(gpui::rems(STACK_GUTTER.0 * PEEK_INSET * depth as f32))
-        .bg(crate::theme::raised(cx))
-        .border_1()
-        .border_b_0()
-        .border_color(theme.border)
-        .rounded_t(theme.radius_lg)
+        .child(onehand_ui::waiting_edge(cx))
         .into_any_element()
 }
 

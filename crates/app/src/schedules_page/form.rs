@@ -5,7 +5,7 @@ use super::SchedulesPage;
 use super::draft::ScheduleDraft;
 use crate::controls::Named as _;
 use crate::controls::{Quiet as _, Refuses as _, SettingPick, setting_row, text_input};
-use crate::settings::{about, field, section};
+use crate::settings::{about, field, form_box};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
@@ -204,7 +204,7 @@ fn about_section(
             (label.clone(), draft.project.as_ref() == Some(root), pick)
         })
         .collect();
-    section(None, None, cx)
+    form_box(None, None, cx)
         .child(field(
             "Name",
             about("What the page and its tasks call it"),
@@ -258,7 +258,7 @@ fn starts_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &Ap
         },
         cx,
     );
-    let mut group = section(Some("What it starts"), None, cx).child(kind);
+    let mut group = form_box(Some("What it starts"), None, cx).child(kind);
     if draft.prompt_kind {
         return group
             .child(field(
@@ -353,7 +353,7 @@ fn agent_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App
         .and_then(|(spec, cwd)| crate::agent_check::Ask::new(Some(&spec.name), &cwd, None, cx))
         .map(|ask| crate::agent_check::button(0, &ask, cx));
 
-    let mut group = section(Some("The agent"), Some(said), cx)
+    let mut group = form_box(Some("The agent"), Some(said), cx)
         .child(field(
             "Agent",
             None,
@@ -516,7 +516,7 @@ fn tools_section(handle: &Entity<SchedulesPage>, draft: &ScheduleDraft, cx: &App
             cx,
         ))
     });
-    section(
+    form_box(
         Some("Tools"),
         Some(
             "What its agent may use of onehand's tools; nothing by default. It never answers a \

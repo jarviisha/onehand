@@ -7,10 +7,10 @@ use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Context, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
-    StatefulInteractiveElement, Styled, div, rems,
+    StatefulInteractiveElement, Styled, Window, div, rems,
 };
 use onehand_core::attachment::{
-    AttachmentDelivery, AttachmentKind, AttachmentSource, StagedAttachment,
+    AttachmentDelivery, AttachmentId, AttachmentKind, AttachmentSource, StagedAttachment,
 };
 use onehand_ui::Action;
 use onehand_ui::Icon;
@@ -153,7 +153,14 @@ impl Composer {
         .detach();
     }
 
-    fn unstage(&mut self, id: onehand_core::attachment::AttachmentId, cx: &mut Context<Self>) {
+    fn unstage(&mut self, id: AttachmentId, window: &mut Window, cx: &mut Context<Self>) {
+        // Keys on a plate that goes are given to the field, or nothing on
+        // screen would hold them.
+        let held = (self.plate_focus.iter())
+            .any(|(staged, focus)| *staged == id && focus.contains_focused(window, cx));
+        if held {
+            self.state.focus(window, cx);
+        }
         self.attachments.retain(|a| a.id != id);
         if self.attachments.is_empty() && self.overlay == Some(Overlay::Attachments) {
             self.set_overlay(None);
@@ -172,7 +179,7 @@ impl Composer {
     /// transcript draws it on once sent, so the wrong screenshot is caught
     /// before it goes rather than after. The tray rests above the composer
     /// card, not in it, so staging a file never moves the field being typed in.
-    pub(in crate::chat) fn tray(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+    pub(in crate::chat) fn tray(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         self.tray_as(true, true, cx)
     }
 
@@ -180,7 +187,7 @@ impl Composer {
     /// a cut row counts what it left out; and no removal while what was sent
     /// is being started, since the files went with it.
     pub(in crate::chat) fn page_tray(
-        &self,
+        &mut self,
         locked: bool,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
@@ -190,13 +197,21 @@ impl Composer {
     /// The tray, its plates `removable` or not, a cut row ending on *Show
     /// all* where it `lists_all`, else on how many it left out.
     fn tray_as(
-        &self,
+        &mut self,
         removable: bool,
         lists_all: bool,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
         if self.attachments.is_empty() {
             return None;
+        }
+        let staged: Vec<_> = self.attachments.iter().map(|a| a.id).collect();
+        self.plate_focus.retain(|(id, _)| staged.contains(id));
+        for id in staged {
+            if !self.plate_focus.iter().any(|(held, _)| *held == id) {
+                self.plate_focus
+                    .push((id, cx.focus_handle().tab_stop(true)));
+            }
         }
         // The fade ends on the surface the tray rests on, which is the
         // composer's own fill.
@@ -275,58 +290,50 @@ impl Composer {
                             .on_plate()
                             .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
-                            .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
+                            .on_click(cx.listener(move |composer: &mut Self, _, window, cx| {
                                 cx.stop_propagation();
-                                composer.unstage(id, cx);
+                                composer.unstage(id, window, cx);
                             }));
-                        let plate = crate::chat::transcript::plate(
-                            ("attachment", i),
-                            picture.clone(),
-                            name.clone(),
-                            unavailable.then_some("unreadable"),
-                            cx,
-                        )
-                        .when(removable, |plate| {
-                            plate.child(div().absolute().top_0().right_0().p_0p5().child(unstage))
-                        });
+                        let focus = (self.plate_focus.iter())
+                            .find_map(|(held, focus)| (*held == id).then_some(focus));
+                        let plate =
+                            onehand_ui::plate(("attachment", i), picture.clone(), name.clone())
+                                .fault(unavailable.then_some("unreadable"))
+                                .when(removable, |plate| plate.corner(unstage));
+                        // One that opens is a tab stop; one that only names
+                        // itself has nothing to press.
+                        let opens = |plate: onehand_ui::Plate| {
+                            plate.when_some(focus, |plate, focus| plate.holds(focus))
+                        };
                         // A picture opens whole; a text file opens in the
                         // Workbench; anything else only names itself.
                         match (picture, openable(a)) {
-                            (Some(path), _) => crate::chat::transcript::opens(
-                                plate,
-                                format!("Show this image{size}").into(),
-                                cx,
-                                move |window, cx| {
+                            (Some(path), _) => opens(plate)
+                                .tip(format!("Show this image{size}"))
+                                .opens(move |window, cx| {
                                     crate::chat::transcript::show_image(
                                         path.clone(),
                                         name.clone(),
                                         window,
                                         cx,
                                     );
-                                },
-                            ),
+                                }),
                             (None, Some(path)) => {
                                 let composer = cx.entity().downgrade();
-                                crate::chat::transcript::opens(
-                                    plate,
-                                    format!("Open this file in the Workbench{size}").into(),
-                                    cx,
-                                    move |_, cx| {
+                                opens(plate)
+                                    .tip(format!("Open this file in the Workbench{size}"))
+                                    .opens(move |_, cx| {
                                         composer
                                             .update(cx, |_, cx| {
                                                 cx.emit(ComposerEvent::OpenFile(path.clone()));
                                             })
                                             .ok();
-                                    },
-                                )
+                                    })
                             }
-                            (None, None) => plate.tooltip(onehand_ui::tip(move |window, cx| {
-                                let tip = match unavailable {
-                                    true => format!("{name} could not be read; remove it"),
-                                    false => format!("{name}{size}"),
-                                };
-                                onehand_ui::Tip::new(tip).build(window, cx)
-                            })),
+                            (None, None) => plate.tip(match unavailable {
+                                true => format!("{name} could not be read; remove it"),
+                                false => format!("{name}{size}"),
+                            }),
                         }
                         .into_any_element()
                     }),
@@ -421,9 +428,9 @@ impl Composer {
                             .short_icon()
                             .icon(onehand_ui::glyph(Icon::Close))
                             .named("Remove this attachment")
-                            .on_click(cx.listener(move |composer: &mut Self, _, _, cx| {
+                            .on_click(cx.listener(move |composer: &mut Self, _, window, cx| {
                                 cx.stop_propagation();
-                                composer.unstage(id, cx);
+                                composer.unstage(id, window, cx);
                             }));
                         // The mark's slot is there on every row, so every
                         // name starts on one edge whether it is marked or not.

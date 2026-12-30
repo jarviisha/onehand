@@ -136,13 +136,8 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
                 .text_color(muted)
                 .child(said),
         );
-    page_card(head, None, control, cx)
-        .relative()
-        .debug_selector(|| format!("{}-box", key.scroll_id()))
-        .flex_none()
-        .w(COLUMN_W)
-        .max_h_full()
-        .min_h_0()
+    let card = page_card(head, None, control, cx)
+        .bounded()
         .children(note.map(|(text, ink)| {
             (div().debug_selector(|| format!("{}-note", key.scroll_id())))
                 .text_xs()
@@ -155,15 +150,23 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
                 .v_flex()
                 .min_h_0()
                 // Its rows' words on the head's axis, drawn out by their
-                // inset and, on the list, their ring's border. The left
-                // alone: the right is the bar's lane.
+                // inset. The left alone: the right is the bar's lane.
                 .ml_neg_2()
                 .mr(SCROLLBAR_PULL)
                 .child(list)
                 .child(onehand_ui::scrollbar(&scroll).id(key.bar_id())),
         )
         .children(end)
-        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx))
+        .children(onehand_ui::cut_line(&onehand_ui::Cut::more(hidden), cx));
+    // As tall as its rows, and no taller than the board.
+    div()
+        .debug_selector(|| format!("{}-box", key.scroll_id()))
+        .flex_none()
+        .w(COLUMN_W)
+        .max_h_full()
+        .min_h_0()
+        .v_flex()
+        .child(card)
 }
 
 /// Where the board scrolls to with an issue dragged to `x` over a scroller

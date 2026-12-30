@@ -24,7 +24,7 @@ pub fn page_card(
     count: Option<usize>,
     control: Option<AnyElement>,
     cx: &App,
-) -> Div {
+) -> crate::Boxed {
     crate::card_box(cx).child(card_title(title, count, control, cx))
 }
 
@@ -253,7 +253,7 @@ impl RenderOnce for ListBox {
             let title = on_axis(card_title(title, count, control, cx));
             match unboxed {
                 true => div().v_flex().gap_2().min_w_0(),
-                false => crate::card_box(cx),
+                false => crate::card_box(cx).into_element(),
             }
             .child(title)
         };

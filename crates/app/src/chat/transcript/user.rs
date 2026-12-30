@@ -1,15 +1,15 @@
 use super::Room;
 use super::fold_key;
 use super::metrics::{
-    BUBBLE_MAX, BUBBLE_TAIL_GAP, HAIR_GAP, PROMPT_FADE, PROMPT_H, STACK_GAP, THUMB_H, THUMB_W,
-    TIGHT_GAP, USER_BUBBLE_MAX, USER_BUBBLE_MAX_NARROW,
+    BUBBLE_MAX, BUBBLE_TAIL_GAP, PROMPT_FADE, PROMPT_H, STACK_GAP, USER_BUBBLE_MAX,
+    USER_BUBBLE_MAX_NARROW,
 };
 use super::parts::{copy_button, fork_button, show_all, show_more};
 use crate::chat::session::ChatSession;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, relative,
+    StatefulInteractiveElement, Styled, Window, div, relative,
 };
 use onehand_core::chat::{TranscriptItemId, UserMsg};
 use onehand_ui::Layout;
@@ -96,13 +96,13 @@ pub(super) fn user(
                                 format!("plate-{uid}").into(),
                                 i as u64,
                             );
-                            attachment(a, id, cx)
+                            attachment(a, id)
                         }),
                 )
                 .when(over > 0, |list| {
                     list.child(
                         div()
-                            .h(THUMB_H)
+                            .h(onehand_ui::THUMB_H)
                             .h_flex()
                             .items_center()
                             .text_xs()
@@ -384,7 +384,6 @@ fn code_spans(text: &str) -> Vec<std::ops::Range<usize>> {
 fn attachment(
     a: &onehand_core::attachment::AttachmentSnapshot,
     id: gpui::ElementId,
-    cx: &App,
 ) -> impl IntoElement {
     use onehand_core::attachment::{AttachmentDelivery, AttachmentKind};
     let unavailable = a.delivery == AttachmentDelivery::Unavailable;
@@ -392,121 +391,14 @@ fn attachment(
     // the agent saw this picture.
     let thumbnail = (a.kind == AttachmentKind::Image && !unavailable).then(|| a.path.clone());
     let name = SharedString::from(a.name.clone());
-    // An attachment the agent never received is the one thing about this plate
-    // that changes the answer, so it is spelled out.
-    let shown = plate(
-        id,
-        thumbnail.clone(),
-        name.clone(),
-        unavailable.then_some("not sent"),
-        cx,
-    );
+    let shown = onehand_ui::plate(id, thumbnail.clone(), name.clone())
+        // An attachment the agent never received is the one thing about this
+        // plate that changes the answer, so it is spelled out.
+        .fault(unavailable.then_some("not sent"));
     match thumbnail {
-        Some(path) => opens(shown, "Show this image".into(), cx, move |window, cx| {
+        Some(path) => shown.tip("Show this image").opens(move |window, cx| {
             super::image_view::open(path.clone(), name.clone(), window, cx);
         }),
         None => shown,
     }
-}
-
-/// One attached file as a plate, in the transcript and in the tray of staged
-/// files alike, so a picture reads the same before it is sent as after.
-///
-/// **One plate whatever is on it.** A picture fills it and a file leaves it
-/// bare, so a prompt that handed over both is a strip of one kind of thing
-/// rather than a picture beside a chip of some other height. The name sits at
-/// the foot of the plate: a preview is read as the thing itself, and the name
-/// is its caption rather than its label. `note` is a word in the danger ink
-/// after the name, where the file did not or cannot go, and the plate's edge
-/// takes the same ink.
-pub(in crate::chat) fn plate(
-    id: impl Into<gpui::ElementId>,
-    picture: Option<std::path::PathBuf>,
-    name: SharedString,
-    note: Option<&'static str>,
-    cx: &App,
-) -> gpui::Stateful<gpui::Div> {
-    let danger = crate::theme::status_ink(cx).danger;
-    div()
-        .id(id)
-        .relative()
-        .flex_none()
-        .w(THUMB_W)
-        .h(THUMB_H)
-        .overflow_hidden()
-        .rounded(cx.palette().radius)
-        .border_1()
-        .border_color(match note {
-            Some(_) => danger,
-            None => cx.palette().border,
-        })
-        // A fill of its own, so a bare plate reads as a thing and not a hole
-        // in whatever surface it rests on.
-        .bg(cx.palette().secondary)
-        .child(match picture {
-            // Cropped to fill the plate rather than fitted inside it: fitted,
-            // a wide screenshot was a sliver in a box of mostly nothing.
-            Some(path) => gpui::img(path)
-                .size_full()
-                .object_fit(gpui::ObjectFit::Cover)
-                .into_any_element(),
-            // A file other than a picture takes the file mark over its name,
-            // so the plate is not read as a preview still loading.
-            None => div()
-                .size_full()
-                .h_flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    onehand_ui::glyph(onehand_ui::Icon::File)
-                        .text_color(cx.palette().muted_foreground),
-                )
-                .into_any_element(),
-        })
-        .child(
-            div()
-                // Over the foot of the plate rather than under it: the plate is
-                // a fixed size, and a caption taking a row of its own would
-                // make every attachment two different heights again depending
-                // on whether its name wrapped.
-                .absolute()
-                .bottom_0()
-                .left_0()
-                .right_0()
-                .h_flex()
-                .items_center()
-                .gap(TIGHT_GAP)
-                .px(TIGHT_GAP)
-                // The page's own fill under the name, so it reads over a
-                // picture of any colour, and the name in full ink.
-                .py(HAIR_GAP)
-                .bg(cx.palette().background)
-                // Scaled to the plate, not to the chrome around it.
-                .text_size(crate::tokens::MICRO_TEXT)
-                .text_color(cx.palette().foreground)
-                .child(div().min_w_0().truncate().child(name))
-                .children(note.map(|note| div().flex_none().text_color(danger).child(note))),
-        )
-}
-
-/// A plate that does something when pressed: the pointer, an edge that steps
-/// up under it, since a fill would be lost behind a picture, and `tip`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a prompt that opens, made by hand, which no shared builder draws"
-)]
-pub(in crate::chat) fn opens(
-    plate: gpui::Stateful<gpui::Div>,
-    tip: SharedString,
-    cx: &App,
-    on_press: impl Fn(&mut Window, &mut App) + 'static,
-) -> gpui::Stateful<gpui::Div> {
-    let edge = cx.palette().muted_foreground;
-    plate
-        .cursor_pointer()
-        .hover(move |plate| plate.border_color(edge))
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::Tip::new(tip.clone()).build(window, cx)
-        }))
-        .on_click(move |_, window, cx| on_press(window, cx))
 }

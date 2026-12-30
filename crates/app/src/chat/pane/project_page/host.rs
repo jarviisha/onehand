@@ -11,7 +11,7 @@ use crate::hosts::HostFailure;
 use crate::page_parts::{page_card, ruled};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Context, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div,
+    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, div,
 };
 use onehand_core::host::copy::{self, copies_dir};
 use onehand_core::host::wire::SessionInfo;
@@ -340,7 +340,7 @@ pub(super) fn host_sessions(
     host: &HostName,
     project: &super::EmptyProject,
     cx: &mut Context<ChatPane>,
-) -> Div {
+) -> onehand_ui::Boxed {
     let (cwd, listed, listing) = (project.cwd(), &project.listed, project.listing);
     let muted = cx.palette().muted_foreground;
     // What the host listed, or what this machine kept of it while away.

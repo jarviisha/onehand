@@ -476,17 +476,9 @@ impl PluginsView {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    // One hairline box, its rows divided by hairlines, so the
-                    // inventory reads as one list rather than loose cards.
-                    .child(
-                        div()
-                            .v_flex()
-                            .rounded(cx.palette().radius_lg)
-                            .border_1()
-                            .border_color(cx.palette().border)
-                            .overflow_hidden()
-                            .child(onehand_ui::ruled(rows, cx)),
-                    ),
+                    // One box, its rows divided by hairlines, so the inventory
+                    // reads as one list rather than loose cards.
+                    .child(onehand_ui::list_frame(rows, cx)),
             )
             // What is happening, while it happens, and what waits on a
             // restart: under the list, so neither moves it as it comes and
@@ -583,29 +575,29 @@ impl PluginsView {
             "changes apply"
         };
         Some(
-            div()
-                .h_flex()
-                .items_center()
-                .gap_2()
-                .px_3()
-                .py_2()
-                .rounded(cx.palette().radius_lg)
-                .border_1()
-                .border_color(cx.palette().border)
-                .text_size(onehand_ui::tokens::CHROME_TEXT)
+            onehand_ui::record_box(cx)
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(format!("{pending} {changes} when the agent restarts")),
-                )
-                .child(
-                    action("plugins-restart")
-                        .short()
-                        .secondary()
-                        .label("Restart the agent")
-                        .refuses(self.drive.busy().is_some().then_some(ONE_AT_A_TIME))
-                        .on_click(move |_, window, cx| ask(&Ask::RestartAgent, window, cx)),
+                        .h_flex()
+                        .items_center()
+                        .gap_2()
+                        .px_3()
+                        .py_2()
+                        .text_size(onehand_ui::tokens::CHROME_TEXT)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(format!("{pending} {changes} when the agent restarts")),
+                        )
+                        .child(
+                            action("plugins-restart")
+                                .short()
+                                .secondary()
+                                .label("Restart the agent")
+                                .refuses(self.drive.busy().is_some().then_some(ONE_AT_A_TIME))
+                                .on_click(move |_, window, cx| ask(&Ask::RestartAgent, window, cx)),
+                        ),
                 )
                 .into_any_element(),
         )

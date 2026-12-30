@@ -11,7 +11,7 @@ mod board;
 mod routes;
 mod worktrees;
 
-use super::{about, list_row, list_rows, page_head, section};
+use super::{about, form_box, list_row, list_rows, page_head};
 use crate::controls::Named as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
@@ -80,7 +80,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let Some(root) = root else {
         return page
             .child(
-                section(None, None, cx).child(
+                form_box(None, None, cx).child(
                     div()
                         .text_size(crate::tokens::CHROME_TEXT)
                         .text_color(cx.palette().muted_foreground)
@@ -96,7 +96,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let routes = shell.routes_of(&root, cx);
     let check = shell.check_input(&root);
     let parent = crate::projects::worktree_parent(&root, cx);
-    let page = page.child(section(None, None, cx).child(onehand_ui::field(
+    let page = page.child(form_box(None, None, cx).child(onehand_ui::field(
         "Project",
         None,
         picker(handle, &offered, &root, cx),
@@ -109,7 +109,7 @@ pub(super) fn projects_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         return page.children(trees).into_any_element();
     }
     page.child(
-        section(None, None, cx)
+        form_box(None, None, cx)
             .children(check.map(|input| {
                 onehand_ui::field(
                     "Check command",

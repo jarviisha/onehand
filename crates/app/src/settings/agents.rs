@@ -1,4 +1,4 @@
-use super::{APP, list_row, list_rows, page_head, section};
+use super::{APP, form_box, list_row, list_rows, page_head};
 use crate::controls::Named as _;
 use crate::controls::Short as _;
 use crate::shell::Shell;
@@ -292,9 +292,8 @@ pub(super) fn agents_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
         })
         .collect::<Vec<_>>();
 
-    let list = section(None, None, cx)
+    let list = form_box(None, None, cx)
         .debug_selector(|| "agents-box".into())
-        .gap_3()
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
         .children(offered)
         .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))

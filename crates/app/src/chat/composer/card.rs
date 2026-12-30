@@ -20,10 +20,6 @@ use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
-/// The ring a file dragged over the card draws, in pixels as a hairline is. A
-/// shadow rather than a border, so the card does not shift by its width while
-/// the file is held over it.
-pub(super) const DROP_RING_PX: f32 = 1.;
 /// Below this the strip under the card takes two lines, the branch over the
 /// mode, rather than one squeezing the other. Measured on the stack, not the
 /// window.
@@ -94,19 +90,16 @@ impl Composer {
                 }))
         };
         let add = self.opens_menu(Overlay::Add, add);
-        let lift = crate::theme::composer_lift(cx);
-        let drop_ring = cx.palette().ring;
 
-        div()
-            .v_flex()
-            .gap_1()
-            .w_full()
-            .p_1p5()
-            .bg(crate::theme::raised(cx))
-            .border_1()
-            .border_color(cx.palette().border_strong)
-            .shadow(lift.clone())
-            .rounded(cx.palette().radius_lg)
+        // A file dragged onto the message being written is being offered to
+        // the agent, and the whole card takes it.
+        let stage = cx.listener(
+            |composer: &mut Self, dropped: &gpui::ExternalPaths, _, cx| {
+                composer.stage(dropped.paths().to_vec(), AttachmentSource::Picker, cx);
+            },
+        );
+        onehand_ui::input_surface(cx)
+            .takes_files(stage, cx)
             // Held always, so the card's keys reach the input wherever the
             // caret is in the prompt. The list context below is the one that
             // comes and goes.
@@ -118,26 +111,6 @@ impl Composer {
                         session.drive(cx, |chat, _| chat.cycle_permissions());
                     });
                 }
-            })
-            // A file dragged onto the message being written is being offered to
-            // the agent, and the whole card takes it.
-            .on_drop(cx.listener(
-                |composer: &mut Self, dropped: &gpui::ExternalPaths, _, cx| {
-                    composer.stage(dropped.paths().to_vec(), AttachmentSource::Picker, cx);
-                },
-            ))
-            // The one moment the card draws an outline: whether letting go now
-            // puts the file here. Drawn as a shadow ring over its lift.
-            .drag_over::<gpui::ExternalPaths>(move |card, _, _, _| {
-                let mut shadows = lift.clone();
-                shadows.push(gpui::BoxShadow {
-                    color: drop_ring,
-                    offset: gpui::point(gpui::px(0.), gpui::px(0.)),
-                    blur_radius: gpui::px(0.),
-                    spread_radius: gpui::px(DROP_RING_PX),
-                    inset: false,
-                });
-                card.shadow(shadows)
             })
             .child(
                 div()

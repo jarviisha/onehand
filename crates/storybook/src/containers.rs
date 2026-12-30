@@ -4,17 +4,22 @@
 use crate::frame::Handles;
 use crate::layout::{framed, page, section, state};
 use crate::sample::{SHORT, unbroken, words};
-use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Pixels, Styled as _, div, px};
+use gpui::{
+    AnyElement, App, IntoElement as _, ParentElement as _, Pixels, Rems, Styled as _, div, px, rems,
+};
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Cut, Icon, Layout as _, Noun, back_link, capped, card_box, card_title, crumb_link, crumbs,
-    end_fade, foot_fade, meta_line, named_row, note_bar, page_card, problems, problems_bar, region,
-    ruled, strip_control, top_fade, under_title, waiting_line, well,
+    end_fade, float_panel, foot_fade, form_box, input_surface, list_frame, meta_line, named_row,
+    note_bar, page_card, plate, press_card, problems, problems_bar, record_box, region, ruled,
+    strip_control, top_fade, under_title, waiting_box, waiting_edge, waiting_line, well,
 };
 
 /// The ceiling of the one box held to one: a few of its rows, and part of the
 /// next.
 const CEILING: Pixels = px(160.);
+/// How far the waiting box runs under the field in its cell.
+const TUCKED: Rems = rems(0.75);
 
 /// Three plain rows, as a list box holds them.
 fn rows(key: &str, handles: &Handles, cx: &App) -> Vec<AnyElement> {
@@ -177,6 +182,99 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
             "card_box",
             "A box's bare surface, under a card_title",
             framed(titled, cx),
+            cx,
+        ),
+        section(
+            "form_box",
+            "Where a form groups its fields, a step roomier than a card",
+            framed(
+                form_box(
+                    Some("How it runs"),
+                    Some("A line about the group".into()),
+                    cx,
+                )
+                .child("A field")
+                .child("Another field"),
+                cx,
+            ),
+            cx,
+        ),
+        section(
+            "press_card",
+            "A card pressed whole: the pointer raises its edge, the keyboard rings it",
+            framed(
+                press_card(
+                    "boxes-press-card",
+                    Some(&handles.of("boxes-press-card", cx)),
+                )
+                .on_click(|_, _, _| {})
+                .child(SHORT)
+                .child(meta_line("App · 4 steps", cx)),
+                cx,
+            ),
+            cx,
+        ),
+        section(
+            "list_frame",
+            "Rows that are the whole of their view, their fills standing off its edge",
+            framed(list_frame(rows("boxes-list-frame", handles, cx), cx), cx),
+            cx,
+        ),
+        section(
+            "record_box",
+            "A block of reading content, on a hairline",
+            framed(
+                record_box(cx).child(div().p_3().child("The agent stopped at its limit")),
+                cx,
+            ),
+            cx,
+        ),
+        section(
+            "input_surface, waiting_box",
+            "Where words are typed, and a question resting on it, one more waiting behind",
+            framed(
+                div()
+                    .v_flex()
+                    .child(div().h_2().mx_3().child(waiting_edge(cx)))
+                    .child(waiting_box(TUCKED, cx).child(div().p_3().child("Permission required")))
+                    .child(
+                        div()
+                            .mt(-TUCKED)
+                            .child(input_surface(cx).child(div().p_2().child("Ask the agent…"))),
+                    ),
+                cx,
+            ),
+            cx,
+        ),
+        section(
+            "float_panel",
+            "Content opened over the page it came from",
+            framed(
+                div()
+                    .v_flex()
+                    .p_4()
+                    .child(float_panel(cx).child(div().p_3().child("A subagent's transcript"))),
+                cx,
+            ),
+            cx,
+        ),
+        section(
+            "plate",
+            "One attached file: it opens, it only names itself, it could not be read",
+            framed(
+                div()
+                    .h_flex()
+                    .gap_2()
+                    .child(
+                        plate("boxes-plate-opens", None, "notes.md")
+                            .holds(&handles.of("boxes-plate-opens", cx))
+                            .tip("Open this file in the Workbench")
+                            .opens(|_, _| {}),
+                    )
+                    .child(plate("boxes-plate-named", None, unbroken()))
+                    .child(plate("boxes-plate-fault", None, "data.bin").fault(Some("unreadable"))),
+                cx,
+            ),
             cx,
         ),
         section(

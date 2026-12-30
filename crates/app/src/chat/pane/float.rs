@@ -307,28 +307,25 @@ impl ChatPane {
                 .when(wide, |float| float.w(FLOAT_W))
                 .when(!wide, |float| float.left(inset))
                 .v_flex()
-                .overflow_hidden()
                 .occlude()
-                .rounded(theme.radius_lg)
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.popover)
-                .shadow_lg()
                 .text_size(transcript::TEXT_SM)
-                .child(head)
-                .children(task)
                 .child(
-                    // As tall as what it holds, and giving way to the cap: a
-                    // body stretched to fill the float stood a column of
-                    // empty surface under a subagent of three lines.
-                    rows.scrolled(
-                        div()
-                            .id("subagent-float-body")
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .p_3(),
-                        cx,
-                    ),
+                    onehand_ui::float_panel(cx)
+                        .child(head)
+                        .children(task)
+                        .child(
+                            // As tall as what it holds, and giving way to the cap: a
+                            // body stretched to fill the float stood a column of
+                            // empty surface under a subagent of three lines.
+                            rows.scrolled(
+                                div()
+                                    .id("subagent-float-body")
+                                    .min_h_0()
+                                    .overflow_y_scroll()
+                                    .p_3(),
+                                cx,
+                            ),
+                        ),
                 )
                 .into_any_element(),
         )
