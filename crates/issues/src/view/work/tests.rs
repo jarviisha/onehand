@@ -526,6 +526,19 @@ fn held_on_disk(rig: &Rig, number: u64, cx: &TestAppContext) -> bool {
     kept.get(number).unwrap().held().is_some()
 }
 
+/// Wait until issue `number` is let go, on disk and in the view, which
+/// hears of a write only once it has landed.
+fn let_go(rig: &Rig, number: u64, cx: &mut TestAppContext) {
+    settle(cx, |cx| {
+        !held_on_disk(rig, number, cx)
+            && rig.view.read_with(cx, |view, cx| {
+                view.issues_of(&rig.project, cx)
+                    .and_then(|kept| kept.get(number))
+                    .is_some_and(|issue| issue.held().is_none())
+            })
+    });
+}
+
 #[gpui::test]
 fn closing_while_the_holding_task_is_at_work_is_refused(cx: &mut TestAppContext) {
     let work = [(1, on(fixture::running("t1")))].into();
@@ -550,7 +563,7 @@ fn closing_once_the_holding_task_is_at_rest_lets_it_go(cx: &mut TestAppContext) 
     assert_eq!(doing.next.refused(Act::CloseIssue), None);
     let window = cx.add_empty_window();
     press(&rig, Act::CloseIssue, &doing, window);
-    settle(cx, |cx| !held_on_disk(&rig, 1, cx));
+    let_go(&rig, 1, cx);
     assert!(!kept_issue(&rig, 1, cx).open());
 }
 
@@ -606,7 +619,7 @@ fn finish_reads_the_session_at_the_press(cx: &mut TestAppContext) {
     assert_eq!(kept_issue(&rig, 2, cx), before);
     stands(&rig, Standing::Stopped, cx);
     finish(cx);
-    settle(cx, |cx| !held_on_disk(&rig, 2, cx));
+    let_go(&rig, 2, cx);
     let issue = kept_issue(&rig, 2, cx);
     assert!(issue.open());
     assert_eq!(issue.finished().unwrap().by.conversation(), Some("c9"));

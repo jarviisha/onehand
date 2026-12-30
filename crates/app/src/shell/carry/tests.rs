@@ -45,7 +45,7 @@ fn settle(cx: &mut VisualTestContext) {
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(writer.flush(Duration::from_secs(5)));
+    assert!(writer.flush(crate::shell::rig::LANDS));
     cx.run_until_parked();
 }
 
@@ -109,6 +109,10 @@ fn a_window_closing_writes_the_waiting_burst(cx: &mut TestAppContext) {
     let (shell, cx) = shell(cx, bound(dir.clone()));
     rename(&shell, "Closing", cx);
     cx.update(|_, cx| shell.update(cx, |shell, cx| shell.flush_workspace(cx)));
+    // The write is on its way at once, but a closing window waits for it only
+    // briefly, which a busy machine can outlast.
+    let writer = cx.update(|_, cx| Shared::global(cx).writer.clone());
+    assert!(writer.flush(crate::shell::rig::LANDS));
     let written = std::fs::read_to_string(dir.join(WorkspaceConfig::FILE)).unwrap();
     assert!(written.contains("Closing"), "{written}");
     std::fs::remove_file(dir.join(WorkspaceConfig::FILE)).unwrap();

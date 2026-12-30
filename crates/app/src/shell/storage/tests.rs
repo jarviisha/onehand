@@ -67,7 +67,7 @@ fn deleting_removes_the_folder_after_the_window_closes(cx: &mut TestAppContext) 
     app.run_until_parked();
     let writer = app.update(|cx| Shared::global(cx).writer.clone());
     assert!(
-        writer.flush(Duration::from_secs(10)),
+        writer.flush(crate::shell::rig::LANDS),
         "the writes never landed"
     );
     let left: Vec<_> = std::fs::read_dir(&storage)

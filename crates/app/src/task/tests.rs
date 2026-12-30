@@ -4,6 +4,7 @@
 
 use super::{Tasks, add, begin, dismiss, extend_task, retry, start, start_check, stop_task};
 use crate::chat::session::tests::carrier;
+use crate::shell::rig::LANDS;
 use gpui::{
     AnyWindowHandle, AppContext as _, BorrowAppContext as _, IntoElement, Render, TestAppContext,
     Window, div,
@@ -14,7 +15,7 @@ use onehand_core::task::{Group, Task, Working, queue};
 use onehand_core::workflow::{Brief, GateKind, Outcome, Setup, StepKind, StepSpec, Stop, Template};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 mod forge;
 mod hold;
@@ -145,13 +146,19 @@ fn holds(id: &str, cx: &mut TestAppContext) -> bool {
     cx.update(|cx| cx.global::<Tasks>().drive.queue().holds(id))
 }
 
-/// Every background answer landed, and every write the writer was sent.
+/// Every write the writer was sent landed, and its answer came back.
+fn landed(cx: &mut TestAppContext) {
+    cx.run_until_parked();
+    let writer = cx.update(|cx| cx.global::<Tasks>().writer.clone());
+    assert!(writer.flush(LANDS), "the writes never landed");
+    cx.run_until_parked();
+}
+
+/// Every run is over, and what it wrote has landed.
 fn settle(cx: &mut TestAppContext) {
-    for _ in 0..50 {
-        cx.run_until_parked();
-        let writer = cx.update(|cx| cx.global::<Tasks>().writer.clone());
-        assert!(writer.flush(Duration::from_secs(5)));
-        cx.run_until_parked();
+    let deadline = Instant::now() + LANDS;
+    loop {
+        landed(cx);
         let idle = cx.update(|cx| {
             let t = cx.global::<Tasks>();
             t.live.is_empty() && t.draining.is_empty()
@@ -159,6 +166,7 @@ fn settle(cx: &mut TestAppContext) {
         if idle {
             return;
         }
+        assert!(Instant::now() < deadline, "a run never ended");
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -494,9 +502,7 @@ fn a_runs_failed_writes_reach_its_drive_and_are_said_once(cx: &mut TestAppContex
     std::fs::write(&file, "").unwrap();
     let window = app(cx, &file.join("store"));
     let (_session, _tx, _requests) = prompted("12", &work, window, 9, cx);
-    let writer = cx.update(|cx| cx.global::<Tasks>().writer.clone());
-    assert!(writer.flush(Duration::from_secs(5)));
-    cx.run_until_parked();
+    landed(cx);
     assert_eq!(
         notes(window, cx),
         1,
@@ -640,7 +646,7 @@ fn a_run_out_of_time_waits_and_extend_carries_on(cx: &mut TestAppContext) {
         stop_reason: "cancelled".into(),
     })
     .unwrap();
-    settle(cx);
+    landed(cx);
     let prompted = std::iter::from_fn(|| requests.try_recv().ok())
         .any(|r| matches!(r, onehand_core::acp::AcpRequest::Prompt { .. }));
     assert!(prompted, "Extend carries on in the same session");
@@ -708,7 +714,7 @@ fn an_extend_waiting_for_a_place_is_queued_and_carries_on_once_given_one(cx: &mu
         stop_reason: "cancelled".into(),
     })
     .unwrap();
-    settle(cx);
+    landed(cx);
     let at = cx
         .update(|cx| super::shown(10, cx))
         .and_then(|s| s.out_of_time)
@@ -722,7 +728,7 @@ fn an_extend_waiting_for_a_place_is_queued_and_carries_on_once_given_one(cx: &mu
             cx,
         )
     });
-    settle(cx);
+    landed(cx);
     let row = cx.update(|cx| {
         super::rows(std::slice::from_ref(&work), cx)
             .into_iter()
@@ -733,7 +739,7 @@ fn an_extend_waiting_for_a_place_is_queued_and_carries_on_once_given_one(cx: &mu
     assert_eq!(row.at, "Waiting for a team place");
     let _ = std::iter::from_fn(|| requests.try_recv().ok()).count();
     cx.update(|cx| super::carrier::give_place(&id, cx));
-    settle(cx);
+    landed(cx);
     let prompted = std::iter::from_fn(|| requests.try_recv().ok())
         .any(|r| matches!(r, onehand_core::acp::AcpRequest::Prompt { .. }));
     assert!(prompted, "given its place, it carries on");

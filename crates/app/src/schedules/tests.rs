@@ -72,7 +72,7 @@ fn settle(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(10));
     }
     let writer = cx.update(|cx| Shared::global(cx).writer.clone());
-    assert!(writer.flush(Duration::from_secs(5)));
+    assert!(writer.flush(crate::shell::rig::LANDS));
     cx.run_until_parked();
 }
 
@@ -129,7 +129,7 @@ fn a_switch_is_written_and_put_back_when_it_fails(cx: &mut TestAppContext) {
     assert!(!cx.update(|_, cx| listed(cx)[0].on), "shown at once");
     cx.run_until_parked();
     let writer = cx.update(|_, cx| Shared::global(cx).writer.clone());
-    assert!(writer.flush(Duration::from_secs(5)));
+    assert!(writer.flush(crate::shell::rig::LANDS));
     cx.run_until_parked();
     assert!(!schedule::load_blocking(&path).unwrap()[0].on, "written");
     // A write that cannot land: the switch goes back to what is kept.
@@ -142,7 +142,7 @@ fn a_switch_is_written_and_put_back_when_it_fails(cx: &mut TestAppContext) {
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(writer.flush(Duration::from_secs(5)));
+    assert!(writer.flush(crate::shell::rig::LANDS));
     cx.run_until_parked();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(

@@ -7,7 +7,6 @@ use onehand_core::issues::standing::Standing;
 use onehand_core::workspace::Workspace;
 use onehand_core::workspace::drive::SAVE_DEBOUNCE;
 use std::path::Path;
-use std::time::Duration;
 
 /// `/tmp` with two sessions of the rig's agent, the first of them shown when
 /// `shown`.
@@ -66,7 +65,7 @@ fn written(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> String {
     cx.executor().advance_clock(SAVE_DEBOUNCE * 2);
     cx.run_until_parked();
     let writer = cx.update(|_, cx| Shared::global(cx).writer.clone());
-    assert!(writer.flush(Duration::from_secs(5)));
+    assert!(writer.flush(crate::shell::rig::LANDS));
     let dir = shell.read_with(cx, |shell, _| shell.storage_dir().clone());
     std::fs::read_to_string(dir.join(WorkspaceConfig::FILE)).unwrap_or_default()
 }

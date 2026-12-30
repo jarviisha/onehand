@@ -42,7 +42,7 @@ fn settle(cx: &mut VisualTestContext) {
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert!(writer.flush(Duration::from_secs(5)));
+    assert!(writer.flush(crate::shell::rig::LANDS));
     cx.run_until_parked();
 }
 
