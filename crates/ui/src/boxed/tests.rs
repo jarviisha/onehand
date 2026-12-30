@@ -1,5 +1,5 @@
 //! What a caller of a box relies on: a card pressed whole answers the keys
-//! without moving, and a bounded box gives way to what holds it.
+//! and rings without moving, and a bounded box gives way to what holds it.
 
 use super::*;
 use crate::page_card;
@@ -81,13 +81,14 @@ fn at(cx: &mut VisualTestContext, name: &'static str) -> gpui::Bounds<gpui::Pixe
 }
 
 #[gpui::test]
-fn a_card_answers_the_keys_and_moves_nothing(cx: &mut TestAppContext) {
+fn a_card_rings_for_the_keys_and_moves_nothing(cx: &mut TestAppContext) {
     for rem in [16., 24.] {
         let (view, cx) = mounted(rem, cx);
         let rest = (at(cx, "card"), at(cx, "card-words"));
         assert_eq!(rest.0, at(cx, "cell"), "it fills the column round it");
         cx.simulate_click(rest.0.center(), gpui::Modifiers::none());
         cx.run_until_parked();
+        assert!(cx.debug_bounds("edge-ring").is_none(), "a press rings it");
         for key in ["enter", "space"] {
             cx.simulate_keystrokes(key);
             cx.simulate_event(gpui::KeyUpEvent {
@@ -95,6 +96,7 @@ fn a_card_answers_the_keys_and_moves_nothing(cx: &mut TestAppContext) {
             });
             cx.run_until_parked();
         }
+        assert!(cx.debug_bounds("edge-ring").is_some(), "the keys do not");
         assert_eq!((at(cx, "card"), at(cx, "card-words")), rest);
         assert_eq!(cx.update(|_, cx| view.read(cx).pressed.get()), 3);
     }

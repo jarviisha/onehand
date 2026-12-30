@@ -39,6 +39,7 @@ enum Shape {
     Close,
     Table,
     Step,
+    FoldStep,
     Tree { depth: usize },
 }
 
@@ -142,6 +143,13 @@ impl RowFrame {
     /// A step of a timeline, at a step's pitch.
     pub fn in_timeline(mut self) -> Self {
         self.shape = Shape::Step;
+        self
+    }
+
+    /// A step of a timeline that folds, whose gap is the one what it opens onto
+    /// is indented by.
+    pub(crate) fn folds_in_timeline(mut self) -> Self {
+        self.shape = Shape::FoldStep;
         self
     }
 
@@ -294,14 +302,27 @@ fn look(chosen: bool, live: bool, refusing: bool, on_window: bool, cx: &App) -> 
     }
 }
 
-/// The edge of a card or a plate pressed whole, `rest` until the keyboard is on
-/// it. A box's own edge is painted over what it holds, so a [`ring`] laid
-/// there would be hidden by it: the edge is the ring instead.
-pub(crate) fn edge(ringed: bool, rest: Hsla, cx: &App) -> Hsla {
-    match ringed {
-        true => cx.palette().ring,
-        false => rest,
-    }
+/// `base` with the edge of a card or a plate pressed whole, `rest` until the
+/// keyboard is on it. A box's own edge is painted over what it holds, so a
+/// [`ring`] laid there would be hidden by it: the edge is the ring instead.
+pub(crate) fn edged(base: Stateful<Div>, ringed: bool, rest: Hsla, cx: &App) -> Stateful<Div> {
+    base.border_1()
+        .border_color(match ringed {
+            true => cx.palette().ring,
+            false => rest,
+        })
+        // What a test finds the ring by, since a colour is not read back.
+        .when(
+            ringed && cfg!(any(test, feature = "test-support")),
+            |base| {
+                base.child(
+                    div()
+                        .debug_selector(|| "edge-ring".into())
+                        .absolute()
+                        .inset_0(),
+                )
+            },
+        )
 }
 
 impl RenderOnce for RowFrame {
@@ -334,11 +355,14 @@ impl RenderOnce for RowFrame {
             .text_size(tokens::CHROME_TEXT);
         let base = match self.shape {
             Shape::Line => base.w_full().h_flex().items_center().gap_2(),
-            Shape::Step => base
+            Shape::Step | Shape::FoldStep => base
                 .w_full()
                 .h_flex()
                 .items_center()
-                .gap_3()
+                .map(|row| match self.shape {
+                    Shape::FoldStep => row.gap_2(),
+                    _ => row.gap_3(),
+                })
                 .min_h(crate::STEP_LINE_H),
             Shape::Lines => base.w_full().v_flex().gap_0p5().py_1p5(),
             Shape::Close => base.w_full().v_flex().py_1(),

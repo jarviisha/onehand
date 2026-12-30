@@ -254,7 +254,7 @@ impl RenderOnce for PressCard {
         let p = cx.palette();
         let (edge, raised, corner) = (p.border_strong, p.muted_foreground, p.radius_lg);
         let ringed = crate::row_frame::keyed(self.focus.as_ref(), window);
-        self.base
+        crate::row_frame::edged(self.base, ringed, edge, cx)
             .relative()
             .v_flex()
             .flex_1()
@@ -263,8 +263,6 @@ impl RenderOnce for PressCard {
             .gap_2()
             .p_3()
             .rounded(corner)
-            .border_1()
-            .border_color(crate::row_frame::edge(ringed, edge, cx))
             .when_some(self.focus, |card, focus| card.track_focus(&focus))
             .when_some(self.press, |card, press| {
                 card.cursor_pointer()

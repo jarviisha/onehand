@@ -134,15 +134,13 @@ impl RenderOnce for Plate {
             .text_color(p.foreground)
             .child(div().min_w_0().truncate().child(self.name))
             .children((self.fault).map(|word| div().flex_none().text_color(danger).child(word)));
-        self.base
+        crate::row_frame::edged(self.base, ringed, rest, cx)
             .relative()
             .flex_none()
             .w(THUMB_W)
             .h(THUMB_H)
             .overflow_hidden()
             .rounded(corner)
-            .border_1()
-            .border_color(crate::row_frame::edge(ringed, rest, cx))
             // A fill of its own, so a bare plate reads as a thing and not a
             // hole in what it rests on.
             .bg(p.secondary)

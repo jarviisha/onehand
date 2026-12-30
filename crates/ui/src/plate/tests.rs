@@ -73,5 +73,6 @@ fn a_plate_answers_the_keys_and_keeps_its_size(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(read(cx), (1, 1));
+    assert!(cx.debug_bounds("edge-ring").is_some());
     assert_eq!(at(cx, "opens").size, size, "the keys on it move nothing");
 }

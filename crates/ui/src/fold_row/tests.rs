@@ -148,6 +148,37 @@ fn a_fold_rows_detail_takes_the_room_left(cx: &mut TestAppContext) {
     );
 }
 
+struct AtStep;
+
+impl Render for AtStep {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let focus = cx.focus_handle();
+        div()
+            .child(fold_row("plain", &focus, "Plan").toggles(false, Rc::new(|_, _, _| {})))
+            .child(
+                fold_row("step", &focus, "Plan")
+                    .in_timeline()
+                    .toggles(false, Rc::new(|_, _, _| {})),
+            )
+    }
+}
+
+/// What a row opens onto stands under its name, in a timeline too.
+#[gpui::test]
+fn a_fold_rows_name_starts_where_its_body_does(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    let (_, cx) = cx.add_window_view(|window, _| {
+        window.set_rem_size(px(16.));
+        AtStep
+    });
+    cx.run_until_parked();
+    for (row, title) in [("plain", "plain-title"), ("step", "step-title")] {
+        let left = cx.debug_bounds(row).expect(row).left();
+        let name = cx.debug_bounds(title).expect(title).left();
+        assert_eq!(name - left, super::FOLD_ROW_INDENT.to_pixels(px(16.)));
+    }
+}
+
 /// A name the row cuts is said whole on a hover.
 #[gpui::test]
 fn a_fold_rows_tip_shows_on_a_hover(cx: &mut TestAppContext) {

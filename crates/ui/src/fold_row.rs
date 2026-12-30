@@ -184,7 +184,7 @@ impl RenderOnce for FoldRow {
         };
         crate::row::named_frame(&name, keys)
             .named(said)
-            .when(at_step, RowFrame::in_timeline)
+            .when(at_step, RowFrame::folds_in_timeline)
             .child(chevron)
             .child(title)
             // The detail takes the room the name and the time leave; without

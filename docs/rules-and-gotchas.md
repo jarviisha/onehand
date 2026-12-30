@@ -43,7 +43,7 @@ when changing the area:
 | An atomic write is written in one place | A rename spelled another way, or reached through another API |
 | A scrolling box is not a flex column | A flex set through a helper, a variable or `.map`, or on a line that also opens a nested element |
 | A colour is made in the palette (lint) | `transparent_black` and `transparent_white` are free, since they draw nothing; a colour made by a gpui helper the list does not name |
-| A row or a box is drawn by the UI crate | A style reached through a variable or a helper; a box of a hairline and the small corner; what a caller draws inside a row or a box; `crates/ui` itself |
+| A row or a box is drawn by the UI crate | A style reached through a variable or a helper; a box of a hairline and the small corner; what is drawn inside one; another grey on a hover, a ring by hand, a second box in a listed file; `crates/ui` itself |
 | The toolkit stays out (lock and source guard) | A fork re-published under another crate name; a toolkit file copied in without its name |
 | A colour is written in the palette alone | A three-digit hex; a hex code inside a longer string; a colour built from numbers some other way. A pattern or a rest on `Hsla {` (`Hsla { h, .. }`, `..ink`) is flagged and takes a rewrite |
 | A size is written once, in a constant | A call written over several lines, a helper of another name (`*_px(`), a size computed from numbers, a bare `f32`, the spacing and type steps; a `=` inside a const's type (`Foo<Item = Rems>`) is taken for the start of its value, and a `;` inside a string over several lines ends the const early |

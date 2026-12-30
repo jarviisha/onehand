@@ -1057,9 +1057,12 @@ fn tab_walks_the_page_rows_then_the_list(cx: &mut gpui::TestAppContext) {
     for _ in 0..2 {
         cx.dispatch_action(super::RailFold);
         cx.dispatch_action(super::RailUp);
+        cx.dispatch_action(super::RailDown);
+        cx.dispatch_action(super::RailDown);
+        cx.dispatch_action(super::RailUnfold);
         draw(cx);
+        assert!(cursor(cx) == before);
     }
-    assert!(cursor(cx) == before);
     cx.simulate_keystrokes("enter");
     cx.simulate_event(gpui::KeyUpEvent {
         keystroke: gpui::Keystroke::parse("enter").expect("a key"),

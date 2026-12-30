@@ -19,7 +19,7 @@ use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 /// How far the cut end of the tray fades out over the chips it hides.
-const TRAY_FADE: Rems = rems(3.);
+pub(super) const TRAY_FADE: Rems = rems(3.);
 /// Attachment chips drawn before the tray starts counting instead.
 const MAX_TRAY_CHIPS: usize = 12;
 /// Rows the attachment manager lists, as many as any list of the composer's
@@ -228,6 +228,8 @@ impl Composer {
         let scroll = self.tray_scroll.clone();
         let overflowed = scroll.max_offset().x > gpui::px(0.);
         let cut = overflowed || self.attachments.len() > MAX_TRAY_CHIPS;
+        // Gone at the row's end, where nothing more is under it.
+        let fades = overflowed && scroll.offset().x > -scroll.max_offset().x;
         // Laid out after the chips, so it reads this frame's measurement and
         // asks for one more frame only when it changed: nothing else redraws a
         // tray that has just been cut.
@@ -243,15 +245,29 @@ impl Composer {
                     let at = (plates.iter()).position(|f| f.contains_focused(window, cx));
                     if let Some(at) = at.filter(|_| window.last_input_was_keyboard())
                         && let Some(plate) = scroll.bounds_for_item(at)
-                        && let (plate, view) = (plate + scroll.offset(), scroll.bounds())
-                        && plate.size.width <= view.size.width
-                        && (plate.left().round() < view.left().round()
-                            || plate.right().round() > view.right().round())
                     {
-                        scroll.scroll_to_item(at);
-                        window.defer(cx, |window, _| window.refresh());
+                        let (offset, view) = (scroll.offset(), scroll.bounds());
+                        let plate = plate + offset;
+                        // Clear of the fade, where the row has room beside it.
+                        let fade = TRAY_FADE.to_pixels(window.rem_size());
+                        let right = match plate.size.width + fade <= view.size.width {
+                            true => view.right() - fade,
+                            false => view.right(),
+                        };
+                        let by = match () {
+                            _ if plate.left() < view.left() => view.left() - plate.left(),
+                            _ if plate.right() > right => right - plate.right(),
+                            _ => gpui::px(0.),
+                        };
+                        let to = (offset.x + by).clamp(-scroll.max_offset().x, gpui::px(0.));
+                        if to.round() != offset.x.round() {
+                            scroll.set_offset(gpui::point(to, offset.y));
+                            window.defer(cx, |window, _| window.refresh());
+                        }
                     }
-                    if (scroll.max_offset().x > gpui::px(0.)) != overflowed {
+                    let fade = scroll.offset().x > -scroll.max_offset().x;
+                    let over = scroll.max_offset().x > gpui::px(0.);
+                    if over != overflowed || (over && fade) != fades {
                         // After this frame: a refresh asked for mid-draw is
                         // dropped.
                         window.defer(cx, |window, _| window.refresh());
@@ -317,6 +333,15 @@ impl Composer {
                             }));
                         let focus = (self.plate_focus.iter())
                             .find_map(|(held, focus)| (*held == id).then_some(focus));
+                        let opened = openable(a);
+                        // A plate that opens nothing is no tab stop, so its
+                        // focus stands round the button that takes it off.
+                        let still = picture.is_none() && opened.is_none();
+                        let unstage = gpui::div()
+                            .when_some(focus.filter(|_| still), |corner, focus| {
+                                corner.track_focus(&focus.clone().tab_stop(false))
+                            })
+                            .child(unstage);
                         let plate =
                             onehand_ui::plate(("attachment", i), picture.clone(), name.clone())
                                 .fault(unavailable.then_some("unreadable"))
@@ -328,7 +353,7 @@ impl Composer {
                         };
                         // A picture opens whole; a text file opens in the
                         // Workbench; anything else only names itself.
-                        match (picture, openable(a)) {
+                        match (picture, opened) {
                             (Some(path), _) => opens(plate)
                                 .tip(format!("Show this image{size}"))
                                 .opens(move |window, cx| {
@@ -372,7 +397,7 @@ impl Composer {
                         .min_w_0()
                         .child(chips)
                         .child(remeasure)
-                        .when(cut, |row| {
+                        .when(fades, |row| {
                             row.child(
                                 div()
                                     .absolute()

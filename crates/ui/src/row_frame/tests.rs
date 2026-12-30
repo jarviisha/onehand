@@ -218,21 +218,6 @@ fn each_state_has_its_look(cx: &mut TestAppContext) {
     });
 }
 
-/// The keys show on the edge of a card and a plate, whatever it is at rest.
-#[gpui::test]
-fn the_edge_is_the_ring_while_the_keys_are_on_it(cx: &mut TestAppContext) {
-    use crate::Paint as _;
-    cx.update(|cx| {
-        crate::init(cx);
-        let p = cx.palette();
-        for rest in [p.border, p.border_strong] {
-            assert_eq!(super::edge(true, rest, cx), p.ring);
-            assert_eq!(super::edge(false, rest, cx), rest);
-            assert_ne!(p.ring, rest);
-        }
-    });
-}
-
 struct Held;
 
 impl Render for Held {

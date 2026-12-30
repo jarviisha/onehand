@@ -342,8 +342,8 @@ minor bump may break any of them.
 - Rows and boxes look and answer alike everywhere: a hovered row has the small corner, a chosen shell
   takes the selected grey, a row with nothing to open no longer lights up, a Settings group has the
   edge of any box on a page, and a subagent's window lifts off the page in the dark palette too.
-- Tab also stops at the rail's two *Add project* rows, a workflow's steps and the files attached to a
-  prompt, each with the focus ring; Enter opens them. Taking a file off by key leaves the keys in the
+- Tab also stops at the rail's two *Add project* rows, a workflow's steps and the attached files
+  that open, each with the focus ring; Enter opens them. Taking a file off by key leaves the keys in the
   prompt.
 - A code block or a table read whole in its dialog scrolls again where it is taller than the dialog.
 - The Workbench has *Changes*, after Editor: every file of the checkout that differs from its last

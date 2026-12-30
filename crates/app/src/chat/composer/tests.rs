@@ -352,6 +352,7 @@ fn a_staged_file_the_keys_reach_is_seen_and_never_keeps_them(cx: &mut gpui::Test
             std::fs::write(&path, "words").unwrap();
             composer.stage_picked(path, cx);
         }
+        composer.stage_picked(dir.join("gone.txt"), cx);
     });
     let settle = |cx: &mut gpui::VisualTestContext| {
         for _ in 0..3 {
@@ -364,18 +365,45 @@ fn a_staged_file_the_keys_reach_is_seen_and_never_keeps_them(cx: &mut gpui::Test
         composer.read_with(cx, |c, _| c.tray_scroll.offset().x),
         gpui::px(0.)
     );
+    // How far plate `at` stands from the row's end.
+    let room = |cx: &mut gpui::VisualTestContext, at: usize| {
+        composer.read_with(cx, |c, _| {
+            let plate = c.tray_scroll.bounds_for_item(at).expect("drawn") + c.tray_scroll.offset();
+            c.tray_scroll.bounds().right() - plate.right()
+        })
+    };
+    let edge = -gpui::px(1.);
+    let (_, middle) = composer.read_with(cx, |c, _| c.plate_focus[4].clone());
     let (id, last) = composer.read_with(cx, |c, _| c.plate_focus[7].clone());
+    let (gone, _) = composer.read_with(cx, |c, _| c.plate_focus[8].clone());
     cx.simulate_keystrokes("shift");
+    cx.update(|window, cx| middle.focus(window, cx));
+    settle(cx);
+    let fade = cx.update(|window, _| super::attachments::TRAY_FADE.to_pixels(window.rem_size()));
+    assert!(
+        room(cx, 4) >= fade + edge,
+        "the row moves to the plate, clear of its fade"
+    );
     cx.update(|window, cx| last.focus(window, cx));
     settle(cx);
-    let seen = composer.read_with(cx, |c, _| {
-        let plate = c.tray_scroll.bounds_for_item(7).expect("drawn") + c.tray_scroll.offset();
-        plate.right() <= c.tray_scroll.bounds().right() + gpui::px(1.)
-    });
-    assert!(seen, "the row moves to the plate");
-    cx.update(|window, cx| composer.update(cx, |c, cx| c.unstage(id, window, cx)));
+    // The next two stops are its own × and that of a file nobody can read,
+    // whose plate opens nothing and is no stop itself.
+    for _ in 0..2 {
+        cx.update(|window, cx| window.focus_next(cx));
+        settle(cx);
+    }
+    assert!(room(cx, 8) >= edge, "the row moves to the last plate");
+    let typed = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| composer.read(cx).state.value(cx).to_string())
+    };
+    cx.update(|window, cx| composer.update(cx, |c, cx| c.unstage(gone, window, cx)));
     settle(cx);
     cx.simulate_input("on");
-    let typed = cx.update(|_, cx| composer.read(cx).state.value(cx).to_string());
-    assert_eq!(typed, "on", "the keys are the prompt's again");
+    assert_eq!(typed(cx), "on", "the keys are the prompt's again");
+    cx.update(|window, cx| last.focus(window, cx));
+    settle(cx);
+    cx.update(|window, cx| composer.update(cx, |c, cx| c.unstage(id, window, cx)));
+    settle(cx);
+    cx.simulate_input("e");
+    assert_eq!(typed(cx), "one");
 }

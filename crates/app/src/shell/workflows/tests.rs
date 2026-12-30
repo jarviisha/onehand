@@ -286,6 +286,22 @@ fn a_steps_row_keeps_the_keys_until_it_goes(cx: &mut TestAppContext) {
         settle(cx);
         assert!(cx.update(|window, _| row.is_focused(window)));
     }
+    // On another step's row, they go with the step the arrows open.
+    cx.update(|window, cx| {
+        page.update(cx, |page, cx| {
+            page.edit_workflow_draft(window, cx, |draft, window, cx| {
+                draft.add_step(crate::workflows_page::draft::Kind::Agent, window, cx);
+                draft.open_step = Some(0);
+            })
+        })
+    });
+    settle(cx);
+    cx.update(|window, cx| row.focus(window, cx));
+    cx.dispatch_action(crate::workflows_page::WorkflowStepDown);
+    settle(cx);
+    let next = cx.update(|_, cx| page.read(cx).step_keys(1).expect("a second step"));
+    assert!(cx.update(|window, _| next.is_focused(window)));
+    cx.update(|window, cx| row.focus(window, cx));
     cx.update(|window, cx| {
         page.update(cx, |page, cx| {
             page.edit_workflow_draft(window, cx, |draft, _, _| draft.remove_step(0))

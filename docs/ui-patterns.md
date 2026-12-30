@@ -462,7 +462,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 - When: a list row is drawn.
 - Then: the builder of its role: `named_row` (opened from its words), `lead_row` (pressed
   whole), `fold_row` (opens what is under it), `pick_row` (picked by its list's keys),
-  `tree_row`, `nav_row` (Settings' pages); `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)), hovered and chosen by [`T-22`](../DESIGN.md#t-22-hover-is-a-fill-a-neutral-step-from-the-surface-under-it) and [`T-23`](../DESIGN.md#t-23-the-chosen-item-stands-on-the-selected-grey). On a region's bare surface
+  `tree_row`, `nav_row` (a page or an act); `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)), hovered and chosen by [`T-22`](../DESIGN.md#t-22-hover-is-a-fill-a-neutral-step-from-the-surface-under-it) and [`T-23`](../DESIGN.md#t-23-the-chosen-item-stands-on-the-selected-grey). On a region's bare surface
   its fills stay off the region's edges: by `tokens::ROW_GUTTER` in a dock's tree, the list's
   padding in another dock list, the inset on a list page.
 - Unless: rows in a box, by [`K-25`](#k-25-rows-in-a-box-are-parted-by-hairlines). The few

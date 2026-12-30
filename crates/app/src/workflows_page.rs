@@ -13,7 +13,7 @@
 
 mod actions;
 mod board;
-mod draft;
+pub(crate) mod draft;
 mod editor;
 mod form;
 mod grid;
