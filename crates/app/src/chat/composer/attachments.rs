@@ -153,7 +153,12 @@ impl Composer {
         .detach();
     }
 
-    fn unstage(&mut self, id: AttachmentId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn unstage(
+        &mut self,
+        id: AttachmentId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Keys on a plate that goes are given to the field, or nothing on
         // screen would hold them.
         let held = (self.plate_focus.iter())
@@ -228,8 +233,24 @@ impl Composer {
         // tray that has just been cut.
         let remeasure = {
             let scroll = scroll.clone();
+            let plates: Vec<_> = (self.attachments.iter().take(MAX_TRAY_CHIPS))
+                .filter_map(|a| self.plate_focus.iter().find(|(id, _)| *id == a.id))
+                .map(|(_, focus)| focus.clone())
+                .collect();
             gpui::canvas(
                 move |_, window, cx| {
+                    // The plate the keys reach is brought into the row's view.
+                    let at = (plates.iter()).position(|f| f.contains_focused(window, cx));
+                    if let Some(at) = at.filter(|_| window.last_input_was_keyboard())
+                        && let Some(plate) = scroll.bounds_for_item(at)
+                        && let (plate, view) = (plate + scroll.offset(), scroll.bounds())
+                        && plate.size.width <= view.size.width
+                        && (plate.left().round() < view.left().round()
+                            || plate.right().round() > view.right().round())
+                    {
+                        scroll.scroll_to_item(at);
+                        window.defer(cx, |window, _| window.refresh());
+                    }
                     if (scroll.max_offset().x > gpui::px(0.)) != overflowed {
                         // After this frame: a refresh asked for mid-draw is
                         // dropped.

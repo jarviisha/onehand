@@ -11,7 +11,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AnyView, App, Div, ElementId, FocusHandle, Hsla, InteractiveElement, Interactivity,
     IntoElement, ParentElement, RenderOnce, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, div,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 /// Where the keyboard reaches a row, said by every row there is: one that can
@@ -251,25 +251,60 @@ impl InteractiveElement for RowFrame {
     }
 }
 
+/// How wide the edge of a card and of a plate is.
+const EDGE_W: gpui::Pixels = px(1.);
+
 /// Whether the keyboard, and not a press, holds `focus`.
 pub(crate) fn keyed(focus: Option<&FocusHandle>, window: &Window) -> bool {
     focus.is_some_and(|f| f.is_focused(window) && window.last_input_was_keyboard())
 }
 
 /// The ring on the row the keyboard is on: laid over its edge, last, so it
-/// takes no room and nothing the row holds covers it. A card and a plate
-/// pressed whole are ringed by it too, each at its own `corner`.
+/// takes no room and nothing the row holds covers it.
 pub(crate) fn ring(corner: gpui::Pixels, cx: &App) -> Div {
+    ring_at(px(0.), corner, cx)
+}
+
+/// [`ring`] for a box with an edge of its own: it stands on that edge, which
+/// would else show beside it.
+pub(crate) fn ring_on_edge(corner: gpui::Pixels, cx: &App) -> Div {
+    ring_at(-EDGE_W, corner, cx)
+}
+
+fn ring_at(inset: gpui::Pixels, corner: gpui::Pixels, cx: &App) -> Div {
     let p = cx.palette();
     div()
         .when(cfg!(any(test, feature = "test-support")), |ring| {
             ring.debug_selector(|| "row-ring".into())
         })
         .absolute()
-        .inset_0()
+        .inset(inset)
         .rounded(corner)
         .border_1()
         .border_color(p.ring)
+}
+
+/// What a row's state gives it, over what it inherits.
+#[derive(Debug, PartialEq)]
+struct Look {
+    fill: Option<Hsla>,
+    hovered: Option<Hsla>,
+    ink: Option<Hsla>,
+}
+
+/// The look of a row `chosen`, `live` where a press on it does something and
+/// `refusing` where it says why not.
+fn look(chosen: bool, live: bool, refusing: bool, on_window: bool, cx: &App) -> Look {
+    Look {
+        fill: chosen.then(|| chosen_fill(cx)),
+        // A chosen row keeps its fill under the pointer.
+        hovered: (live && !chosen).then(|| row_fills(false, on_window, cx).1),
+        ink: match (refusing, chosen) {
+            (true, _) => Some(crate::row_muted(chosen, cx)),
+            (false, true) => Some(chosen_ink(cx)),
+            (false, false) => None,
+        },
+    }
 }
 
 impl RenderOnce for RowFrame {
@@ -284,7 +319,8 @@ impl RenderOnce for RowFrame {
         );
         let chosen = self.chosen.unwrap_or(false);
         let live = self.press.is_some() && self.refused.is_none();
-        let (_, hovered) = row_fills(false, self.on_window, cx);
+        let pressed = self.press.is_some();
+        let look = look(chosen, live, self.refused.is_some(), self.on_window, cx);
         let ringed = self.here || keyed(self.focus.as_ref(), window);
         let keys_only = self.keys_only;
         let inset = |depth: usize| {
@@ -305,7 +341,7 @@ impl RenderOnce for RowFrame {
                 .w_full()
                 .h_flex()
                 .items_center()
-                .gap_2()
+                .gap_3()
                 .min_h(crate::STEP_LINE_H),
             Shape::Lines => base.w_full().v_flex().gap_0p5().py_1p5(),
             Shape::Close => base.w_full().v_flex().py_1(),
@@ -325,36 +361,34 @@ impl RenderOnce for RowFrame {
                 .pl(inset(depth))
                 .pr(inset(0)),
         };
-        base.when(chosen, |row| {
-            row.bg(chosen_fill(cx)).text_color(chosen_ink(cx))
-        })
-        .when(live, |row| row.cursor_pointer())
-        .when(live && !chosen, |row| row.hover(move |row| row.bg(hovered)))
-        .when(self.refused.is_some(), |row| {
-            row.text_color(crate::row_muted(chosen, cx))
-        })
-        .when_some(self.focus, |row, focus| row.track_focus(&focus))
-        .when_some(self.name, |row, name| {
-            row.aria_label(name).role(match self.chosen {
-                Some(_) => gpui::Role::ListBoxOption,
-                None => gpui::Role::Button,
+        base.when_some(look.fill, |row, fill| row.bg(fill))
+            .when_some(look.ink, |row, ink| row.text_color(ink))
+            .when(live, |row| row.cursor_pointer())
+            .when_some(look.hovered, |row, fill| row.hover(move |row| row.bg(fill)))
+            .when_some(self.focus, |row, focus| row.track_focus(&focus))
+            .when_some(self.name, |row, name| {
+                row.aria_label(name)
+                    .map(|row| match (self.chosen, pressed) {
+                        (Some(_), _) => row.role(gpui::Role::ListBoxOption),
+                        (None, true) => row.role(gpui::Role::Button),
+                        (None, false) => row,
+                    })
             })
-        })
-        .when_some(self.chosen, |row, chosen| row.aria_selected(chosen))
-        .map(|row| match (self.refused, self.tooltip) {
-            (Some(why), _) => row.tooltip(crate::wrapping_tip(why)),
-            (None, Some(tip)) => row.tooltip(tip),
-            (None, None) => row,
-        })
-        .when_some(self.press.filter(|_| live), |row, press| {
-            row.on_click(move |event, window, cx| {
-                if event.is_keyboard() || !keys_only {
-                    press(event, window, cx)
-                }
+            .when_some(self.chosen, |row, chosen| row.aria_selected(chosen))
+            .map(|row| match (self.refused, self.tooltip) {
+                (Some(why), _) => row.tooltip(crate::wrapping_tip(why)),
+                (None, Some(tip)) => row.tooltip(tip),
+                (None, None) => row,
             })
-        })
-        .children(self.children)
-        .children(ringed.then(|| ring(cx.palette().radius, cx)))
+            .when_some(self.press.filter(|_| live), |row, press| {
+                row.on_click(move |event, window, cx| {
+                    if event.is_keyboard() || !keys_only {
+                        press(event, window, cx)
+                    }
+                })
+            })
+            .children(self.children)
+            .children(ringed.then(|| ring(cx.palette().radius, cx)))
     }
 }
 

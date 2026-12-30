@@ -297,9 +297,11 @@ impl WorkflowsPage {
             let was = draft.open_step;
             edit(draft);
             let now = draft.open_step;
-            if now != was {
+            let on_row = (draft.steps.iter()).any(|step| step.focus.is_focused(window));
+            if now != was && !on_row {
                 // A field of the step that was open may hold the keyboard,
-                // and it leaves the frame with its step.
+                // and it leaves the frame with its step. A step's row stays,
+                // and keeps the keys that opened it.
                 self.hold_focus(window, cx);
             }
         }

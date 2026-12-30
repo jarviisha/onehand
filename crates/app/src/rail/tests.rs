@@ -1049,6 +1049,17 @@ fn tab_walks_the_page_rows_then_the_list(cx: &mut gpui::TestAppContext) {
         });
         assert!(on, "Tab reaches way {i} to add a project");
     }
+    // The list's own keys change nothing its cursor is not drawn for.
+    let cursor = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| shell.read(cx).rail_state().cursor.clone())
+    };
+    let before = cursor(cx);
+    for _ in 0..2 {
+        cx.dispatch_action(super::RailFold);
+        cx.dispatch_action(super::RailUp);
+        draw(cx);
+    }
+    assert!(cursor(cx) == before);
     cx.simulate_keystrokes("enter");
     cx.simulate_event(gpui::KeyUpEvent {
         keystroke: gpui::Keystroke::parse("enter").expect("a key"),

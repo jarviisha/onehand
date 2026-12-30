@@ -210,8 +210,8 @@ pub struct PressCard {
     children: Vec<AnyElement>,
 }
 
-/// A card pressed whole, keyed `id` and a tab stop on `focus`, as tall as the
-/// column round it. It takes no fill: the pointer raises its edge and the
+/// A card pressed whole, keyed `id` and a tab stop on `focus`, sharing the
+/// row it stands in and as tall as it. It takes no fill: the pointer raises its edge and the
 /// keyboard rings it. Without a press it is a [`card_box`].
 pub fn press_card(id: impl Into<ElementId>, focus: Option<&FocusHandle>) -> PressCard {
     PressCard {
@@ -259,6 +259,7 @@ impl RenderOnce for PressCard {
             .v_flex()
             .flex_1()
             .min_w_0()
+            .min_h_full()
             .gap_2()
             .p_3()
             .rounded(corner)
@@ -271,7 +272,7 @@ impl RenderOnce for PressCard {
                     .on_click(move |event, window, cx| press(event, window, cx))
             })
             .children(self.children)
-            .children(ringed.then(|| crate::row_frame::ring(corner, cx)))
+            .children(ringed.then(|| crate::row_frame::ring_on_edge(corner, cx)))
     }
 }
 

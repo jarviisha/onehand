@@ -1,7 +1,7 @@
 use super::Shell;
 use crate::shell::rig::{self, strain};
 use crate::state::Shared;
-use gpui::{Entity, TestAppContext, VisualTestContext, px};
+use gpui::{Entity, Focusable as _, TestAppContext, VisualTestContext, px};
 use onehand_core::base::{Base, StartFrom};
 use onehand_core::project::{Project, ProjectId, Worktree};
 use std::path::{Path, PathBuf};
@@ -251,4 +251,47 @@ fn a_branch_name_longer_than_the_launcher_stays_inside_it(cx: &mut TestAppContex
             assert!(field.right() <= width, "the field in the window");
         }
     }
+}
+
+/// A step's row keeps the keys it is opened and closed by, and gives them to
+/// the page, not to the conversation behind it, when it goes.
+#[gpui::test]
+fn a_steps_row_keeps_the_keys_until_it_goes(cx: &mut TestAppContext) {
+    use crate::shell::rig::{folder, shell};
+    let dir = folder("step-keys");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    strain::width(cx, strain::WIDE);
+    let page = cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.show_workflows(window, cx);
+            shell.workflows_page.clone()
+        })
+    });
+    let settle = |cx: &mut gpui::VisualTestContext| {
+        for _ in 0..3 {
+            cx.run_until_parked();
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    cx.update(|window, cx| page.update(cx, |page, cx| page.new_workflow(window, cx)));
+    settle(cx);
+    let row = cx.update(|_, cx| page.read(cx).step_keys(0).expect("a step"));
+    cx.update(|window, cx| row.focus(window, cx));
+    settle(cx);
+    for _ in 0..2 {
+        cx.simulate_keystrokes("enter");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").expect("a key"),
+        });
+        settle(cx);
+        assert!(cx.update(|window, _| row.is_focused(window)));
+    }
+    cx.update(|window, cx| {
+        page.update(cx, |page, cx| {
+            page.edit_workflow_draft(window, cx, |draft, _, _| draft.remove_step(0))
+        })
+    });
+    settle(cx);
+    assert!(cx.update(|window, cx| page.focus_handle(cx).is_focused(window)));
+    let _ = std::fs::remove_dir_all(dir);
 }

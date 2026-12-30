@@ -5,6 +5,7 @@ use super::{
     ToggleTerminal, ToggleWorkbench, ToggleWorkbenchVisibility, ZoomIn, ZoomOut, ZoomReset,
 };
 use super::{FocusedPanel, SelectSession, Shell, ZoomStep};
+use crate::chat::pane::PageKind;
 use crate::state::Shared;
 use crate::workbench::{EDITOR_MODE, MARKDOWN_MODE};
 use gpui::{
@@ -453,14 +454,18 @@ impl Shell {
     /// The keyboard left the frame. Once the shell's dialogs are all gone it
     /// goes back to what held it when the first one opened; and when that is
     /// gone too, or not drawn (which loses the keyboard once more and lands
-    /// here again with nothing remembered), to the conversation, which every
-    /// page and session keeps on screen.
+    /// here again with nothing remembered), to the Workflows page where that
+    /// shows, whose keys are its own, a step's row or its editor having gone;
+    /// else to the conversation, which every page and session keeps on screen.
     pub(super) fn focus_lost(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialog_up() {
             return;
         }
         match self.dialog_return.take().and_then(|back| back.upgrade()) {
             Some(focus) => focus.focus(window, cx),
+            None if self.chat.read(cx).shown_page() == Some(PageKind::Workflows) => {
+                gpui::Focusable::focus_handle(self.workflows_page.read(cx), cx).focus(window, cx)
+            }
             None => self
                 .chat
                 .update(cx, |pane, cx| pane.catch_focus(window, cx)),

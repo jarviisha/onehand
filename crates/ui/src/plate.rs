@@ -135,7 +135,6 @@ impl RenderOnce for Plate {
             .flex_none()
             .w(THUMB_W)
             .h(THUMB_H)
-            .overflow_hidden()
             .rounded(corner)
             .border_1()
             .border_color(match self.fault {
@@ -155,13 +154,21 @@ impl RenderOnce for Plate {
                     .hover(move |plate| plate.border_color(muted))
                     .on_click(move |event, window, cx| press(event, window, cx))
             })
-            .child(face)
-            .child(caption)
+            // What it shows is cut to its corner; the ring over its edge is not.
+            .child(
+                div()
+                    .size_full()
+                    .relative()
+                    .overflow_hidden()
+                    .rounded(corner)
+                    .child(face)
+                    .child(caption),
+            )
             .children(
                 (self.corner)
                     .map(|control| div().absolute().top_0().right_0().p_0p5().child(control)),
             )
-            .children(ringed.then(|| crate::row_frame::ring(corner, cx)))
+            .children(ringed.then(|| crate::row_frame::ring_on_edge(corner, cx)))
     }
 }
 

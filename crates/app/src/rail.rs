@@ -342,24 +342,34 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                 .track_focus(&state.focus)
                 .key_context("Rail")
                 .on_action(cx.listener(|shell: &mut Shell, _: &RailOpen, window, cx| {
-                    // Enter on a way to add a project presses that row.
-                    if (shell.rail_state().add_focus.iter()).any(|f| f.is_focused(window)) {
-                        return cx.propagate();
+                    match shell.rail_on_add(window) {
+                        // Enter there presses that row.
+                        true => cx.propagate(),
+                        false => shell.rail_open_cursor(window, cx),
                     }
-                    shell.rail_open_cursor(window, cx);
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailUp, _, cx| {
-                    shell.rail_move(false, cx);
+                .on_action(cx.listener(|shell: &mut Shell, _: &RailUp, window, cx| {
+                    if !shell.rail_on_add(window) {
+                        shell.rail_move(false, cx);
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailDown, _, cx| {
-                    shell.rail_move(true, cx);
+                .on_action(cx.listener(|shell: &mut Shell, _: &RailDown, window, cx| {
+                    if !shell.rail_on_add(window) {
+                        shell.rail_move(true, cx);
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailFold, _, cx| {
-                    shell.rail_fold_cursor(true, cx);
+                .on_action(cx.listener(|shell: &mut Shell, _: &RailFold, window, cx| {
+                    if !shell.rail_on_add(window) {
+                        shell.rail_fold_cursor(true, cx);
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailUnfold, _, cx| {
-                    shell.rail_fold_cursor(false, cx);
-                }))
+                .on_action(
+                    cx.listener(|shell: &mut Shell, _: &RailUnfold, window, cx| {
+                        if !shell.rail_on_add(window) {
+                            shell.rail_fold_cursor(false, cx);
+                        }
+                    }),
+                )
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
@@ -563,6 +573,12 @@ impl Shell {
                 | Row::AddHostProject => None,
             })
             .collect()
+    }
+
+    /// Whether the keyboard is on a way to add a project, where the list's
+    /// cursor is not drawn, so no key moves or folds it.
+    fn rail_on_add(&self, window: &Window) -> bool {
+        (self.rail_state().add_focus.iter()).any(|focus| focus.is_focused(window))
     }
 
     fn rail_open_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -244,19 +244,13 @@ fn card(
                     .when(acts.delete, |foot| foot.child(actions_slot(more))),
             ),
     };
-    let card = onehand_ui::press_card(("workflow-card", i), focus)
+    onehand_ui::press_card(("workflow-card", i), focus)
         .when_some(key, |card, key| {
             card.on_click(click(handle, move |page, window, cx| {
                 page.pick(key.clone(), window, cx)
             }))
         })
-        .child(body);
-    // As tall as the tallest of its row.
-    div()
-        .flex_1()
-        .min_h_full()
-        .v_flex()
-        .child(card)
+        .child(body)
         .into_any_element()
 }
 

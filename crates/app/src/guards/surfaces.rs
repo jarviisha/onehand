@@ -41,9 +41,9 @@ const BOX_CORNERS: &[(&str, &str)] = &[
 /// The names `source` uses that only the UI crate may, as a kind each.
 fn by_hand(name: &str) -> Option<&'static str> {
     match name {
-        "cursor_pointer" => Some("the pointer"),
+        "cursor_pointer" | "PointingHand" => Some("the pointer"),
         "list_hover" | "window_hover" => Some("a hover's fill"),
-        "radius_lg" => Some("a box's corner"),
+        "radius_lg" | "rounded_lg" => Some("a box's corner"),
         _ if name == "shadow" || name.starts_with("shadow_") => Some("a lift"),
         _ => None,
     }
@@ -58,7 +58,9 @@ fn each_kind_of_surface_is_told_by_its_name() {
 }
 
 /// A style reached through a variable, a helper or a macro of another crate
-/// is not seen, nor is a box drawn with a hairline and the small corner.
+/// is not seen, nor are a box of a hairline and the small corner, a hover
+/// filled from `row_parts::fills` or with another grey, a ring drawn by hand,
+/// or a second box in a listed file.
 #[test]
 fn a_row_or_a_box_is_drawn_by_the_ui_crate() {
     let mut used = std::collections::BTreeSet::new();

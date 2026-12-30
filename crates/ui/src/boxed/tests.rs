@@ -96,7 +96,7 @@ fn a_card_rings_for_the_keys_and_moves_nothing(cx: &mut TestAppContext) {
             });
             cx.run_until_parked();
         }
-        assert!(cx.debug_bounds("row-ring").is_some());
+        assert_eq!(at(cx, "row-ring"), rest.0, "it stands on the edge");
         assert_eq!((at(cx, "card"), at(cx, "card-words")), rest);
         assert_eq!(cx.update(|_, cx| view.read(cx).pressed.get()), 3);
     }

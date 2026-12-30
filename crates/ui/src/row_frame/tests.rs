@@ -1,7 +1,7 @@
 //! A row's states: what answers and what does not, the ring over any fill
 //! without moving a word, and every builder's words starting on one edge.
 
-use super::{RowKeys, row_frame};
+use super::{RowKeys, look, row_frame};
 use crate::{Layout as _, Refuses as _, fold_row, lead_row, named_row, pick_row};
 use gpui::{
     Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
@@ -179,4 +179,105 @@ fn a_press_the_keys_cannot_reach_is_refused(cx: &mut TestAppContext) {
     cx.update(crate::init);
     cx.add_window_view(|_, _| Unreached);
     cx.run_until_parked();
+}
+
+/// Every state is told from the others in both palettes: only a row that
+/// answers a press lights up, and a chosen one keeps its fill.
+#[gpui::test]
+fn each_state_has_its_look(cx: &mut TestAppContext) {
+    use crate::{Mode, Paint as _, chosen_fill, chosen_ink, row_muted, set_mode};
+    cx.update(|cx| {
+        crate::init(cx);
+        for mode in [Mode::Dark, Mode::Light] {
+            set_mode(mode, None, cx);
+            let p = cx.palette();
+            let (rest, still) = (
+                look(false, true, false, false, cx),
+                look(false, false, false, false, cx),
+            );
+            assert_eq!(
+                (rest.fill, rest.hovered, rest.ink),
+                (None, Some(p.list_hover), None)
+            );
+            assert_eq!((still.fill, still.hovered, still.ink), (None, None, None));
+            assert_eq!(
+                look(false, true, false, true, cx).hovered,
+                Some(p.window_hover)
+            );
+            let chosen = look(true, true, false, false, cx);
+            assert_eq!(chosen.fill, Some(chosen_fill(cx)));
+            assert_eq!((chosen.hovered, chosen.ink), (None, Some(chosen_ink(cx))));
+            for chosen in [false, true] {
+                let refusing = look(chosen, false, true, false, cx);
+                assert_eq!(refusing.hovered, None, "{mode:?}");
+                assert_eq!(refusing.ink, Some(row_muted(chosen, cx)));
+                assert_eq!(refusing.fill.is_some(), chosen);
+            }
+            assert_ne!(Some(chosen_fill(cx)), rest.hovered, "{mode:?}");
+        }
+    });
+}
+
+struct Held;
+
+impl Render for Held {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// Two rows: the first carries its number, the second takes `1` alone.
+struct Drags {
+    carried: u8,
+    dropped: Rc<Cell<usize>>,
+}
+
+impl Render for Drags {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use gpui::AppContext as _;
+        let dropped = self.dropped.clone();
+        div()
+            .w(rems(20.))
+            .v_flex()
+            .child(
+                row_frame("from", RowKeys::List { here: false })
+                    .debug_selector(|| "from".into())
+                    .on_click(|_, _, _| {})
+                    .drags(self.carried, |_, _, _, cx| cx.new(|_| Held))
+                    .child(words("from-title")),
+            )
+            .child(
+                row_frame("to", RowKeys::Still)
+                    .debug_selector(|| "to".into())
+                    .takes(
+                        |held: &u8| *held == 1,
+                        move |_, _, _| dropped.set(dropped.get() + 1),
+                    )
+                    .child(words("to-title")),
+            )
+    }
+}
+
+/// A row dragged is let go on the one that takes it, and on no other.
+#[gpui::test]
+fn a_row_is_carried_to_the_one_that_takes_it(cx: &mut TestAppContext) {
+    cx.update(crate::init);
+    for (carried, lands) in [(1, 1), (2, 0)] {
+        let dropped = Rc::new(Cell::new(0));
+        let seen = dropped.clone();
+        let (_, cx) = cx.add_window_view(move |_, _| Drags { carried, dropped });
+        cx.run_until_parked();
+        let (from, to) = (at(cx, "from").center(), at(cx, "to").center());
+        let none = gpui::Modifiers::none();
+        cx.simulate_mouse_down(from, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_move(
+            from + gpui::point(px(8.), px(0.)),
+            gpui::MouseButton::Left,
+            none,
+        );
+        cx.simulate_mouse_move(to, gpui::MouseButton::Left, none);
+        cx.simulate_mouse_up(to, gpui::MouseButton::Left, none);
+        cx.run_until_parked();
+        assert_eq!(seen.get(), lands, "carrying {carried}");
+    }
 }

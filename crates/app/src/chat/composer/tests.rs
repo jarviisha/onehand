@@ -315,3 +315,67 @@ fn the_permissions_list_stays_inside_the_window(cx: &mut gpui::TestAppContext) {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The tray alone, narrower than the files staged on it.
+struct Tray(gpui::Entity<super::Composer>);
+
+impl gpui::Render for Tray {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{ParentElement as _, Styled as _};
+        let (tray, field) = self.0.update(cx, |composer, cx| {
+            (composer.tray(cx), composer.state.clone())
+        });
+        gpui::div()
+            .w(gpui::px(300.))
+            .children(tray)
+            .child(onehand_ui::text_area(&field, cx))
+    }
+}
+
+/// The plate the keys reach comes into view, and one taken off while it holds
+/// them gives them to the field.
+#[gpui::test]
+fn a_staged_file_the_keys_reach_is_seen_and_never_keeps_them(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext as _;
+    let dir = crate::shell::rig::folder("tray-keys");
+    cx.update(onehand_ui::init);
+    let (tray, cx) =
+        cx.add_window_view(|window, cx| Tray(cx.new(|cx| super::Composer::new(window, cx))));
+    let composer = tray.read_with(cx, |tray, _| tray.0.clone());
+    composer.update(cx, |composer, cx| {
+        for i in 0..8 {
+            let path = dir.join(format!("{i}.txt"));
+            std::fs::write(&path, "words").unwrap();
+            composer.stage_picked(path, cx);
+        }
+    });
+    let settle = |cx: &mut gpui::VisualTestContext| {
+        for _ in 0..3 {
+            cx.run_until_parked();
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    settle(cx);
+    assert_eq!(
+        composer.read_with(cx, |c, _| c.tray_scroll.offset().x),
+        gpui::px(0.)
+    );
+    let (id, last) = composer.read_with(cx, |c, _| c.plate_focus[7].clone());
+    cx.simulate_keystrokes("shift");
+    cx.update(|window, cx| last.focus(window, cx));
+    settle(cx);
+    let seen = composer.read_with(cx, |c, _| {
+        let plate = c.tray_scroll.bounds_for_item(7).expect("drawn") + c.tray_scroll.offset();
+        plate.right() <= c.tray_scroll.bounds().right() + gpui::px(1.)
+    });
+    assert!(seen, "the row moves to the plate");
+    cx.update(|window, cx| composer.update(cx, |c, cx| c.unstage(id, window, cx)));
+    settle(cx);
+    cx.simulate_input("on");
+    let typed = cx.update(|_, cx| composer.read(cx).state.value(cx).to_string());
+    assert_eq!(typed, "on", "the keys are the prompt's again");
+}
