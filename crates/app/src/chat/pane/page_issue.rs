@@ -7,7 +7,7 @@ use super::{Carried, ChatPane, ChatPaneEvent, FromIssue, StartIn};
 use crate::controls::{Quiet as _, Short as _};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    SharedString, Styled as _, Window, div,
 };
 use onehand_core::issues::LocalIssue;
 use onehand_core::issues::prompt::{Place, branch_for, work_prompt};
@@ -145,19 +145,15 @@ impl ChatPane {
                 .w_full()
                 .child(
                     div()
-                        .id("page-issue-words")
                         .debug_selector(|| "page-issue-words".into())
                         .min_w_0()
                         .flex_shrink_1()
-                        .tooltip(onehand_ui::lines_tip(vec![
-                            title.into(),
-                            "Show the issue".into(),
-                        ]))
                         .child(
                             crate::controls::action("page-issue-show")
                                 .link()
                                 .gives_way()
                                 .label(words)
+                                .tooltip(format!("{title}: Show the issue"))
                                 .on_click(cx.listener(move |_: &mut Self, _, _, cx| {
                                     let root = show_at.clone();
                                     cx.emit(ChatPaneEvent::ShowIssue { root, number });

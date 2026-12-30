@@ -653,7 +653,7 @@ fn settings(
         Halves::Nav => div().size_full().child(settings_nav(nav, true, cx)),
         Halves::Page => {
             let (view, back_to) = (view.clone(), focus.clone());
-            let back = onehand_ui::back_link("settings-back", "Settings", cx).on_click(
+            let back = onehand_ui::back_link("settings-back", "Settings").on_click(
                 move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                     view.update(cx, |view, cx| {
                         view.page_alone = false;

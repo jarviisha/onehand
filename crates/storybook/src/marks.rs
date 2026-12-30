@@ -111,7 +111,7 @@ fn small(window: &Window, cx: &App) -> Vec<AnyElement> {
                         div()
                             .w(crate::roles::TIGHT_W)
                             .h_flex()
-                            .child(badge("A longer answer", BadgeTone::Neutral).gives_way())
+                            .child(badge("A longer answer", BadgeTone::Neutral).gives_way("longer"))
                             .into_any_element(),
                     ),
                 ])

@@ -132,7 +132,7 @@ pub(super) fn editor(
             .child(step_column()),
         EditorLayout::OneAtATime => match draft.open_step {
             Some(_) => {
-                let back = back_link("workflow-steps-back", "Steps", cx)
+                let back = back_link("workflow-steps-back", "Steps")
                     .on_click(click(handle, |page, window, cx| page.escape(window, cx)));
                 div().v_flex().child(column(
                     "workflow-step",

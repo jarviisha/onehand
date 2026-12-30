@@ -656,9 +656,13 @@ pub(super) fn tool_label(kind: ToolKind) -> &'static str {
 /// What came of an exchange, in a neutral badge, cut short rather than pushing
 /// the row: a long answer is an unattended session's whole sentence.
 /// **Neutral even for a refusal**: nothing failed, somebody decided, and the
-/// struck words already say which way.
-pub(super) fn pill(label: impl Into<SharedString>) -> onehand_ui::Badge {
-    onehand_ui::badge(label, onehand_ui::BadgeTone::Neutral).gives_way()
+/// struck words already say which way. Cut, it says its words whole on a
+/// hover; `id` is its own in the transcript.
+pub(super) fn pill(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+) -> onehand_ui::Badge {
+    onehand_ui::badge(label, onehand_ui::BadgeTone::Neutral).gives_way(id)
 }
 
 #[cfg(test)]

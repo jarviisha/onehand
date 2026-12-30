@@ -18,6 +18,7 @@ mod choice;
 mod choice_mark;
 mod confirm;
 mod control_size;
+mod cut_words;
 mod diff;
 mod dock;
 mod field;
@@ -155,3 +156,4 @@ pub use tabs::{
 };
 pub use toggle::{Locked, Toggle, labelled_toggle, toggle};
 pub use tooltip::{Tip, lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};
+pub use whole::{FitRow, fit_row};

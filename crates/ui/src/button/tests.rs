@@ -177,6 +177,13 @@ mod looks {
         assert_eq!(Held::of(false, false, true), Some(Held::Highlighted));
     }
 
+    /// The way back starts its line alone, so it is no ghost.
+    #[test]
+    fn the_way_back_is_filled() {
+        let back = crate::back_link("back", "Issues");
+        assert_eq!(back.variant, Variant::Secondary);
+    }
+
     /// A link alone is underlined at rest.
     #[gpui::test]
     fn only_a_link_is_underlined(cx: &mut TestAppContext) {

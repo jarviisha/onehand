@@ -69,7 +69,7 @@ impl IssuesView {
                     .child(onehand_ui::split_panel().child(detail)),
             )
         } else if self.detail && self.has_detail(root, issues) {
-            let back = back_link("issues-back", "Issues", cx)
+            let back = back_link("issues-back", "Issues")
                 .tooltip_with_action("Back to the list", &IssuesClose, Some("Issues"))
                 .on_click(cx.listener(|view: &mut Self, _, _, cx| {
                     view.detail = false;

@@ -150,7 +150,7 @@ pub(crate) fn containers(handles: &Handles, cx: &App) -> AnyElement {
                 .p_2()
                 .child(meta_line("What a card holds under its title", cx)),
         );
-    let back = back_link("boxes-back", "Issues", cx);
+    let back = back_link("boxes-back", "Issues");
     let sections = [
         section(
             "list_box",

@@ -693,6 +693,7 @@ pub fn menu_below(
                 let menu = view::build(&build, window, cx);
                 slot.update(cx, |state, _| *state = Some(menu.clone()));
                 menu.read(cx).focus_handle().clone().focus(window, cx);
+                menu.update(cx, |menu, cx| menu.close_once_left(window, cx));
                 // Weak, both: the listener lives as long as the menu, which
                 // the slot holds, so a strong capture of the slot is a cycle
                 // that keeps a menu open on a trigger that has gone from the

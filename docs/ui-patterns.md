@@ -277,7 +277,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 - Unless: where a cut label would hide what a press grants (a pinned card's answers), the
   answers wrap whole onto a second line before a label is cut.
 - Checked by: tests `answers_give_way_last_first_and_whole_before_the_title_does`,
-  `answers_that_do_not_fit_wrap_whole`.
+  `answers_that_do_not_fit_wrap_whole`, `the_last_part_goes_first_and_none_is_cut`.
 
 #### L-08 The last item stands off its container's end
 

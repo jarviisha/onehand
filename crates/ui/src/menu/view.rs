@@ -312,6 +312,19 @@ impl MenuView {
         }
     }
 
+    /// Closing it once the keyboard goes to something else in the window: its
+    /// button may have left the frame, and a menu nobody sees must not come
+    /// back with it. Another window taking the keyboard closes nothing.
+    pub(crate) fn close_once_left(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = self.focus.clone();
+        cx.on_focus_out(&focus, window, |menu, _, window, cx| {
+            if window.is_window_active() && window.focused(cx).is_some() {
+                menu.dismiss(&Cancel, window, cx);
+            }
+        })
+        .detach();
+    }
+
     /// A press outside: inside the menu it hangs from, or with a submenu
     /// open (which hears it itself), nothing.
     fn pressed_out(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {

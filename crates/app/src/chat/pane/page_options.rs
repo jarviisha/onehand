@@ -11,6 +11,7 @@ use gpui::{
 };
 use onehand_core::acp::Role;
 use onehand_core::chat::Permissions;
+use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
@@ -18,73 +19,110 @@ use onehand_ui::ShortIcon as _;
 use std::path::Path;
 
 /// A group's choices as a chip draws them: its id, the label over its menu,
-/// each value with its label, and the one in force.
+/// each value with its label, the one in force, and which way it stands where
+/// it is a switch.
+#[derive(Clone)]
 struct Group {
     id: String,
     name: String,
     choices: Vec<(String, String)>,
     current: Option<String>,
+    switch: Option<onehand_core::acp::Switch>,
+}
+
+impl Group {
+    /// The words of the choice in force, else the group's own.
+    fn label(&self) -> String {
+        (self.current.as_ref())
+            .and_then(|value| self.choices.iter().find(|(v, _)| v == value))
+            .map_or_else(|| self.name.clone(), |(_, label)| label.clone())
+    }
+}
+
+/// Where a group's chip stands on the page's row, by how much it is needed
+/// there: the one standing last is the first left out.
+fn place(role: Role) -> usize {
+    match role {
+        Role::Model => 0,
+        Role::Effort => 1,
+        Role::Fast => 2,
+    }
 }
 
 impl ChatPane {
     /// The chips for `agent`'s offer on the page of `root`: one muted line
-    /// while nothing is known of it yet.
+    /// while nothing is known of it yet. Short of room they go one by one,
+    /// the least needed first, each whole or not at all; the first is down
+    /// to its mark before it goes, and its menu holds what the rest do.
     pub(super) fn page_options(
         &self,
         root: &Path,
         agent: &str,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    ) -> Option<onehand_ui::FitRow> {
+        let field = self.composer.read(cx).state.focus_handle(cx);
+        let row = onehand_ui::fit_row("page-options", field);
         let Some(facts) = crate::state::Shared::global(cx)
             .settings
             .facts_of(agent)
             .cloned()
         else {
-            // Never cut: the agent's row drops it whole where it does not
-            // fit beside the agent's own name.
-            return vec![
-                div()
-                    .debug_selector(|| "page-agent-default".into())
-                    .flex_none()
-                    .whitespace_nowrap()
-                    .text_xs()
-                    .text_color(cx.palette().muted_foreground)
-                    .child("Agent's default")
-                    .into_any_element(),
-            ];
+            return Some(
+                row.part(
+                    div()
+                        .debug_selector(|| "page-agent-default".into())
+                        .whitespace_nowrap()
+                        .text_xs()
+                        .text_color(cx.palette().muted_foreground)
+                        .child("Agent's default"),
+                ),
+            );
         };
         let picks = self.page_picks(root);
         let picked = |id: &str| picks.iter().find(|(g, _)| g == id).map(|(_, v)| v.clone());
-        let mut chips = Vec::new();
-        for option in &facts.options {
-            let current = picked(&option.id).or_else(|| option.current.clone());
-            match option.role() {
-                Some(Role::Fast) => {
-                    let forced = onehand_core::acp::ConfigOption {
-                        current: current.clone(),
-                        ..option.clone()
-                    };
-                    if let Some(switch) = forced.switch() {
-                        chips.push(self.fast_chip(root, &option.id, switch, cx));
-                    }
-                }
-                Some(Role::Model | Role::Effort) => {
-                    let group = Group {
-                        id: option.id.clone(),
-                        name: option.name.clone(),
-                        choices: option
-                            .choices
-                            .iter()
-                            .map(|c| (c.value.clone(), c.name.clone()))
-                            .collect(),
-                        current,
-                    };
-                    chips.push(self.group_chip(root, group, cx));
-                }
-                None => {}
-            }
+        let mut offered: Vec<(usize, Group)> = (facts.options.iter())
+            .filter_map(|option| {
+                let role = option.role()?;
+                let current = picked(&option.id).or_else(|| option.current.clone());
+                let switch = match role {
+                    Role::Fast => Some(
+                        onehand_core::acp::ConfigOption {
+                            current: current.clone(),
+                            ..option.clone()
+                        }
+                        .switch()?,
+                    ),
+                    Role::Model | Role::Effort => None,
+                };
+                let group = Group {
+                    id: option.id.clone(),
+                    name: option.name.clone(),
+                    choices: (option.choices.iter())
+                        .map(|c| (c.value.clone(), c.name.clone()))
+                        .collect(),
+                    current,
+                    switch,
+                };
+                Some((place(role), group))
+            })
+            .collect();
+        offered.sort_by_key(|(place, _)| *place);
+        let groups: Vec<Group> = offered.into_iter().map(|(_, group)| group).collect();
+        if groups.is_empty() {
+            return None;
         }
-        chips
+        let row = groups
+            .iter()
+            .enumerate()
+            .fold(row, |row, (i, group)| match (&group.switch, i) {
+                (Some(switch), _) => row.part(self.fast_chip(root, &group.id, switch.clone(), cx)),
+                (None, 0) => row.part_or(
+                    self.group_chip(root, group, groups.clone(), cx),
+                    self.group_mark(root, group, groups.clone(), cx),
+                ),
+                (None, _) => row.part(self.group_chip(root, group, vec![group.clone()], cx)),
+            });
+        Some(row)
     }
 
     /// What the chips for `agent` on `root`'s page show, as picks: each
@@ -121,47 +159,40 @@ impl ChatPane {
         shown
     }
 
-    /// A picker over one group's choices.
-    fn group_chip(&self, root: &Path, group: Group, cx: &mut Context<Self>) -> AnyElement {
-        let label = group
-            .current
-            .as_ref()
-            .and_then(|value| group.choices.iter().find(|(v, _)| v == value))
-            .map_or_else(|| group.name.clone(), |(_, label)| label.clone());
-        let pane = cx.entity().downgrade();
-        let at = root.to_path_buf();
-        let id = SharedString::from(format!("page-group-{}", group.id));
-        let trigger = SharedString::from(format!("page-group-{}-trigger", group.id));
-        super::page_draft::page_menu(
-            id,
-            onehand_ui::picker(
-                trigger,
-                label.clone(),
-                false,
-                onehand_ui::ControlSize::Short,
-                cx,
-            ),
-            label,
-            true,
-            move |mut menu, _, _| {
-                menu = menu.item(crate::controls::menu_label(group.name.clone()));
-                for (value, label) in &group.choices {
-                    let (pane, at, gid, value) =
-                        (pane.clone(), at.clone(), group.id.clone(), value.clone());
-                    menu = menu.item(
-                        crate::controls::menu_item(label.clone())
-                            .checked(group.current.as_ref() == Some(&value))
-                            .on_click(move |_, _, cx: &mut App| {
-                                let _ = pane.update(cx, |pane: &mut Self, cx| {
-                                    pane.pick_on_page(&at, &gid, value.clone(), cx);
-                                });
-                            }),
-                    );
-                }
-                menu
-            },
-        )
-        .into_any_element()
+    /// A picker naming `group`'s choice in force, over the choices of `offers`.
+    fn group_chip(
+        &self,
+        root: &Path,
+        group: &Group,
+        offers: Vec<Group>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = format!("page-group-{}", group.id);
+        let trigger = onehand_ui::picker(
+            SharedString::from(format!("{id}-trigger")),
+            group.label(),
+            false,
+            onehand_ui::ControlSize::Short,
+            cx,
+        );
+        offers_menu(id, trigger, root, offers, cx)
+    }
+
+    /// [`Self::group_chip`] as its mark alone, where its words do not fit.
+    fn group_mark(
+        &self,
+        root: &Path,
+        group: &Group,
+        offers: Vec<Group>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = format!("page-group-{}-mark", group.id);
+        let trigger = crate::controls::action(SharedString::from(format!("{id}-trigger")))
+            .quiet_icon(false, cx)
+            .short_icon()
+            .icon(onehand_ui::Icon::Settings2)
+            .named(format!("{}: {}", group.name, group.label()));
+        offers_menu(id, trigger, root, offers, cx)
     }
 
     /// The fast switch: its bolt, lit while on, a press flipping it.
@@ -178,6 +209,7 @@ impl ChatPane {
             .quiet(cx)
             .icon(crate::chat::composer::bolt(switch.on, cx))
             .tooltip("Fast")
+            .debug_selector(|| "page-fast".into())
             .on_click(move |_, _, cx: &mut App| {
                 let _ = pane.update(cx, |pane: &mut Self, cx| {
                     pane.pick_on_page(&at, &gid, switch.flip_to.clone(), cx);
@@ -185,6 +217,43 @@ impl ChatPane {
             })
             .into_any_element()
     }
+}
+
+/// `trigger` opening the choices of `offers`, each group under its name, a
+/// press setting that one on `root`'s page.
+fn offers_menu(
+    id: String,
+    trigger: onehand_ui::Action,
+    root: &Path,
+    offers: Vec<Group>,
+    cx: &mut Context<ChatPane>,
+) -> AnyElement {
+    let (pane, at) = (cx.entity().downgrade(), root.to_path_buf());
+    super::page_draft::page_menu(SharedString::from(id), trigger, true, move |menu, _, _| {
+        // Longer than a small window is tall, with every group in it.
+        let menu = menu.scrollable(true);
+        offers.iter().enumerate().fold(menu, |menu, (i, group)| {
+            let menu = match i {
+                0 => menu,
+                _ => menu.separator(),
+            };
+            let menu = menu.item(crate::controls::menu_label(group.name.clone()));
+            group.choices.iter().fold(menu, |menu, (value, label)| {
+                let (pane, at, gid, value) =
+                    (pane.clone(), at.clone(), group.id.clone(), value.clone());
+                menu.item(
+                    crate::controls::menu_item(label.clone())
+                        .checked(group.current.as_ref() == Some(&value))
+                        .on_click(move |_, _, cx: &mut App| {
+                            let _ = pane.update(cx, |pane: &mut ChatPane, cx| {
+                                pane.pick_on_page(&at, &gid, value.clone(), cx);
+                            });
+                        }),
+                )
+            })
+        })
+    })
+    .into_any_element()
 }
 
 impl ChatPane {
@@ -276,7 +345,6 @@ impl ChatPane {
                 onehand_ui::ControlSize::Short,
                 cx,
             ),
-            format!("Permissions: {}", level.label()),
             false,
             move |mut menu, _, _| {
                 menu = menu.item(crate::controls::menu_label(heading.clone()));

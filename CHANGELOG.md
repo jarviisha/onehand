@@ -686,6 +686,15 @@ minor bump may break any of them.
   its own, so the two are told apart.
 - A dialog stands on the popups' fill, its fields apart from it, and a neutral badge shows its edge on a
   chosen row.
+- In a narrow window the chips under a project page's prompt no longer shrink to a few letters all
+  at once: *Fast* goes first, then the effort, and the model turns into its mark. The model's menu
+  always offers the effort and *Fast* too.
+- A button or a tag says its words in a tooltip only where they are cut; one drawn whole no longer
+  repeats itself on a hover. The issue a project's page works says its title whole.
+- A menu whose button leaves the window as it narrows closes, rather than coming back by itself when
+  there is room again.
+- The way back from a detail shown alone (*← Issues*, *← Settings*) is a filled button, so it
+  starts on the edge the content under it does.
 
 ### Remote bridge
 

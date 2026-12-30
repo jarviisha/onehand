@@ -291,7 +291,8 @@ impl Action {
 
     /// Where its row runs out of room it narrows, its words cut with an
     /// ellipsis: never under its own height, nor under what its icon and
-    /// caret need. With no tooltip of its own, it says its words there.
+    /// caret need. Cut, and with no tooltip of its own, it says its words
+    /// whole in one.
     /// Beside [`Self::wraps`] it does nothing: words that wrap are not cut.
     pub fn gives_way(self) -> Self {
         self.narrowing(None)
@@ -565,14 +566,21 @@ impl RenderOnce for Action {
         let ring = focused.then(|| ring(root.style(), ring_w, variant.ring(&p).alpha(RING_ALPHA)));
 
         let name = self.name.or_else(|| self.label.clone());
-        // Cut, its words are read in its tooltip; not while what it opens
-        // stands where that tooltip would.
-        let tooltip = self.tooltip.or_else(|| match self.room {
-            Room::GivesWay(_) if self.open != Some(true) => {
-                self.label.clone().map(|label| (label, None))
+        let tooltip = self.tooltip;
+        // Cut, its words are read in a tooltip, where it has none of its own;
+        // not while what it opens stands where that tooltip would.
+        let says_whole = tooltip.is_none() && self.open != Some(true);
+        let (words, whole) = match self.label {
+            Some(label) if wraps => {
+                let line = div().min_w_0().whitespace_normal().child(label);
+                (Some(line), None)
             }
-            _ => None,
-        });
+            Some(label) => {
+                let (line, whole) = crate::cut_words::cut_words("whole", label);
+                (Some(line), says_whole.then_some(whole))
+            }
+            None => (None, None),
+        };
         let icon_size = size.icon();
         let has_content = self.icon.is_some() || !icon_only;
         // With no icon to stand for, the spinner goes over the words' room.
@@ -612,17 +620,7 @@ impl RenderOnce for Action {
                         }),
                 )
             })
-            .when_some(self.label, |content, label| {
-                content.child(
-                    div()
-                        .min_w_0()
-                        .map(|words| match wraps {
-                            true => words.whitespace_normal(),
-                            false => words.whitespace_nowrap().text_ellipsis(),
-                        })
-                        .child(label),
-                )
-            })
+            .children(words)
             .children(self.children)
             .when(self.caret, |content| {
                 content.when(has_content, |c| c.justify_between()).child(
@@ -653,6 +651,7 @@ impl RenderOnce for Action {
             })
             .child(content)
             .children(over)
+            .children(whole)
             .children(ring)
             .when(loading && !refused, |root| root.opacity(0.8))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
