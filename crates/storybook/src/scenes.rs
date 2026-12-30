@@ -10,7 +10,7 @@ use crate::frame::{Handles, Part, Storybook};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity, div,
+    SharedString, Styled as _, WeakEntity, div,
 };
 use onehand_ui::tokens::{CHROME_TEXT, TITLE_WEIGHT};
 use onehand_ui::{
@@ -139,6 +139,10 @@ pub(crate) fn used_in(part: Part) -> Option<&'static str> {
         Part::FoldRow => Some("Used in a task's runs and visits"),
         Part::PickRow => Some("Used in the Issues list"),
         Part::TreeRow => Some("Used in Files, Markdown and the terminal's shells"),
+        Part::NavRow => Some("Used in the rail and Settings' list of pages"),
+        Part::ReadingLine => {
+            Some("Used in the transcript: a block of work, a thought, a changed file, a subagent")
+        }
         Part::PageHead | Part::TabChip => None,
     }
 }
@@ -175,7 +179,7 @@ fn slot(part: Part) -> usize {
         Part::LeadRow => 1,
         Part::FoldRow => 2,
         Part::PickRow => 3,
-        Part::TreeRow | Part::PageHead | Part::TabChip => 4,
+        Part::TreeRow | Part::NavRow | Part::ReadingLine | Part::PageHead | Part::TabChip => 4,
     }
 }
 
@@ -276,7 +280,7 @@ pub(crate) fn scene(
         Part::FoldRow => runs(&this, scenes, handles, cx),
         Part::PickRow => issues(&this, scenes, cx),
         Part::TreeRow => files(&this, scenes, cx),
-        Part::PageHead | Part::TabChip => return None,
+        Part::NavRow | Part::ReadingLine | Part::PageHead | Part::TabChip => return None,
     };
     let said = scenes.said[slot(part)]
         .clone()
@@ -461,7 +465,6 @@ fn files(this: &WeakEntity<Storybook>, scenes: &Scenes, cx: &App) -> AnyElement 
                 SharedString::from(format!("scene-entry-{i}")),
                 depth,
                 picked,
-                cx,
             )
             .debug_selector(move || format!("scene-entry-{i}"))
             .on_click(move |event, window, cx| pressed(event, window, cx))

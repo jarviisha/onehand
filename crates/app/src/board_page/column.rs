@@ -104,7 +104,6 @@ pub(super) fn column(parts: ColumnParts, cx: &App) -> gpui::Div {
         .overflow_y_scroll()
         .restrict_scroll_to_axis()
         .track_scroll(&scroll)
-        .ml_neg_px()
         // The card's own inset, given back to the rows: the frame below
         // reaches through it, so the thumb runs down the card's edge in that
         // lane and never over a row.

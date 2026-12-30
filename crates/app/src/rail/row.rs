@@ -1,5 +1,4 @@
-//! What every row of the rail shares: the fills, the fade at the end of a
-//! name, the controls a row carries, and the drags that reorder the tree.
+//! What every row of the rail shares: the fade at the end of a name, the controls a row carries, and the drags that reorder the tree.
 
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
@@ -9,7 +8,6 @@ use gpui::{
     Window, div, rems,
 };
 use onehand_ui::Action;
-use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 /// Names are structural anchors, not content: cap them so a deep path cannot
@@ -30,76 +28,6 @@ pub(super) const MAX_BRANCH_W: Rems = rems(4.5);
 /// What a project's name keeps before the branch beside it gives way: room
 /// for a short name read whole, as most are.
 pub(super) const NAME_MIN_W: Rems = rems(6.);
-
-/// The fill a hovered rail row takes: the ramp's step the rail owns, whole.
-/// Thinned, it sank into the rail it lies on.
-pub(super) fn hover_fill(cx: &App) -> Hsla {
-    cx.palette().window_hover
-}
-
-/// The fill of the row that is chosen, the session on screen or the project
-/// whose page shows: the fill every chosen row in the window takes, told
-/// from a hovered row by its hue.
-pub(super) fn chosen_fill(cx: &App) -> Hsla {
-    onehand_ui::chosen_fill(cx)
-}
-
-/// A page's row, the rail's and Settings' nav alike, at the medium weight a
-/// page row takes whether chosen or not: while its page shows, the chosen
-/// fill in the ink paired with it; otherwise the sidebar's ink at rest and
-/// the hover fill under the pointer. The fill alone says which is chosen, so
-/// a row's words never shift.
-pub(crate) fn page_fill<E: Styled + InteractiveElement>(row: E, on: bool, cx: &App) -> E {
-    let row = row.font_weight(gpui::FontWeight::MEDIUM);
-    match on {
-        true => row
-            .bg(chosen_fill(cx))
-            .text_color(onehand_ui::chosen_ink(cx)),
-        false => {
-            let hover = hover_fill(cx);
-            row.hover(move |row| row.bg(hover))
-                .text_color(cx.palette().window_foreground)
-        }
-    }
-}
-
-/// The inks a row writes its name and its meta line in: the name in the
-/// sidebar's ink and the meta line muted under it. The chosen row is where
-/// the person is: its name in the ink paired with its fill, and its meta line
-/// the step between that and muted, so the line stays a step under the name
-/// there too.
-pub(super) fn row_inks(chosen: bool, cx: &App) -> (Hsla, Hsla) {
-    let muted = cx.palette().muted_foreground;
-    match chosen {
-        true => {
-            let ink = onehand_ui::chosen_ink(cx);
-            (ink, onehand_ui::middle_ink(ink, muted))
-        }
-        false => (cx.palette().window_foreground, muted),
-    }
-}
-
-/// The ring on the row the keyboard is on, apart from the chosen fill, which
-/// says what is on screen. Laid over the row's edge rather than drawn as a
-/// border of its own, so a row the keys reach does not move by a pixel.
-pub(crate) fn key_ring(cx: &App) -> Div {
-    div()
-        .absolute()
-        .inset_0()
-        .rounded(cx.palette().radius)
-        .border_1()
-        .border_color(cx.palette().ring)
-}
-
-/// The two opaque fills a rail row can be showing: at rest, and under the
-/// pointer. A chosen row's fill does not move under the pointer, so its pair
-/// is one colour twice. The fade and every overlay on a row paint in these.
-pub(super) fn row_surfaces(chosen: bool, cx: &App) -> (Hsla, Hsla) {
-    match chosen {
-        true => (chosen_fill(cx), chosen_fill(cx)),
-        false => (cx.palette().window, hover_fill(cx)),
-    }
-}
 
 /// A name cut in pixels, fading into the row where its room ends, instead of
 /// being cut at a character with an ellipsis.

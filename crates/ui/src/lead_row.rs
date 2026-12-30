@@ -11,13 +11,13 @@
 
 use crate::Layout as _;
 use crate::Paint as _;
-use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
+use crate::row::{GIVES_FIRST, NAME_LEAST, named_frame};
 use crate::row_actions::{more_slot, with_menu};
-use crate::{OnDialogConfirm as _, Press, RowAct};
+use crate::{OnDialogConfirm as _, Press, RowAct, RowKeys};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    RenderOnce, SharedString, Styled as _, Window, div,
 };
 
 use std::rc::Rc;
@@ -99,10 +99,6 @@ impl LeadRow {
 }
 
 impl RenderOnce for LeadRow {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the whole row is the press, which no button draws; this builder gives it the pointer"
-    )]
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let LeadRow {
             name,
@@ -161,13 +157,9 @@ impl RenderOnce for LeadRow {
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
         let slot = acts.map(|acts| more_slot(&name, group.clone(), false, &focus, acts, cx));
-        let surface = keyed_row(&name, Some(&focus), false, cx)
+        let surface = named_frame(&name, RowKeys::Own(&focus))
             .group(group)
-            .rounded_none()
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .w_full()
+            .named(title_words.clone())
             .children(lead.map(|lead| div().flex_none().child(lead)))
             .child(title)
             .children(facts)
@@ -175,11 +167,9 @@ impl RenderOnce for LeadRow {
             .tooltip(crate::wrapping_tip(hover_words(tip, &title_words)))
             .when_some(opens, |row, open| {
                 let on_enter = open.clone();
-                row.cursor_pointer()
-                    .on_click(move |event, window, cx| open(event, window, cx))
-                    .on_dialog_confirm(move |window, cx| {
-                        on_enter(&gpui::ClickEvent::default(), window, cx)
-                    })
+                row.opens(open).on_dialog_confirm(move |window, cx| {
+                    on_enter(&gpui::ClickEvent::default(), window, cx)
+                })
             });
         with_menu(surface, menu)
     }

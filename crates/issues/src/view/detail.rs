@@ -18,7 +18,7 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
-use onehand_ui::{action, card_box, middle_ink, status_ink, tab_chip};
+use onehand_ui::{action, card_box, status_ink, tab_chip};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
@@ -252,10 +252,7 @@ pub(super) fn issue_view(
                 .children(count.map(|count| {
                     div()
                         .text_xs()
-                        .text_color(match chosen {
-                            true => middle_ink(onehand_ui::chosen_ink(cx), muted),
-                            false => muted,
-                        })
+                        .text_color(onehand_ui::row_muted(chosen, cx))
                         .child(count.to_string())
                 }))
                 .on_click(move |_, _, cx| {

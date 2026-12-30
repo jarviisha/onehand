@@ -1,17 +1,15 @@
 use super::fold_key;
 use super::metrics::{FOLD_INDENT, TEXT_SM};
-use super::parts::{WorkingLine, fold_box, fold_line, working_text};
+use super::parts::{WorkingLine, fold_box, working_text};
 use crate::chat::session::ChatSession;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    App, Entity, HighlightStyle, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
-    StyledText, div,
-};
+use gpui::{App, Entity, HighlightStyle, IntoElement, ParentElement, Styled, StyledText, div};
 use onehand_core::acp::PlanStatus;
 use onehand_core::chat::{PlanItem, TranscriptItemId};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::reading_line;
 
 /// Plan entries drawn before the list is truncated.
 const MAX_TODO_ITEMS: usize = 50;
@@ -40,7 +38,8 @@ pub(super) fn plan(
     // Only the running turn's plan is worked through now.
     let busy = session.read(cx).chat().in_running_turn(target);
 
-    let line = fold_line(("plan", fold_key(target)), open, cx)
+    let line = reading_line(("plan", fold_key(target)))
+        .folds(open)
         .on_click({
             let session = session.clone();
             move |_, _, cx: &mut App| {

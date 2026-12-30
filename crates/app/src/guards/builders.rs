@@ -31,7 +31,7 @@ const SPACES: [&str; 19] = [
 
 /// Constants handed to a space that are off its scale: geometry, not a gap
 /// somebody picked.
-const GEOMETRY: [(&str, &str); 13] = [
+const GEOMETRY: [(&str, &str); 12] = [
     (
         "BAR_H",
         "the height of the bar a page's content starts under",
@@ -60,7 +60,6 @@ const GEOMETRY: [(&str, &str); 13] = [
         "SEGMENT_INSET",
         "what a segment's height leaves of its track's",
     ),
-    ("TREE_INDENT", "a level of a tree, times its depth"),
     (
         "TREE_ROW_ABOVE",
         "what a tree row's odd fill leaves of its pitch",

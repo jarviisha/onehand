@@ -21,6 +21,7 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::reading_line;
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -260,30 +261,6 @@ pub(super) fn detail_well(body: impl IntoElement) -> gpui::Div {
     div().w_full().min_w_0().pl(FOLD_INDENT).pt_1().child(body)
 }
 
-/// A disclosure's arrow: one shape that turns as its block opens, so opening
-/// moves nothing beside it.
-pub(super) fn chevron(open: bool) -> onehand_ui::Glyph {
-    onehand_ui::glyph(Icon::ChevronRight)
-        .beside_meta()
-        .turned(gpui::radians(match open {
-            true => std::f32::consts::FRAC_PI_2,
-            false => 0.,
-        }))
-}
-
-/// The arrow's column, kept whether or not a row has anything to open, so a
-/// list of rows keeps one left edge for its glyphs.
-pub(super) fn chevron_slot(fold: Option<bool>) -> gpui::Div {
-    div().w_3().flex_none().children(fold.map(chevron))
-}
-
-/// The line every folding block opens from: its arrow first, then what the
-/// block says about itself, in the quiet ink and lit to full ink under the
-/// pointer. The caller adds the words and what a press does.
-///
-/// The arrow stands in its column whatever the block is doing, so the words
-/// neither sit further out than a settled line's nor move when the work
-/// settles; what runs is told by the words themselves.
 /// What a block that folds is drawn in: its fold line first and what it holds
 /// under it, with no edge, no fill and no rule beside it. Every block that
 /// opens (a cluster, a thought, a plan, a subagent, a turn's changes) takes
@@ -292,31 +269,6 @@ pub(super) fn chevron_slot(fold: Option<bool>) -> gpui::Div {
 /// work apart from the prose around it.
 pub(super) fn fold_box() -> gpui::Div {
     div().v_flex().gap_1().w_full().min_w_0()
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a fold line made by hand, which no shared builder draws"
-)]
-pub(super) fn fold_line(
-    id: impl Into<gpui::ElementId>,
-    open: bool,
-    cx: &App,
-) -> gpui::Stateful<gpui::Div> {
-    let lit = cx.palette().foreground;
-    div()
-        .id(id)
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .min_w_0()
-        .cursor_pointer()
-        .text_size(TEXT_SM)
-        .text_color(cx.palette().muted_foreground)
-        .hover(move |line| line.text_color(lit))
-        // The arrow whatever the block is doing: what runs is told by its
-        // words, so nothing in this slot changes as it settles.
-        .child(div().w_3().flex_none().child(chevron(open)))
 }
 
 /// A detail that has outgrown its box, scrolling inside it and nowhere else.

@@ -2,8 +2,8 @@
 
 use super::model::Item;
 use super::row::{
-    SessionDrag, covered_tip, covering, ellipsize, faded, hover_fill, keeps_press, key_ring,
-    menu_button, meta_control, on_hover, row_control, row_inks, row_surfaces,
+    SessionDrag, covered_tip, covering, ellipsize, faded, keeps_press, menu_button, meta_control,
+    on_hover, row_control,
 };
 use crate::chat::pane::SessionSignal;
 use crate::controls::Named as _;
@@ -281,8 +281,8 @@ pub(super) fn session_row(
     let (root, session, uid, signal) = (item.root, item.session, item.uid, item.signal);
     let host_wait = signal == Some(SessionSignal::HostWait);
     let chosen = mark.shown;
-    let (rest, hovered) = row_surfaces(chosen, cx);
-    let (name_ink, meta_ink) = row_inks(chosen, cx);
+    let (rest, hovered) = onehand_ui::row_parts::fills(chosen, true, cx);
+    let meta_ink = onehand_ui::row_muted(chosen, cx);
     let group = SharedString::from(format!("rail-session-{uid}"));
     let title = SharedString::from(item.title.clone());
     let host = item.host.as_deref();
@@ -310,7 +310,7 @@ pub(super) fn session_row(
             .into_iter()
             .chain(waiting),
     );
-    let (shell, hover) = (cx.entity().downgrade(), hover_fill(cx));
+    let shell = cx.entity().downgrade();
     let label = SharedString::from(match (signal, host) {
         (Some(SessionSignal::HostLost), Some(host)) => {
             let host = onehand_core::workspace::HostName(host.to_string());
@@ -320,38 +320,12 @@ pub(super) fn session_row(
     });
     let tip = title.clone();
     let meta_tip = facts.clone();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a rail row made by hand, which no shared builder draws"
-    )]
-    let row = div()
-        .id(gpui::ElementId::Name(group.clone()))
+    let list = onehand_ui::RowKeys::List { here: mark.at };
+    let row = onehand_ui::row_parts::frame(gpui::ElementId::Name(group.clone()), list)
+        .chosen(chosen)
+        .on_window()
+        .close_lines()
         .group(group.clone())
-        .v_flex()
-        .relative()
-        .py_1()
-        // A session's mark stands under its project's folder and its title
-        // under the name. The row's fill starts past the fold control's
-        // column, so a chosen row carries no empty band on its left. A worker
-        // is set in once more, under its lead's title.
-        .ml(rems(super::INDENT.0 * f32::from(place.depth())))
-        // A rule down from the lead's mark ties a worker to it.
-        .when(place.nested, |row| {
-            row.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .left(rems(-LEAD_RULE.0))
-                    .w_px()
-                    .bg(cx.palette().border),
-            )
-        })
-        .px_2()
-        .rounded(cx.palette().radius)
-        .cursor_pointer();
-    row.when(chosen, |d| d.bg(super::row::chosen_fill(cx)))
-        .when(!chosen, |d| d.hover(move |d| d.bg(hover)))
         .on_click(
             cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| {
                 shell.rail_open_session(root, session, false, window, cx);
@@ -364,11 +338,11 @@ pub(super) fn session_row(
                 .gap_2()
                 .child(status_mark(("status", uid).into(), signal, label, None, cx))
                 .child(
-                    faded(("title", uid), title, group.clone(), rest, hovered)
-                        .tooltip(onehand_ui::tip(move |window, cx| {
+                    faded(("title", uid), title, group.clone(), rest, hovered).tooltip(
+                        onehand_ui::tip(move |window, cx| {
                             onehand_ui::Tip::new(tip.clone()).build(window, cx)
-                        }))
-                        .text_color(name_ink),
+                        }),
+                    ),
                 )
                 .child(on_hover(
                     &group,
@@ -421,11 +395,10 @@ pub(super) fn session_row(
                     cx,
                 )),
         )
-        .when(mark.at, |row| row.child(key_ring(cx)))
         // A worker's place follows its lead, so it is not dragged.
         .when(place.drags(), |row| {
             let (target, ghost) = (shell.clone(), SharedString::from(item.title.clone()));
-            row.on_drag(
+            row.drags(
                 SessionDrag {
                     root,
                     from: session,
@@ -435,21 +408,16 @@ pub(super) fn session_row(
                     cx.new(|_| DragGhost(ghost))
                 },
             )
-            // The same refusal as the drop below: this one stops the row
-            // promising a drop it will not take, that one stops it taking one.
-            .drag_over::<SessionDrag>(move |style, drag, _, cx| match drag.root == root {
-                true => style.bg(hover_fill(cx)),
-                false => style,
-            })
-            .on_drop(move |drag: &SessionDrag, _, cx| {
-                if drag.root != root {
-                    return;
-                }
-                let from = drag.from;
-                let _ = target.update(cx, |shell: &mut Shell, cx| {
-                    shell.move_session(root, from, session, cx);
-                });
-            })
+            // Another project's session is refused, the fill with the drop.
+            .takes(
+                move |drag: &SessionDrag| drag.root == root,
+                move |drag, _, cx| {
+                    let from = drag.from;
+                    let _ = target.update(cx, |shell: &mut Shell, cx| {
+                        shell.move_session(root, from, session, cx);
+                    });
+                },
+            )
         })
         .context_menu(move |menu, window, cx| {
             session_menu(
@@ -461,7 +429,27 @@ pub(super) fn session_row(
                 host_name.clone(),
                 shell.clone(),
             )(menu, window, cx)
+        });
+    // A session's mark stands under its project's folder and its title under
+    // the name. The row's fill starts past the fold control's column, so a
+    // chosen row carries no empty band on its left. A worker is set in once
+    // more, under its lead's title.
+    div()
+        .relative()
+        .ml(rems(super::INDENT.0 * f32::from(place.depth())))
+        // A rule down from the lead's mark ties a worker to it.
+        .when(place.nested, |held| {
+            held.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(rems(-LEAD_RULE.0))
+                    .w_px()
+                    .bg(cx.palette().border),
+            )
         })
+        .child(row)
         .into_any_element()
 }
 

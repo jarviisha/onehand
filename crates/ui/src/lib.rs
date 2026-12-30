@@ -35,6 +35,7 @@ mod list_detail;
 mod menu;
 mod motion;
 mod named_row;
+mod nav_row;
 mod notice;
 mod overlay;
 mod page;
@@ -44,9 +45,11 @@ mod path_link;
 mod pick_row;
 mod picker_row;
 mod prose;
+mod reading_line;
 mod resize;
 mod row;
 mod row_actions;
+mod row_frame;
 mod selection;
 mod stepper;
 mod strip;
@@ -101,6 +104,7 @@ pub use menu::{
 };
 pub use motion::choose_reduce_motion;
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
+pub use nav_row::{NavRow, nav_row};
 pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};
 pub use onehand_core::git::worktree::removal::Process;
@@ -128,17 +132,20 @@ pub use picker_row::{PickerRow, picker_row};
 pub use prose::{
     CodeBlock, Markdown, MarkdownState, MarkdownStyle, Table, markdown, markdown_view,
 };
+pub use reading_line::{ReadingLine, reading_line};
 pub use resize::{Split, SplitPanel, SplitState, h_resizable, split_panel, v_resizable};
 pub use row::{cut_name, mark_slot, tree_close, tree_row};
 pub use row_actions::{HoverSlot, Press, RowAct, row_menu_items, row_more};
+pub(crate) use row_frame::row_frame;
+pub use row_frame::{RowFrame, RowKeys};
 
-/// A row's surface and the slot its hidden actions stand in, for a row no
-/// builder here draws (the rail's, a table's). Under a module of their own,
+/// A row's frame, the fills it can be showing and the slot its hidden actions
+/// stand in, for a row no builder here draws (the rail's, a table's). Under a module of their own,
 /// which a path, a `use` and an alias each name, so a row put together from
 /// them anywhere else is seen.
 pub mod row_parts {
-    pub use crate::row::row as surface;
     pub use crate::row_actions::hover_slot;
+    pub use crate::row_frame::{row_fills as fills, row_frame as frame};
 }
 #[cfg(any(test, feature = "test-support"))]
 pub use selection::selected_text;

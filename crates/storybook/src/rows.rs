@@ -1,4 +1,4 @@
-//! The five row builders one under another, the same name, state and width
+//! The row builders one under another, the same name, state and width
 //! in each, so their heights, text axes and insets compare down one edge;
 //! then each builder in the states it has, where the app uses it, and it at
 //! work in a scene of one such place.
@@ -13,8 +13,9 @@ use gpui::{
 };
 use onehand_ui::tokens::PAGE_WIDE;
 use onehand_ui::{
-    Layout as _, Paint as _, PartInk, Press, RowAct, cut_name, fold_row, lead_row, meta_line,
-    named_row, pick_row, tab_close, tree_close, tree_row,
+    Icon, Layout as _, Paint as _, PartInk, Press, Refuses as _, RowAct, RowKeys, cut_name,
+    fold_row, lead_row, meta_line, named_row, nav_row, pick_row, reading_line, tab_close,
+    tree_close, tree_row,
 };
 use std::rc::Rc;
 
@@ -32,16 +33,19 @@ pub(crate) enum Case {
     AtWork,
     /// With a close at its end, shown on a hover or the keyboard.
     Closes,
+    /// Refusing its own press.
+    Refused,
 }
 
 impl Case {
-    const ALL: [Case; 6] = [
+    const ALL: [Case; 7] = [
         Case::Plain,
         Case::Picked,
         Case::Acts,
         Case::Refusing,
         Case::AtWork,
         Case::Closes,
+        Case::Refused,
     ];
 
     fn label(self) -> &'static str {
@@ -52,6 +56,7 @@ impl Case {
             Case::Refusing => "With a button that can't be pressed",
             Case::AtWork => "With a busy button",
             Case::Closes => "With a close, on a hover",
+            Case::Refused => "Can't be pressed",
         }
     }
 }
@@ -74,7 +79,7 @@ fn acts(case: Case) -> Option<Rc<[RowAct]>> {
             .refuses(Some("Not while it runs"))
             .answer(true)])),
         Case::AtWork => Some(Rc::from([act.loading(true).answer(true)])),
-        Case::Plain | Case::Picked | Case::Closes => None,
+        Case::Plain | Case::Picked | Case::Closes | Case::Refused => None,
     }
 }
 
@@ -120,7 +125,7 @@ pub(crate) fn row(
             _ => return None,
         },
         Part::TreeRow => match case {
-            Case::Plain | Case::Picked => tree_row(key.clone(), 0, picked, cx)
+            Case::Plain | Case::Picked => tree_row(key.clone(), 0, picked)
                 .child({
                     let marked = format!("{key}-name");
                     cut_name(marked.clone(), title)
@@ -131,9 +136,9 @@ pub(crate) fn row(
             Case::Closes => {
                 let group = SharedString::from(format!("{key}-group"));
                 let close = tab_close(format!("{key}-close"), "Close this shell", cx);
-                tree_row(key.clone(), 0, false, cx)
+                tree_row(key.clone(), 0, false)
                     .group(group.clone())
-                    .track_focus(focus)
+                    .holds(focus)
                     .child(cut_name(format!("{key}-name"), title).flex_1())
                     .child({
                         let marked = format!("{key}-close-slot");
@@ -145,17 +150,42 @@ pub(crate) fn row(
             }
             _ => return None,
         },
+        Part::NavRow => {
+            // Its words are the app's own, a word or a few, whatever the case.
+            let row =
+                nav_row(key, Icon::Folder, "Projects", RowKeys::Own(focus)).on_click(|_, _, _| {});
+            match case {
+                Case::Plain | Case::Picked => row.chosen(picked).count("3", true),
+                Case::Refused => row.refuses(Some("Not while it runs")),
+                Case::Acts | Case::Refusing | Case::AtWork | Case::Closes => return None,
+            }
+            .into_any_element()
+        }
+        Part::ReadingLine => match case {
+            Case::Plain => {
+                let marked = format!("{key}-name");
+                reading_line(key)
+                    .folds(false)
+                    .holds(focus)
+                    .on_click(|_, _, _| {})
+                    .child(cut_name(marked.clone(), title).debug_selector(move || marked))
+                    .into_any_element()
+            }
+            _ => return None,
+        },
         Part::PageHead | Part::TabChip => return None,
     };
     Some(drawn)
 }
 
-const ROWS: [Part; 5] = [
+const ROWS: [Part; 7] = [
     Part::NamedRow,
     Part::LeadRow,
     Part::FoldRow,
     Part::PickRow,
     Part::TreeRow,
+    Part::NavRow,
+    Part::ReadingLine,
 ];
 
 /// Why a builder's words start off its peers' edge, where they do by design.
@@ -164,12 +194,16 @@ fn off_axis(part: Part) -> Option<&'static str> {
         Part::FoldRow => Some(
             "Starts past its chevron's column, kept even with nothing to open, so names down a list of fold rows share an edge",
         ),
+        Part::NavRow => Some("Starts past its icon's column, the rail's marks' own"),
+        Part::ReadingLine => {
+            Some("Has no fill to stand in, so it starts at its column's edge, past its arrow")
+        }
         Part::TreeRow => Some("Starts at the tree's inset, the edge a Workbench bar's words take"),
         _ => None,
     }
 }
 
-/// The five builders one under another: each its name in a quiet label
+/// The builders one under another: each its name in a quiet label
 /// column, then its default with the same name and the same age at the same
 /// width, inside a faint edge marking that width, and a note where a
 /// builder's words start off its peers' edge on purpose.
@@ -209,7 +243,7 @@ fn overview(handles: &Handles, cx: &App) -> AnyElement {
         )
     });
     titled(
-        "All five side by side",
+        "All side by side",
         "Each row builder's default, with the same name and age, at the widest list pane, inside a faint edge marking that width",
         div().v_flex().gap_2().children(lines),
         cx,
@@ -264,7 +298,7 @@ pub(crate) fn rows(
     });
     page(
         "Rows",
-        "The five row builders side by side, then each in the states it has",
+        "The row builders side by side, then each in the states it has",
         PAGE_WIDE,
         div()
             .v_flex()

@@ -1,0 +1,358 @@
+//! The surface every row stands on, and every state a row can be in: chosen,
+//! under the pointer, holding the keyboard, refusing.
+//!
+//! What a row holds differs from place to place; how it answers does not. So
+//! the fill, the corner, the inset, the pointer and the ring are drawn here,
+//! and a caller gives content, a press and where the keys reach it. A row one
+//! of the builders fits takes that builder, which stands on this too.
+
+use crate::{Layout as _, Paint as _, Press, Refuses, chosen_fill, chosen_ink, tokens};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, AnyView, App, Div, ElementId, FocusHandle, Hsla, InteractiveElement, Interactivity,
+    IntoElement, ParentElement, RenderOnce, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Window, div,
+};
+
+/// Where the keyboard reaches a row, said by every row there is: one that can
+/// be pressed and is out of the keys' reach has to be written as such.
+#[derive(Clone, Copy)]
+pub enum RowKeys<'a> {
+    /// The row is a tab stop on this handle, ringed while the keys hold it;
+    /// Enter and Space press it.
+    Own(&'a FocusHandle),
+    /// Its list holds the keys and walks its rows, `here` being the row they
+    /// are on, which is ringed.
+    List { here: bool },
+    /// Its list's keys move the choice itself, so the chosen fill marks them
+    /// and no ring is drawn.
+    Marked,
+    /// Nothing in it answers a press.
+    Still,
+}
+
+/// How a row lays its content out, and how tall it stands.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Line,
+    Lines,
+    Close,
+    Table,
+    Step,
+    Tree { depth: usize },
+}
+
+type Tooltip = Box<dyn Fn(&mut Window, &mut App) -> AnyView>;
+
+/// What [`row_frame`] makes.
+///
+/// **States.** Chosen, hovered, focused and refused are told apart: a chosen
+/// row keeps its fill under the pointer; the ring is laid over any fill, and
+/// over whatever the row holds, taking no room; a row that refuses has the
+/// muted ink, no pointer and its reason on a hover, chosen or not. A row with
+/// no press has neither pointer nor hover.
+#[derive(IntoElement)]
+pub struct RowFrame {
+    base: Stateful<Div>,
+    focus: Option<FocusHandle>,
+    here: bool,
+    reached: bool,
+    chosen: Option<bool>,
+    on_window: bool,
+    shape: Shape,
+    press: Option<Press>,
+    /// Pressed by the keys alone: the pointer's press is a part's own.
+    keys_only: bool,
+    refused: Option<SharedString>,
+    name: Option<SharedString>,
+    tooltip: Option<Tooltip>,
+    children: Vec<AnyElement>,
+}
+
+/// A row's surface keyed `id`, reached by the keyboard as `keys` says: one
+/// line until another shape is asked for.
+pub fn row_frame(id: impl Into<ElementId>, keys: RowKeys<'_>) -> RowFrame {
+    let (focus, here) = match keys {
+        RowKeys::Own(focus) => (Some(focus.clone()), false),
+        RowKeys::List { here } => (None, here),
+        RowKeys::Marked | RowKeys::Still => (None, false),
+    };
+    RowFrame {
+        base: div().id(id),
+        focus,
+        here,
+        reached: !matches!(keys, RowKeys::Still),
+        chosen: None,
+        on_window: false,
+        shape: Shape::Line,
+        press: None,
+        keys_only: false,
+        refused: None,
+        name: None,
+        tooltip: None,
+        children: Vec::new(),
+    }
+}
+
+/// The two opaque fills a row can be showing: at rest and under the pointer.
+/// A chosen row's does not move, so its pair is one colour twice. For what a
+/// row lays over its own end, a fade or its actions, which has to cover what
+/// is under it in the row's own fill.
+pub fn row_fills(chosen: bool, on_window: bool, cx: &App) -> (Hsla, Hsla) {
+    let p = cx.palette();
+    match (chosen, on_window) {
+        (true, _) => (chosen_fill(cx), chosen_fill(cx)),
+        (false, true) => (p.window, p.window_hover),
+        (false, false) => (p.background, p.list_hover),
+    }
+}
+
+impl RowFrame {
+    /// Whether it is the item in force among its list's.
+    pub fn chosen(mut self, chosen: bool) -> Self {
+        self.chosen = Some(chosen);
+        self
+    }
+
+    /// It stands on the window's own fill, as the rail's rows do, and hovers
+    /// in the grey that surface takes.
+    pub fn on_window(mut self) -> Self {
+        self.on_window = true;
+        self
+    }
+
+    /// Lines one under another, inset from the row's top and foot.
+    pub fn lines(mut self) -> Self {
+        self.shape = Shape::Lines;
+        self
+    }
+
+    /// Lines one under another at the rail's pitch, a step closer.
+    pub fn close_lines(mut self) -> Self {
+        self.shape = Shape::Close;
+        self
+    }
+
+    /// A table's row, whose cells set its height.
+    pub fn table_line(mut self) -> Self {
+        self.shape = Shape::Table;
+        self
+    }
+
+    /// A step of a timeline, at a step's pitch.
+    pub fn in_timeline(mut self) -> Self {
+        self.shape = Shape::Step;
+        self
+    }
+
+    /// A tree's row, `depth` levels in.
+    pub(crate) fn tree(mut self, depth: usize) -> Self {
+        self.shape = Shape::Tree { depth };
+        self
+    }
+
+    /// A tab stop on `focus`, for a row whose builder leaves the keys to its
+    /// list unless told.
+    pub fn holds(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
+    /// What a press anywhere on it runs, or Enter or Space while the keyboard
+    /// holds it.
+    pub fn opens(mut self, press: Press) -> Self {
+        self.press = Some(press);
+        self
+    }
+
+    /// [`opens`](Self::opens), from a closure.
+    pub fn on_click(
+        self,
+        press: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.opens(std::rc::Rc::new(press))
+    }
+
+    /// `press` for the keys alone, a part of the row taking the pointer's.
+    pub(crate) fn opens_by_key(mut self, press: Press) -> Self {
+        self.keys_only = true;
+        self.opens(press)
+    }
+
+    /// What it is called, for a screen reader.
+    pub fn named(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// What a hover over it says; while it refuses, its reason stands instead.
+    pub fn tooltip(mut self, tooltip: impl Fn(&mut Window, &mut App) -> AnyView + 'static) -> Self {
+        self.tooltip = Some(Box::new(tooltip));
+        self
+    }
+
+    /// Dragged, it carries `value`, `ghost` drawing it under the pointer.
+    pub fn drags<T: 'static, W: gpui::Render>(
+        mut self,
+        value: T,
+        ghost: impl Fn(&T, gpui::Point<gpui::Pixels>, &mut Window, &mut App) -> gpui::Entity<W>
+        + 'static,
+    ) -> Self {
+        self.base = self.base.on_drag(value, ghost);
+        self
+    }
+
+    /// A `T` it `takes`, let go over it, runs `drop`; it is filled as under
+    /// the pointer while one is held there.
+    pub fn takes<T: 'static>(
+        mut self,
+        takes: impl Fn(&T) -> bool + Clone + 'static,
+        drop: impl Fn(&T, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let on_window = self.on_window;
+        let marks = takes.clone();
+        self.base = self
+            .base
+            .drag_over::<T>(move |style, held, _, cx| match marks(held) {
+                true => style.bg(row_fills(false, on_window, cx).1),
+                false => style,
+            })
+            .on_drop(move |held: &T, window, cx| {
+                if takes(held) {
+                    drop(held, window, cx)
+                }
+            });
+        self
+    }
+
+    /// `with` laid on the row's own box, for a builder of this crate.
+    pub(crate) fn shaped(mut self, with: impl FnOnce(Stateful<Div>) -> Stateful<Div>) -> Self {
+        self.base = with(self.base);
+        self
+    }
+}
+
+impl Refuses for RowFrame {
+    fn refuses(mut self, why: Option<impl Into<SharedString>>) -> Self {
+        self.refused = why.map(Into::into);
+        self
+    }
+}
+
+impl ParentElement for RowFrame {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements)
+    }
+}
+
+impl InteractiveElement for RowFrame {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.base.interactivity()
+    }
+}
+
+/// The ring on the row the keyboard is on: laid over its edge, last, so it
+/// takes no room and nothing the row holds covers it.
+fn ring(cx: &App) -> Div {
+    let p = cx.palette();
+    div()
+        .when(cfg!(any(test, feature = "test-support")), |ring| {
+            ring.debug_selector(|| "row-ring".into())
+        })
+        .absolute()
+        .inset_0()
+        .rounded(p.radius)
+        .border_1()
+        .border_color(p.ring)
+}
+
+impl RenderOnce for RowFrame {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the whole row is the press, which no button draws; this builder gives it the pointer"
+    )]
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        debug_assert!(
+            self.press.is_none() || self.reached,
+            "a row that answers a press says how the keys reach it"
+        );
+        let chosen = self.chosen.unwrap_or(false);
+        let live = self.press.is_some() && self.refused.is_none();
+        let (_, hovered) = row_fills(false, self.on_window, cx);
+        let ringed = self.here
+            || (self.focus.as_ref())
+                .is_some_and(|f| f.is_focused(window) && window.last_input_was_keyboard());
+        let keys_only = self.keys_only;
+        let inset = |depth: usize| {
+            gpui::rems(
+                tokens::ROW_INSET.0 - tokens::ROW_GUTTER.0 + depth as f32 * tokens::TREE_INDENT.0,
+            )
+        };
+        let base = self
+            .base
+            .relative()
+            .min_h(tokens::ROW_H)
+            .px_2()
+            .rounded(cx.palette().radius)
+            .text_size(tokens::CHROME_TEXT);
+        let base = match self.shape {
+            Shape::Line => base.w_full().h_flex().items_center().gap_2(),
+            Shape::Step => base
+                .w_full()
+                .h_flex()
+                .items_center()
+                .gap_2()
+                .min_h(crate::STEP_LINE_H),
+            Shape::Lines => base.w_full().v_flex().gap_0p5().py_1p5(),
+            Shape::Close => base.w_full().v_flex().py_1(),
+            Shape::Table => base.w_full().v_flex(),
+            // It stretches across the tree's column, less the gutter: a full
+            // width and a margin would overrun it.
+            Shape::Tree { depth } => base
+                .h_flex()
+                .items_center()
+                .gap_2()
+                .self_stretch()
+                .mx(tokens::ROW_GUTTER)
+                .mt(tokens::TREE_ROW_ABOVE)
+                .mb(tokens::TREE_ROW_BELOW)
+                .min_h(tokens::TREE_ROW_FILL)
+                .h(tokens::TREE_ROW_FILL)
+                .pl(inset(depth))
+                .pr(inset(0)),
+        };
+        base.when(chosen, |row| {
+            row.bg(chosen_fill(cx)).text_color(chosen_ink(cx))
+        })
+        .when(live, |row| row.cursor_pointer())
+        .when(live && !chosen, |row| row.hover(move |row| row.bg(hovered)))
+        .when(self.refused.is_some(), |row| {
+            row.text_color(crate::row_muted(chosen, cx))
+        })
+        .when_some(self.focus, |row, focus| row.track_focus(&focus))
+        .when_some(self.name, |row, name| {
+            row.aria_label(name).role(match self.chosen {
+                Some(_) => gpui::Role::ListBoxOption,
+                None => gpui::Role::Button,
+            })
+        })
+        .when_some(self.chosen, |row, chosen| row.aria_selected(chosen))
+        .map(|row| match (self.refused, self.tooltip) {
+            (Some(why), _) => row.tooltip(crate::wrapping_tip(why)),
+            (None, Some(tip)) => row.tooltip(tip),
+            (None, None) => row,
+        })
+        .when_some(self.press.filter(|_| live), |row, press| {
+            row.on_click(move |event, window, cx| {
+                if event.is_keyboard() || !keys_only {
+                    press(event, window, cx)
+                }
+            })
+        })
+        .children(self.children)
+        .children(ringed.then(|| ring(cx)))
+    }
+}
+
+#[cfg(test)]
+mod tests;

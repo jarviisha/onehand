@@ -22,7 +22,7 @@ const MARGIN: Pixels = px(8.);
 
 /// A right-click opening a menu of `build`'s rows.
 pub trait ContextMenu:
-    gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElement + Sized + 'static
+    gpui::ParentElement + gpui::InteractiveElement + IntoElement + Sized + 'static
 {
     /// Its right-click opens `build`'s rows.
     #[track_caller]
@@ -46,10 +46,7 @@ pub trait ContextMenu:
     }
 }
 
-impl<T: gpui::ParentElement + gpui::InteractiveElement + gpui::Styled + IntoElement + 'static>
-    ContextMenu for T
-{
-}
+impl<T: gpui::ParentElement + gpui::InteractiveElement + IntoElement + 'static> ContextMenu for T {}
 
 /// What the triggers sharing one id share.
 #[derive(Default)]

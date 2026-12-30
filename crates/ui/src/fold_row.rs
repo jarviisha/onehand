@@ -9,7 +9,7 @@
 
 use crate::Layout as _;
 use crate::Paint as _;
-use crate::{Press, tokens};
+use crate::{Press, RowFrame, RowKeys, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Rems,
@@ -145,6 +145,7 @@ impl RenderOnce for FoldRow {
                 .beside_meta()
                 .text_color(muted)
             }));
+        let said = title.clone();
         let title = div()
             .debug_selector(marked("title"))
             .min_w_0()
@@ -177,12 +178,13 @@ impl RenderOnce for FoldRow {
         let opens = toggles.is_some();
         // A tab stop only while it has something to open: one with nothing
         // would hold the keyboard and do nothing with it.
-        crate::row::keyed_row(&name, opens.then_some(&focus), false, cx)
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .w_full()
-            .when(at_step, |row| row.min_h(crate::STEP_LINE_H))
+        let keys = match opens {
+            true => RowKeys::Own(&focus),
+            false => RowKeys::Still,
+        };
+        crate::row::named_frame(&name, keys)
+            .named(said)
+            .when(at_step, RowFrame::in_timeline)
             .child(chevron)
             .child(title)
             // The detail takes the room the name and the time leave; without
@@ -200,9 +202,8 @@ impl RenderOnce for FoldRow {
             }))
             .children(time)
             .when(!tip.is_empty(), |row| row.tooltip(crate::lines_tip(tip)))
-            .map(|row| match toggles {
-                Some((_, press)) => row.on_click(move |event, window, cx| press(event, window, cx)),
-                None => row.cursor_default(),
+            .when_some(toggles, |row, (open, press)| {
+                row.opens(press).shaped(|row| row.aria_expanded(open))
             })
     }
 }

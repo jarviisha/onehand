@@ -8,8 +8,7 @@
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyView, App, IntoElement, ParentElement, Rems, SharedString, StatefulInteractiveElement as _,
-    Styled, Window, div, rems,
+    AnyView, App, IntoElement, ParentElement, Rems, SharedString, Styled, Window, div, rems,
 };
 use onehand_core::editor::{RootEditors, Standing};
 use onehand_ui::Icon;
@@ -181,7 +180,7 @@ pub(crate) fn file_bar(
 /// and scrolls itself. The head is a row like the tree's, so its words stand
 /// on the names' edge.
 fn tree_dropdown(tree: AnyView, active: usize, close: OnShared<usize>, cx: &App) -> gpui::Div {
-    let head = onehand_ui::tree_row("editor-close-file", 0, false, cx)
+    let head = onehand_ui::tree_row("editor-close-file", 0, false)
         .child(onehand_ui::mark_slot(
             onehand_ui::glyph(Icon::Close)
                 .beside_chrome()

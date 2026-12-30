@@ -14,8 +14,8 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
+use onehand_ui::RowKeys;
 use onehand_ui::Short as _;
-use onehand_ui::row_parts::surface as row_surface;
 use onehand_ui::{action, meta_ink, status_ink};
 
 /// How many labels a row draws before it counts the rest.
@@ -283,9 +283,9 @@ pub(super) fn issue_row(
         .when(place.columns, |line| line.child(labels).child(project))
         .child(updated);
 
-    row_surface(place.picked, cx)
-        .id(("issues-page-row", i))
-        .v_flex()
+    onehand_ui::row_parts::frame(("issues-page-row", i), RowKeys::Marked)
+        .chosen(place.picked)
+        .table_line()
         .when(row.outside, |column| {
             column.child(
                 div()

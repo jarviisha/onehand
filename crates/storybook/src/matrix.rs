@@ -19,8 +19,8 @@ use crate::frame::{Handles, Part, Storybook};
 use crate::layout::{heading, label, titled};
 use crate::rows::{Case, row};
 use crate::sample::{
-    BOARD_COLUMN, DOCK_NARROWEST, DOCK_WIDE, LABEL_W, NARROW, PAGE_NARROWEST, SHORT, WIDE,
-    unbroken, words,
+    BOARD_COLUMN, DOCK_NARROWEST, DOCK_WIDE, LABEL_W, NARROW, NAV_NARROWEST, PAGE_NARROWEST, SHORT,
+    WIDE, unbroken, words,
 };
 use crate::strips::{head, issue_tabs};
 use gpui::{
@@ -181,7 +181,8 @@ pub(crate) fn widths(part: Part) -> (Rems, Rems) {
         // list pane goes.
         Part::NamedRow => (WIDE, BOARD_COLUMN),
         Part::LeadRow => (WIDE, DOCK_NARROWEST),
-        Part::FoldRow | Part::PickRow | Part::TreeRow => (WIDE, NARROW),
+        Part::NavRow => (WIDE, NAV_NARROWEST),
+        Part::FoldRow | Part::PickRow | Part::TreeRow | Part::ReadingLine => (WIDE, NARROW),
     }
 }
 
@@ -200,6 +201,7 @@ fn place(part: Part, band: Band) -> &'static str {
         (Part::PageHead, _) => "agent pane",
         (Part::TabChip, _) | (Part::LeadRow, Band::Narrow) => "Workbench",
         (Part::NamedRow, Band::Narrow) => "board column",
+        (Part::NavRow, Band::Narrow) => "Settings' list",
         _ => "list pane",
     }
 }

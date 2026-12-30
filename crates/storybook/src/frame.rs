@@ -97,17 +97,21 @@ pub(crate) enum Part {
     FoldRow,
     PickRow,
     TreeRow,
+    NavRow,
+    ReadingLine,
     PageHead,
     TabChip,
 }
 
 impl Part {
-    pub(crate) const ALL: [Part; 7] = [
+    pub(crate) const ALL: [Part; 9] = [
         Part::NamedRow,
         Part::LeadRow,
         Part::FoldRow,
         Part::PickRow,
         Part::TreeRow,
+        Part::NavRow,
+        Part::ReadingLine,
         Part::PageHead,
         Part::TabChip,
     ];
@@ -119,6 +123,8 @@ impl Part {
             Part::FoldRow => "fold_row",
             Part::PickRow => "pick_row",
             Part::TreeRow => "tree_row",
+            Part::NavRow => "nav_row",
+            Part::ReadingLine => "reading_line",
             Part::PageHead => "page_head",
             Part::TabChip => "tab_chip",
         }
@@ -136,6 +142,10 @@ impl Part {
             Part::FoldRow => "A row that opens what is under it",
             Part::PickRow => "A row a list's keys pick, beside the list's detail",
             Part::TreeRow => "A tree's row, as Files and Markdown draw theirs",
+            Part::NavRow => "A row that goes to a page or starts something",
+            Part::ReadingLine => {
+                "A line in reading content that opens something, answering by its ink"
+            }
             Part::PageHead => {
                 "A page's head: its name, a line on what it is for, its actions, a hairline under all"
             }

@@ -1,6 +1,6 @@
 use super::row::{
-    MAX_BRANCH_W, ProjectDrag, covered_tip, covering, fade_band, faded, hover_fill, keeps_press,
-    key_ring, menu_button, project_key, row_control, row_inks, row_surfaces,
+    MAX_BRANCH_W, ProjectDrag, covered_tip, covering, fade_band, faded, keeps_press, menu_button,
+    project_key, row_control,
 };
 use super::session::{signal_hint, status_mark};
 use crate::chat::pane::{ProjectFacts, SessionSignal};
@@ -253,34 +253,21 @@ pub(super) fn project_row(
         hint.insert(1, "Pinned to the top".into());
     }
     let key = project_key(&root.path);
-    let (rest, hovered) = row_surfaces(chosen, cx);
-    let (name_ink, meta_ink) = row_inks(chosen, cx);
-    let (shell, hover) = (cx.entity().downgrade(), hover_fill(cx));
+    let (rest, hovered) = onehand_ui::row_parts::fills(chosen, true, cx);
+    let meta_ink = onehand_ui::row_muted(chosen, cx);
+    let shell = cx.entity().downgrade();
     let radius = cx.palette().radius;
     let warning = crate::theme::status_ink(cx).warning;
     let (fold_path, ghost) = (root.path.clone(), root.label.clone());
     let label = root.label.clone();
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a rail row made by hand, which no shared builder draws"
-    )]
-    let row = div()
-        .id(gpui::ElementId::Name(key.clone()))
+    let drop_on = shell.clone();
+    let list = onehand_ui::RowKeys::List { here: ring };
+    onehand_ui::row_parts::frame(gpui::ElementId::Name(key.clone()), list)
+        .chosen(chosen)
+        .on_window()
         .debug_selector(move || format!("rail-project-{root_idx}"))
         .group(key.clone())
-        .h_flex()
-        .items_center()
-        .relative()
-        .h(crate::tokens::ROW_H)
-        .px_2()
-        .gap_2()
-        .rounded(radius)
-        .cursor_pointer();
-    row.when(chosen, |d| d.bg(super::row::chosen_fill(cx)))
-        .when(!chosen, |d| d.hover(move |d| d.bg(hover)))
-        .text_color(name_ink)
-        .font_medium()
         .on_click(
             cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| {
                 shell.rail_click_project(root_idx, window, cx);
@@ -319,6 +306,7 @@ pub(super) fn project_row(
             )
             .debug_selector(move || format!("rail-project-name-{root_idx}"))
             .min_w(super::row::NAME_MIN_W)
+            .font_medium()
             .tooltip(covered_tip(&key, move |window, cx| {
                 let hint = hint.clone();
                 // The path, last, is machine text and stands in its face.
@@ -499,24 +487,22 @@ pub(super) fn project_row(
                     ),
                 )),
         )
-        .when(ring, |row| row.child(key_ring(cx)))
         // Dropped by display position: `Workspace::move_root` writes the
         // permutation back into the roots, and clamps a drop across the pin
         // line rather than refusing it.
-        .on_drag(ProjectDrag { from: at }, move |_, _, _, cx| {
+        .drags(ProjectDrag { from: at }, move |_, _, _, cx| {
             let ghost = ghost.clone();
             cx.new(|_| DragGhost(SharedString::from(ghost)))
         })
-        .drag_over::<ProjectDrag>(|style, _, _, cx| style.bg(hover_fill(cx)))
-        .on_drop({
-            let target = shell.clone();
-            move |drag: &ProjectDrag, window, cx| {
+        .takes(
+            |_: &ProjectDrag| true,
+            move |drag, window, cx| {
                 let from = drag.from;
-                let _ = target.update(cx, |shell: &mut Shell, cx| {
+                let _ = drop_on.update(cx, |shell: &mut Shell, cx| {
                     shell.move_root(from, at, window, cx);
                 });
-            }
-        })
+            },
+        )
         .context_menu(move |menu, window, cx| {
             project_menu(root_idx, facts, asks, shell.clone())(menu, window, cx)
         })

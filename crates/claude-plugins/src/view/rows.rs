@@ -2,9 +2,9 @@ use super::details::{compact, component_chips, counted, note, open_details, tall
 use super::{ONE_AT_A_TIME, PluginsView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, ClickEvent, ClipboardItem, Context, Entity, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, div,
+    AnyElement, App, ClickEvent, ClipboardItem, Context, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div,
 };
 use onehand_core::claude_plugins::cli::{self, Available, Catalog, Change, Plugin, Scope, Verb};
 use onehand_ui::ContextMenu as _;
@@ -21,8 +21,17 @@ use onehand_ui::Named as _;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
+use onehand_ui::row_parts::frame;
 use onehand_ui::{Refuses as _, action, menu_below, menu_item};
+use onehand_ui::{RowFrame, RowKeys};
 use onehand_workbench::Ask;
+
+/// A plugin's row, its lines one under another: a tab stop on `focus`, which
+/// every listed plugin is given.
+fn row_frame(id: String, focus: Option<&FocusHandle>) -> RowFrame {
+    let keys = focus.map_or(RowKeys::List { here: false }, RowKeys::Own);
+    frame(SharedString::from(id), keys).lines()
+}
 
 impl PluginsView {
     /// One installed plugin.
@@ -42,10 +51,6 @@ impl PluginsView {
     /// opens, Space flips the switch. The switch, the update chip and the menu
     /// keep their presses to themselves, so reaching for one never opens the
     /// details as well.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a plugin row and its controls, made by hand, which no shared builder draws"
-    )]
     pub(super) fn installed_row(
         &self,
         i: usize,
@@ -53,8 +58,7 @@ impl PluginsView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = cx.palette();
-        let (muted, ring, hover) = (theme.muted_foreground, theme.ring, theme.list_hover);
+        let muted = cx.palette().muted_foreground;
         let on_here = plugin.in_force(Scope::Local);
         let busy = self.drive.busy().is_some();
         let here = plugin.flip(Scope::Local);
@@ -166,20 +170,8 @@ impl PluginsView {
         let key_flip = here;
 
         let group = SharedString::from(format!("plugin-row-group-{}", plugin.id));
-        div()
-            .id(SharedString::from(format!("plugin-row-{}", plugin.id)))
+        row_frame(format!("plugin-row-{}", plugin.id), handle.as_ref())
             .group(group.clone())
-            .when_some(handle, |row, handle| row.track_focus(&handle))
-            .v_flex()
-            .gap_1()
-            .w_full()
-            .px_2()
-            .py_2()
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .cursor_pointer()
-            .hover(|row| row.bg(hover))
-            .focus_visible(|row| row.border_color(ring))
             .on_click(move |_, window, cx| open_details(&open, window, cx))
             .on_action(move |_: &crate::PluginOpen, window, cx| {
                 open_details(&key_plugin, window, cx)
@@ -226,12 +218,7 @@ impl PluginsView {
                                 )
                                 .when_some(slot_focus, |slot, focus| slot.focus(&focus)),
                             )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .when(!busy, |d| d.cursor_pointer())
-                                    .child(switch),
-                            ),
+                            .child(div().flex_none().child(switch)),
                     ),
             )
             .child(origin)
@@ -434,7 +421,7 @@ impl PluginsView {
         catalog: &Catalog,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (muted, ring) = (cx.palette().muted_foreground, cx.palette().ring);
+        let muted = cx.palette().muted_foreground;
         let busy = self.drive.busy().is_some();
         let installed = catalog.installed.iter().find(|p| p.id == plugin.id);
         // A change still running on this row keeps its spinner in sight with
@@ -508,19 +495,8 @@ impl PluginsView {
         let focus = self.offered.get(i).cloned();
         let slot = onehand_ui::row_parts::hover_slot(group.clone(), shown, control)
             .when_some(focus.clone(), |slot, focus| slot.focus(&focus));
-        div()
-            .id(SharedString::from(format!("plugin-offered-{}", plugin.id)))
+        row_frame(format!("plugin-offered-{}", plugin.id), focus.as_ref())
             .group(group)
-            .when_some(focus, |row, focus| row.track_focus(&focus))
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .focus_visible(|row| row.border_color(ring))
-            .v_flex()
-            .w_full()
-            .min_w_0()
-            .px_2()
-            .py_2()
-            .gap_1()
             .child(
                 div()
                     .h_flex()

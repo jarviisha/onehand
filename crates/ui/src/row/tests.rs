@@ -16,7 +16,7 @@ impl Render for Tree {
         window.set_rem_size(px(16.));
         let close = crate::tab_close("close", "Close", cx);
         div().w(rems(20.)).child(
-            tree_row("tree", 0, false, cx)
+            tree_row("tree", 0, false)
                 .group("tree-group")
                 .child(div().flex_1().child("name"))
                 .child(

@@ -2,20 +2,19 @@ use super::fold_key;
 use super::metrics::{
     CODE_BLOCK_PAD, FOLD_INDENT, MAX_CODE_BLOCK_H, PARAGRAPH_GAP, TEXT_SM, TIGHT_GAP,
 };
-use super::parts::{
-    WorkingLine, copy_button, copy_turn_button, fold_box, fold_line, show_more, working_text,
-};
+use super::parts::{WorkingLine, copy_button, copy_turn_button, fold_box, show_more, working_text};
 use crate::chat::session::ChatSession;
 use crate::tokens::LEADING;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Entity, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement, StatefulInteractiveElement, StyleRefinement, Styled, Window, div, relative,
+    ParentElement, StyleRefinement, Styled, Window, div, relative,
 };
 use onehand_core::chat::{Md, Reply, Thought, TranscriptItemId, TurnAnswer, TurnEnding};
 use onehand_ui::Layout;
 use onehand_ui::MarkdownStyle;
 use onehand_ui::Paint;
+use onehand_ui::reading_line;
 
 // ── agent answer ────────────────────────────────────────────────────────────
 
@@ -237,7 +236,9 @@ pub(super) fn thought(
             });
         }
     };
-    let line = fold_line(("thought", fold_key(target)), open, cx).on_click(toggle);
+    let line = reading_line(("thought", fold_key(target)))
+        .folds(open)
+        .on_click(toggle);
     let line = match running {
         true => line.child(working_text(
             ("thinking", fold_key(target)),

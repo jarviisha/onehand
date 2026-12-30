@@ -8,9 +8,10 @@ use crate::settings::{about, field};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div,
+    Styled, Window, div,
 };
 use onehand_ui::Locked as _;
+use onehand_ui::RowKeys;
 use onehand_ui::ShortIcon as _;
 use onehand_ui::Tall as _;
 
@@ -123,7 +124,7 @@ fn step_row(
     };
     // On the open step's fill the quieter ink is taken under that fill's own.
     let muted = match open {
-        true => onehand_ui::middle_ink(onehand_ui::chosen_ink(cx), cx.palette().muted_foreground),
+        true => onehand_ui::row_muted(open, cx),
         false => crate::theme::meta_ink(cx),
     };
     let danger = crate::theme::status_ink(cx).danger;
@@ -132,26 +133,11 @@ fn step_row(
         true => step.id.value(cx).trim().to_string(),
         false => label,
     };
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a step's head that opens it, made by hand, which no shared builder draws"
-    )]
-    let head = div()
-        .id(("step-row", i))
-        .h_flex()
-        .items_center()
-        .gap_3()
-        .min_h(onehand_ui::STEP_LINE_H)
-        .px_2()
-        .rounded(cx.palette().radius)
-        .cursor_pointer()
+    let head = onehand_ui::row_parts::frame(("step-row", i), RowKeys::Own(&step.focus))
         // The step open beside is marked as a picked row is.
-        .map(|row| match open {
-            true => row
-                .bg(onehand_ui::chosen_fill(cx))
-                .text_color(onehand_ui::chosen_ink(cx)),
-            false => row.hover(|row| row.bg(cx.palette().list_hover)),
-        })
+        .chosen(open)
+        .in_timeline()
+        .named(name.clone())
         .on_click(click(handle, move |page, window, cx| {
             page.edit_open_step(window, cx, |d| d.toggle_step(i))
         }))

@@ -616,7 +616,7 @@ fn end_line(
         .right_3()
         .ml_neg_2()
         .h_3()
-        .child(drop_line(group, still, cx).ml_neg_px())
+        .child(drop_line(group, still, cx))
         .on_drop(land)
         .into_any_element()
 }

@@ -74,6 +74,8 @@ impl Kind {
 /// points at are all kept whatever the kind, so switching kinds and back
 /// loses nothing typed.
 pub struct StepDraft {
+    /// Its row's place in the Tab order, kept as the step is moved.
+    pub(super) focus: gpui::FocusHandle,
     pub id: onehand_ui::TextBox,
     pub label: onehand_ui::TextBox,
     pub kind: Kind,
@@ -243,6 +245,7 @@ impl StepDraft {
             _ => (None, None),
         };
         Self {
+            focus: cx.focus_handle().tab_stop(true),
             permissions,
             plan,
             id: input(&spec.id, window, cx),
