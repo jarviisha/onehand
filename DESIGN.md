@@ -397,7 +397,7 @@ Code: `crates/app/src/chat/transcript.rs`, `crates/app/src/chat/transcript/`, `c
 - When: two parts inside one region have to be told apart.
 - Then: a 1px `border`: under a strip; down a list's side facing its detail; under a page's head.
   A list page's line over its foot is `faint_rule`, so the edge-to-edge list reads as one
-  surface. A box on a page takes `border_strong`; a settings group keeps the hairline.
+  surface. A box on a page takes `border_strong`, a settings group too.
 - Unless: a folding block has no edge (*Transcript*).
 - Checked by: review.
 
@@ -451,7 +451,7 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | `window` | the window's fill: title bar, rail, gaps between boxes |
 | `well` / `muted_foreground` | quiet fills (every well), meta text |
 | `bubble_fill` / `said` | a prompt's bubble; what was said in a conversation |
-| `border` | every hairline: a region's box, a settings group |
+| `border` | every hairline: a region's box, a line in a group |
 | `border_strong` | a field's edge, a box's on a page |
 | `ring` | keyboard focus ([`T-24`](#t-24-keyboard-focus-is-the-ring-drawn-only-when-the-keyboard-moved-it)); the input surface under a dragged file; where a dragged item lands |
 | `selected` | the selected grey: the chosen item, the keys' row in a popup, an open tab, a ghost chosen or open |
@@ -463,14 +463,13 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 | `popover` | floating surfaces |
 | `secondary` | a button's own fill, a document's code on a dock |
 
-- `theme::dock_surface`, `theme::meta_ink`, `theme::raised`, `chosen_fill` and `chosen_ink` say
-  their roles in their doc comments.
-- Checked by: review.
+- `theme::dock_surface`, `theme::meta_ink` and `theme::raised` say theirs in their doc comments.
+- Checked by: guard `a_row_or_a_box_is_drawn_by_the_ui_crate`; review.
 
 #### T-22 Hover is a fill, a neutral step from the surface under it
 
-- When: the pointer is over something pickable.
-- Then: a row takes `list_hover` (rail: `window_hover`); a ghost a wash of ink, seen on any surface; a
+- When: the pointer is over something pickable; a row with nothing to open stays still.
+- Then: a row takes `list_hover` (rail: `window_hover`); a ghost a wash of ink; a
   secondary button its pointed-at step, the selected step being a chosen row's alone. Hover
   changes a fill, never an ink or a layout ([`K-04`](docs/ui-patterns.md#k-04-hover-changes-a-fill-never-an-ink-or-a-layout)).
 - Checked by: test `hover_stays_neutral`; look.
@@ -478,8 +477,8 @@ The palette is onehand's own, light and dark under one set of rules. Pairs under
 #### T-23 The chosen item stands on the selected grey
 
 - When: one item among several is chosen, or the keys rest on a row inside a popup.
-- Then: `chosen_fill`, solid and a step past hover (a row's fade and its controls are painted in
-  it), its name in `chosen_ink`; in a popup `selected`. A hovered selected row stays recognisable.
+- Then: the row's builder lays the fill, solid and a step past hover, and the name's ink; in a
+  popup `selected`. A hovered selected row stays recognisable.
   A list that also holds a choice marks it with a check, apart from the keys' row
   (`picker_row`).
 - Checked by: tests `the_chosen_row_reads_and_stands_off_a_hovered_one`,
