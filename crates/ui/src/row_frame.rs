@@ -11,7 +11,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AnyView, App, Div, ElementId, FocusHandle, Hsla, InteractiveElement, Interactivity,
     IntoElement, ParentElement, RenderOnce, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 /// Where the keyboard reaches a row, said by every row there is: one that can
@@ -251,9 +251,6 @@ impl InteractiveElement for RowFrame {
     }
 }
 
-/// How wide the edge of a card and of a plate is.
-const EDGE_W: gpui::Pixels = px(1.);
-
 /// Whether the keyboard, and not a press, holds `focus`.
 pub(crate) fn keyed(focus: Option<&FocusHandle>, window: &Window) -> bool {
     focus.is_some_and(|f| f.is_focused(window) && window.last_input_was_keyboard())
@@ -261,24 +258,14 @@ pub(crate) fn keyed(focus: Option<&FocusHandle>, window: &Window) -> bool {
 
 /// The ring on the row the keyboard is on: laid over its edge, last, so it
 /// takes no room and nothing the row holds covers it.
-pub(crate) fn ring(corner: gpui::Pixels, cx: &App) -> Div {
-    ring_at(px(0.), corner, cx)
-}
-
-/// [`ring`] for a box with an edge of its own: it stands on that edge, which
-/// would else show beside it.
-pub(crate) fn ring_on_edge(corner: gpui::Pixels, cx: &App) -> Div {
-    ring_at(-EDGE_W, corner, cx)
-}
-
-fn ring_at(inset: gpui::Pixels, corner: gpui::Pixels, cx: &App) -> Div {
+fn ring(corner: gpui::Pixels, cx: &App) -> Div {
     let p = cx.palette();
     div()
         .when(cfg!(any(test, feature = "test-support")), |ring| {
             ring.debug_selector(|| "row-ring".into())
         })
         .absolute()
-        .inset(inset)
+        .inset_0()
         .rounded(corner)
         .border_1()
         .border_color(p.ring)
@@ -304,6 +291,16 @@ fn look(chosen: bool, live: bool, refusing: bool, on_window: bool, cx: &App) -> 
             (false, true) => Some(chosen_ink(cx)),
             (false, false) => None,
         },
+    }
+}
+
+/// The edge of a card or a plate pressed whole, `rest` until the keyboard is on
+/// it. A box's own edge is painted over what it holds, so a [`ring`] laid
+/// there would be hidden by it: the edge is the ring instead.
+pub(crate) fn edge(ringed: bool, rest: Hsla, cx: &App) -> Hsla {
+    match ringed {
+        true => cx.palette().ring,
+        false => rest,
     }
 }
 

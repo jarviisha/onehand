@@ -95,6 +95,10 @@ impl RenderOnce for Plate {
         let p = cx.palette();
         let (muted, corner) = (p.muted_foreground, p.radius);
         let danger = crate::status_ink(cx).danger;
+        let rest = match self.fault {
+            Some(_) => danger,
+            None => p.border,
+        };
         let ringed = crate::row_frame::keyed(self.focus.as_ref(), window);
         let face = match self.picture {
             // Cropped to fill the plate: fitted inside it, a wide screenshot
@@ -135,12 +139,10 @@ impl RenderOnce for Plate {
             .flex_none()
             .w(THUMB_W)
             .h(THUMB_H)
+            .overflow_hidden()
             .rounded(corner)
             .border_1()
-            .border_color(match self.fault {
-                Some(_) => danger,
-                None => p.border,
-            })
+            .border_color(crate::row_frame::edge(ringed, rest, cx))
             // A fill of its own, so a bare plate reads as a thing and not a
             // hole in what it rests on.
             .bg(p.secondary)
@@ -151,24 +153,17 @@ impl RenderOnce for Plate {
             .when_some(self.press, |plate, press| {
                 plate
                     .cursor_pointer()
-                    .hover(move |plate| plate.border_color(muted))
+                    .when(!ringed, |plate| {
+                        plate.hover(move |plate| plate.border_color(muted))
+                    })
                     .on_click(move |event, window, cx| press(event, window, cx))
             })
-            // What it shows is cut to its corner; the ring over its edge is not.
-            .child(
-                div()
-                    .size_full()
-                    .relative()
-                    .overflow_hidden()
-                    .rounded(corner)
-                    .child(face)
-                    .child(caption),
-            )
+            .child(face)
+            .child(caption)
             .children(
                 (self.corner)
                     .map(|control| div().absolute().top_0().right_0().p_0p5().child(control)),
             )
-            .children(ringed.then(|| crate::row_frame::ring_on_edge(corner, cx)))
     }
 }
 

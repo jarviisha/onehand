@@ -264,15 +264,16 @@ impl RenderOnce for PressCard {
             .p_3()
             .rounded(corner)
             .border_1()
-            .border_color(edge)
+            .border_color(crate::row_frame::edge(ringed, edge, cx))
             .when_some(self.focus, |card, focus| card.track_focus(&focus))
             .when_some(self.press, |card, press| {
                 card.cursor_pointer()
-                    .hover(move |card| card.border_color(raised))
+                    .when(!ringed, |card| {
+                        card.hover(move |card| card.border_color(raised))
+                    })
                     .on_click(move |event, window, cx| press(event, window, cx))
             })
             .children(self.children)
-            .children(ringed.then(|| crate::row_frame::ring_on_edge(corner, cx)))
     }
 }
 
