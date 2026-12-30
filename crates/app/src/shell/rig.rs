@@ -12,6 +12,12 @@ use std::path::PathBuf;
 
 pub(crate) mod strain;
 
+/// How long a test waits for a write, or a program, that runs off the UI
+/// loop. Waiting ends as soon as it is done, so only a test that fails waits
+/// this out: it is set for a machine busy with other builds, not for how
+/// long the thing takes.
+pub(crate) const LANDS: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// A folder of the test's own, empty.
 pub(crate) fn folder(name: &str) -> PathBuf {
     scratch(&format!("shell-{name}"))

@@ -21,6 +21,14 @@ fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext
     panic!("never came to pass");
 }
 
+/// Let every write asked for land, and its answer come back.
+fn landed(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let writer = cx.update(|_, cx| Shared::global(cx).writer.clone());
+    assert!(writer.flush(crate::shell::rig::LANDS));
+    cx.run_until_parked();
+}
+
 /// A boards' drive writing into `store`, with project `id`'s board holding
 /// `todo` written there.
 fn boards(id: &ProjectId, store: &Path, todo: &[u64], cx: &mut VisualTestContext) {
@@ -300,7 +308,7 @@ fn open_board<'a>(
         });
         crate::board::carry(fx, cx);
     });
-    cx.run_until_parked();
+    landed(cx);
     (id, store, handle, cx)
 }
 
@@ -313,7 +321,7 @@ fn place(
 ) {
     let (id, to) = (id.clone(), to.map(String::from));
     cx.update(|window, cx| crate::board::place(&id, issue, to, before, window, cx));
-    cx.run_until_parked();
+    landed(cx);
 }
 
 /// To do holding issues 4 and 9, each worked by a task, so a look keeps
@@ -348,6 +356,7 @@ fn placing_an_issue_before_another_moves_it_there(cx: &mut TestAppContext) {
 fn placing_an_issue_where_it_stands_writes_nothing(cx: &mut TestAppContext) {
     let (id, store, _, cx) = open_board("place-same", 72, worked_todo(), cx);
     let before = file_of(&store, &id);
+    assert!(before.contains("issue = 9"), "{before}");
     place(&id, 9, Some("todo"), None, cx);
     assert_eq!(file_of(&store, &id), before);
     assert_eq!(order(&id, cx), [4, 9]);

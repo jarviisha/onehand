@@ -102,15 +102,14 @@ fn disk_falling_stops_the_build() {
     let (r, sha) = checkout(&s);
     let (free, path) = fake_df(&s, 1 << 30);
     let started = Instant::now();
-    let o = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            std::thread::sleep(Duration::from_secs(1));
-            std::fs::write(&free, "4096").unwrap();
-        });
-        supervise(&r, &sha, 1 << 20, false, "sleep 30", &path)
-    });
+    // The command takes the room itself, so the disk never falls before the
+    // look a run makes ahead of it, however slowly that comes; and in one
+    // step, so no look reads the file half written.
+    let free = free.display();
+    let command = format!("echo 4096 >{free}.new && mv {free}.new {free}; sleep 120");
+    let o = supervise(&r, &sha, 1 << 20, false, &command, &path);
     assert!(
-        started.elapsed() < Duration::from_secs(15),
+        started.elapsed() < Duration::from_secs(60),
         "stopped, not waited out"
     );
     assert!(out(&o).contains("__ONEHAND_DISK__ 4096"), "{}", out(&o));

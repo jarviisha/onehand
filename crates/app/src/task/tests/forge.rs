@@ -3,9 +3,8 @@
 //! asked, a call that fails, or has no forge to go to, said to the drive, and
 //! the status checks looked at on the clock until they say something.
 
-use super::{app, begun, brief, git, kept, placed, repo, settle, temp_dir};
+use super::{app, begun, brief, git, kept, landed, placed, repo, settle, temp_dir};
 use crate::chat::session::tests::carrier;
-use crate::task::Tasks;
 use crate::task::start;
 use gpui::TestAppContext;
 use onehand_core::acp::AcpRequest;
@@ -261,10 +260,7 @@ impl Going {
     /// its branch.
     fn until_asked(&self, calls: usize, cx: &mut TestAppContext) {
         for _ in 0..250 {
-            cx.run_until_parked();
-            let writer = cx.update(|cx| cx.global::<Tasks>().writer.clone());
-            assert!(writer.flush(Duration::from_secs(5)));
-            cx.run_until_parked();
+            landed(cx);
             if FORGE.asked_of(&self.branch).len() >= calls {
                 return;
             }

@@ -3,7 +3,7 @@
 //! done and its room is given on; and a board, which pulls once room frees
 //! and counts on its column's head what holds it.
 
-use super::{app, begun, brief, kept, one_agent_step, placed, repo, temp_dir};
+use super::{app, begun, brief, kept, landed, one_agent_step, placed, repo, temp_dir};
 use crate::chat::session::ChatSession;
 use crate::chat::session::tests::carrier;
 use crate::task::start;
@@ -96,10 +96,7 @@ fn room_given_reaches_the_waiting_run(cx: &mut TestAppContext) {
     assert_eq!(prompts(&mut second), 0);
     // The first is done: its room goes to the second, which is prompted.
     carrier::turn(&mut tx1);
-    cx.run_until_parked();
-    let writer = cx.update(|cx| cx.global::<crate::task::Tasks>().writer.clone());
-    assert!(writer.flush(std::time::Duration::from_secs(5)));
-    cx.run_until_parked();
+    landed(cx);
     assert_eq!(kept("32", cx).outcome(), Some(Outcome::Done));
     assert_eq!(prompts(&mut second), 1);
     assert_eq!(at("33", &project, cx), "Do");
