@@ -158,7 +158,6 @@ fn own(dark: bool, ui_family: &str, mono_family: &str) -> Palette {
         window_foreground: "#cccccc", "#3b3b3b";
         window_hover_foreground: "#cccccc", "#3b3b3b";
         tab_foreground: "#9d9d9d", "#616161";
-        tab_active_foreground: "#ffffff", "#3b3b3b";
         caret: "#cccccc", "#3b3b3b";
         link: "#cccccc", "#3b3b3b";
         muted_foreground: "#9d9d9d", "#616161";

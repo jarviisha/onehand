@@ -1,16 +1,14 @@
-//! Tabs and the bars that hold them: a dock's bar, a tab inside content, the
-//! select that names one of several and opens the rest, and the cross that
-//! closes one.
+//! Tabs: one of several and the list they stand in, the select that names one
+//! of several and opens the rest, and the cross that closes one.
 
 use crate::Layout as _;
 use crate::Named as _;
-use crate::Paint as _;
 use crate::Quiet as _;
 use crate::Short as _;
 use crate::ShortIcon as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, ElementId, InteractiveElement as _, ParentElement as _, Rems, SharedString,
+    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Rems, SharedString,
     StatefulInteractiveElement as _, Styled as _, rems,
 };
 
@@ -19,7 +17,7 @@ use std::rc::Rc;
 
 /// A tab never grows past this; a longer name truncates and says itself in
 /// full on hover.
-pub const TAB_MAX_W: Rems = rems(10.);
+const TAB_MAX_W: Rems = rems(10.);
 /// A width a view measures of one of its boxes, as last laid out, and reads on
 /// the next frame.
 pub type Measured = Rc<Cell<Rems>>;
@@ -76,87 +74,83 @@ pub fn tab_select(
         .child(gpui::div().min_w_0().truncate().child(label))
 }
 
-/// One tab: a flat label, the chosen one on the selected fill and in its ink,
-/// the rest muted and taking the row hover, truncating with its full `hint` on
-/// hover. The caller caps its width, says what a press does, and adds what
-/// follows the name: a mark, then [`tab_close`].
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a tab chip is a shared builder, and it gives the pointer"
-)]
-pub fn tab_chip(
-    id: impl Into<ElementId>,
-    label: SharedString,
-    hint: SharedString,
+/// One tab of several, made by [`tab`].
+#[derive(IntoElement)]
+pub struct Tab {
+    press: crate::Action,
+    name: SharedString,
     chosen: bool,
-    cx: &App,
-) -> gpui::Stateful<gpui::Div> {
-    let theme = cx.palette();
-    gpui::div()
-        .id(id)
-        .h_flex()
-        .items_center()
-        .flex_none()
-        .h_6()
-        .pl_2()
-        .gap_1()
-        // Chrome, and said so here: neither strip that holds a tab sets a
-        // size, so a tab took the panel's reading size and stood a step above
-        // the buttons beside it.
-        .text_size(crate::tokens::CHROME_TEXT)
-        .rounded(theme.radius)
-        .cursor_pointer()
-        .text_color(match chosen {
-            true => crate::chosen_ink(cx),
-            false => theme.muted_foreground,
-        })
-        .when(chosen, |tab| tab.bg(crate::chosen_fill(cx)))
-        .when(!chosen, |tab| tab.hover(|tab| tab.bg(theme.list_hover)))
-        .tooltip(crate::tip(hint))
-        // `min_w_0` lets the name shrink far enough to ellipsize at all.
-        .child(gpui::div().min_w_0().truncate().child(label))
+    count: Option<usize>,
 }
 
-/// A dock's bar of tabs: a strip with no fill, a line under it parting it from
-/// what it heads, on the box it heads, its tabs ([`panel_tab_frame`]) parted from each other by
-/// space, its controls at its end. The caller adds the tabs, then whatever
-/// ends the bar.
-pub fn tab_bar(cx: &App) -> gpui::Div {
-    crate::strip(cx)
-        .px_1()
-        .gap_1()
-        .border_b_1()
-        .border_color(cx.palette().border)
+/// A tab named `name`, `chosen` while its content shows: a button at a small
+/// control's height, muted, the chosen one on the selected fill in the content
+/// ink. A name past [`TAB_MAX_W`] is cut and said whole on hover.
+pub fn tab(id: impl Into<ElementId>, name: impl Into<SharedString>, chosen: bool) -> Tab {
+    let name = name.into();
+    Tab {
+        press: crate::action(id)
+            .tab(chosen)
+            .short()
+            .gives_way_to(TAB_MAX_W)
+            .label(name.clone()),
+        name,
+        chosen,
+        count: None,
+    }
 }
 
-/// One tab of a [`tab_bar`], for a tab whose press is a control of its own (a
-/// button the keyboard reaches): a small control's height, the chosen one a
-/// rounded fill (the selected grey) with its name in the content ink, the rest in
-/// the bar's muted ink and inked under the pointer. The caller insets what it
-/// holds and caps its width.
-pub fn panel_tab_frame(
-    id: impl Into<ElementId>,
-    chosen: bool,
-    cx: &App,
-) -> gpui::Stateful<gpui::Div> {
-    let theme = cx.palette();
-    let lit = theme.tab_active_foreground;
+impl Tab {
+    /// How many of what it names there are, after the name.
+    pub fn count(mut self, n: usize) -> Self {
+        self.count = Some(n);
+        self
+    }
+
+    /// Shows its content.
+    pub fn on_click(
+        mut self,
+        press: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static,
+    ) -> Self {
+        self.press = self.press.on_click(press);
+        self
+    }
+
+    /// Findable by `selector` in a test's window.
+    pub fn debug_selector(mut self, selector: impl FnOnce() -> String) -> Self {
+        self.press = self.press.debug_selector(selector);
+        self
+    }
+}
+
+impl gpui::RenderOnce for Tab {
+    fn render(self, _: &mut gpui::Window, cx: &mut App) -> impl gpui::IntoElement {
+        let Self {
+            press,
+            name,
+            chosen,
+            count,
+        } = self;
+        press.when_some(count, |press, n| {
+            press.accessibility_label(format!("{name}, {n}")).child(
+                gpui::div()
+                    .flex_none()
+                    .text_xs()
+                    .text_color(crate::row_muted(chosen, cx))
+                    .child(n.to_string()),
+            )
+        })
+    }
+}
+
+/// Tabs side by side, said to be a list of them. The caller lays them out.
+pub fn tab_list(id: impl Into<ElementId>) -> gpui::Stateful<gpui::Div> {
     gpui::div()
         .id(id)
-        .relative()
+        .role(gpui::Role::TabList)
         .h_flex()
         .items_center()
-        .flex_none()
-        .h(crate::tokens::CONTROL_H)
         .gap_1()
-        .rounded(theme.radius)
-        .text_size(crate::tokens::CHROME_TEXT)
-        .map(|tab| match chosen {
-            true => tab.bg(theme.selected).text_color(crate::chosen_ink(cx)),
-            false => tab
-                .text_color(theme.tab_foreground)
-                .hover(move |tab| tab.text_color(lit)),
-        })
 }
 
 /// The cross closing a tab, always shown, its glyph muted. The caller's press
@@ -168,3 +162,6 @@ pub fn tab_close(id: impl Into<ElementId>, hint: &'static str, cx: &App) -> crat
         .icon(crate::Icon::Close)
         .named(hint)
 }
+
+#[cfg(test)]
+mod tests;

@@ -58,8 +58,6 @@ pub struct Palette {
     pub window_hover: Hsla,
     pub window_hover_foreground: Hsla,
     pub tab_foreground: Hsla,
-    /// The chosen tab's ink.
-    pub tab_active_foreground: Hsla,
     /// The one blue: the action to press, and a step done.
     pub primary: Hsla,
     /// The word on the primary fill.

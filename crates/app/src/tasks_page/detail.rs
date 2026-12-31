@@ -344,7 +344,7 @@ fn trail(
     row: &Row,
     held: bool,
     cx: &mut Context<TasksPage>,
-) -> gpui::Div {
+) -> onehand_ui::Strip {
     let project = row
         .project
         .file_name()
@@ -409,8 +409,8 @@ fn trail(
             menu
         },
     );
-    onehand_ui::strip(cx)
-        .px_0()
+    onehand_ui::strip()
+        .flush()
         .child(back)
         .child(div().flex_1())
         .children(primary)

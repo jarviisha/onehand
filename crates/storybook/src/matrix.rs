@@ -165,7 +165,7 @@ fn content(
         Part::PageHead => {
             head(key, &title, case, cx).map(|head| page_top(None, [head]).into_any_element())
         }
-        Part::TabChip => Some(issue_tabs(key, &title, cx)),
+        Part::TabChip => Some(issue_tabs(key, &title)),
         _ => row(part, key, &title, case, handles, cx),
     }
 }

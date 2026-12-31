@@ -87,24 +87,16 @@ impl TerminalPanel {
         &self,
         name: Option<SharedString>,
         cx: &mut Context<Self>,
-    ) -> gpui::Stateful<gpui::Div> {
-        onehand_ui::tab_bar(cx)
-            .id("terminal-bar")
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .px_2()
-                    .truncate()
-                    .text_size(onehand_ui::tokens::CHROME_TEXT)
-                    .children(name),
-            )
+    ) -> onehand_ui::Strip {
+        onehand_ui::workbench_strip()
+            .tabs()
+            .child(div().flex_1().min_w_0().px_2().truncate().children(name))
             // Muted, like the conversation header's own controls: a
             // ghost button in full ink would be the brightest thing in
             // the panel. The hover fill brings it back on the one about
             // to be pressed.
             .child(
-                div().h_flex().items_center().px_1().child(
+                div().h_flex().items_center().child(
                     onehand_ui::strip_control("add-shell", Icon::Plus, false, cx)
                         .named("New shell in this project")
                         .on_click(cx.listener(|panel: &mut Self, _, window, cx| {

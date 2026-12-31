@@ -163,17 +163,20 @@ impl Toasts {
         });
     }
 
-    fn dismiss(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+    /// Toast `id` on its way out; false where it was going already.
+    fn dismiss(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(item) = self.items.iter_mut().find(|item| item.id == id) else {
-            return;
+            return false;
         };
-        if !matches!(item.phase, Phase::Ending(_)) {
-            item.phase = Phase::Ending(Duration::ZERO);
-            let focus = item.focus.clone();
-            self.give_back(&focus, window, cx);
-            self.tick_on(window, cx);
-            cx.notify();
+        if matches!(item.phase, Phase::Ending(_)) {
+            return false;
         }
+        item.phase = Phase::Ending(Duration::ZERO);
+        let focus = item.focus.clone();
+        self.give_back(&focus, window, cx);
+        self.tick_on(window, cx);
+        cx.notify();
+        true
     }
 
     /// Move the keyboard by `go`, a press of Tab, keeping where it was where
@@ -333,10 +336,13 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
         Kind::Warning => (crate::Icon::TriangleAlert, palette.warning),
         Kind::Error => (crate::Icon::CircleX, palette.danger),
     };
+    let closing = matches!(item.phase, Phase::Ending(_));
     let toasts = cx.entity().downgrade();
     let way_out = item.toast.way_out.clone().map(|(then, press)| {
         let toasts = toasts.clone();
         crate::action("toast-way-out")
+            // Going, it is answered already.
+            .when(closing, crate::Action::pointer_only)
             .debug_selector(move || format!("toast-way-out-{id}"))
             .secondary()
             .label(then)
@@ -344,14 +350,14 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
             .on_click(move |_, window, cx| {
                 // Gone first, so what the press opens keeps the place the
                 // keyboard was in, not this button.
-                _ = toasts.update(cx, |toasts, cx| toasts.dismiss(id, window, cx));
-                press(window, cx);
+                if let Ok(true) = toasts.update(cx, |toasts, cx| toasts.dismiss(id, window, cx)) {
+                    press(window, cx);
+                }
             })
     });
     // With no way out it goes by itself, so its mark waits for the pointer
     // and Tab passes it by.
     let passing = way_out.is_none();
-    let closing = matches!(item.phase, Phase::Ending(_));
     div()
         .id(ElementId::NamedInteger("toast".into(), id))
         .debug_selector(move || format!("toast-{id}"))
@@ -359,7 +365,10 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
             Kind::Warning | Kind::Error => Role::Alert,
             Kind::Info | Kind::Success => Role::Status,
         })
+        // Round its buttons, to know the keyboard is among them. A press on
+        // its words leaves the keyboard where it is.
         .track_focus(&item.focus)
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .h_flex()
         .group("toast")
         .relative()
@@ -403,7 +412,7 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
                 })
                 .child(
                     crate::action("close")
-                        .when(passing, crate::Action::pointer_only)
+                        .when(passing || closing, crate::Action::pointer_only)
                         .debug_selector(move || format!("toast-close-{id}"))
                         .quiet(cx)
                         .on_plate()

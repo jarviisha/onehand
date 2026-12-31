@@ -527,7 +527,7 @@ impl ChangesView {
             cx,
         );
         let open = self.plan.sections.iter().any(Section::is_open);
-        mode_strip(cx)
+        mode_strip()
             .child(self.comparison(cx))
             .child(div().flex_1())
             .child(

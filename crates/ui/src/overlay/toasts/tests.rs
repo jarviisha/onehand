@@ -383,6 +383,48 @@ fn a_toast_that_goes_gives_the_keyboard_back(cx: &mut TestAppContext) {
     assert!(rig.on(&stop), "replaced");
 }
 
+/// A press on a toast's words, or one closing it, leaves the keyboard where it
+/// is, and an answered one answers nothing twice on its way out.
+#[gpui::test]
+fn a_press_on_a_toast_leaves_the_keyboard(cx: &mut TestAppContext) {
+    let (mut rig, stop) = desk(cx);
+    let presses = Rc::new(Cell::new(0));
+    rig.push(way_out("Saving", &presses));
+    rig.wait(ENTER);
+    let card = rig.bounds("toast-1").expect("drawn");
+    let words = gpui::point(card.left() + px(60.), card.center().y);
+    rig.cx.simulate_click(words, Modifiers::none());
+    assert!(rig.on(&stop), "its words");
+    let button = rig.bounds("toast-way-out-1").expect("drawn").center();
+    rig.cx.simulate_click(button, Modifiers::none());
+    rig.cx.simulate_click(button, Modifiers::none());
+    assert_eq!(presses.get(), 1);
+    rig.keys("tab");
+    assert!(rig.on(&stop), "no stop on its way out");
+    rig.wait(EXIT);
+    rig.push(crate::toast::warning("Half done"));
+    let at = rig.bounds("toast-2").expect("drawn").center();
+    rig.cx
+        .simulate_mouse_down(at, MouseButton::Middle, Modifiers::none());
+    rig.cx
+        .simulate_mouse_up(at, MouseButton::Middle, Modifiers::none());
+    assert!(rig.on(&stop), "closed by the middle button");
+}
+
+/// The eleventh toast sends the oldest away, and the keyboard in it goes back.
+#[gpui::test]
+fn a_toast_pushed_out_gives_the_keyboard_back(cx: &mut TestAppContext) {
+    let (mut rig, stop) = desk(cx);
+    let presses = Rc::new(Cell::new(0));
+    rig.push(way_out("Saving", &presses));
+    rig.keys("tab");
+    assert!(!rig.on(&stop));
+    for n in 0..super::SHOWN {
+        rig.push(crate::toast::info(format!("Toast {n}")));
+    }
+    assert!(rig.on(&stop));
+}
+
 /// The keyboard in the column holds every toast, as the pointer does.
 #[gpui::test]
 fn the_keyboard_in_the_column_holds_its_toasts(cx: &mut TestAppContext) {

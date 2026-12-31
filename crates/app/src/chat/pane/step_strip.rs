@@ -57,7 +57,7 @@ impl ChatPane {
                 )
         });
         Some(
-            onehand_ui::strip(cx)
+            onehand_ui::strip()
                 .child(div().flex_none().child(shown.name))
                 .child(
                     div()

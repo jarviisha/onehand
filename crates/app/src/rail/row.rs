@@ -100,8 +100,8 @@ pub(super) fn covering(actions: Stateful<Div>, group: &SharedString) -> Stateful
     })
 }
 
-/// `tip` for something row `group`'s hover actions lie
-/// over, drawn as nothing while the pointer is on those actions.
+/// `tip` for something row `group`'s hover actions lie over, drawn as nothing
+/// while the pointer is on those actions.
 ///
 /// Under them the pointer is on both the covered text and an action, each
 /// with a tooltip of its own; this keeps the text's from standing while the

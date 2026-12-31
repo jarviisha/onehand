@@ -121,12 +121,12 @@ impl ChatPane {
         // the edge every other measurement in the panel is taken from -- and
         // sized by its contents it moved whenever a badge appeared or a title
         // wrapped, taking the top of the conversation with it.
-        onehand_ui::strip(cx)
+        onehand_ui::strip()
             .debug_selector(|| "pane-header".into())
             // On a page, and on the project page that stands where no
             // conversation shows, the name stands as far off the pane's edge as
             // the page's body does, so the two start on one line.
-            .when(self.page.is_some() || !live, |header| header.px_8())
+            .when(self.page.is_some() || !live, |header| header.on_page())
             // **No rule under it.** A hairline is an edge between two surfaces,
             // and there are not two here: the header and the transcript are one
             // reading surface, and what separates them is that one is a row of

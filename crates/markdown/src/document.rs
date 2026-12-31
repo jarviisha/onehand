@@ -302,7 +302,7 @@ pub(crate) fn reader(
         .h_full()
         .v_flex()
         .child(
-            onehand_ui::mode_strip(cx)
+            onehand_ui::mode_strip()
                 .children(back)
                 // What the strip names: the document, in full ink.
                 .child(

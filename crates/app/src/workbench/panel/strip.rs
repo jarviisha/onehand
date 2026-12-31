@@ -3,7 +3,6 @@
 
 use super::{Workbench, WorkbenchEvent};
 use crate::controls::Named as _;
-use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Context, InteractiveElement as _, IntoElement, ParentElement, Styled, Window, div,
@@ -33,18 +32,19 @@ impl Workbench {
         let offered = self.refused.is_none();
         // The dock's tab bar, as tall as the conversation's header beside it
         // so the two line up across the gap.
-        onehand_ui::tab_bar(cx)
+        onehand_ui::workbench_strip()
+            .tabs()
             // The way back to the conversation, while this panel has taken the
             // area because the window cannot hold the two side by side. A
             // maximized panel has its own way back at the other end.
             .when(back, |strip| {
-                strip.child(div().h_flex().items_center().px_1().child(
+                strip.child(
                     onehand_ui::back_link("step-aside", "Conversation").on_click(cx.listener(
                         |_: &mut Self, _, _, cx| {
                             cx.emit(WorkbenchEvent::StepAside);
                         },
                     )),
-                ))
+                )
             })
             // The modes are the one part of the row that gives way, so the
             // controls at its end are on screen at any width.
@@ -61,7 +61,7 @@ impl Workbench {
                         view.clone(),
                     ))
                     .when(offered, |modes| match compact {
-                        true => modes.items_center().px_1().child(
+                        true => modes.items_center().child(
                             div()
                                 .debug_selector(|| "workbench-mode-select".into())
                                 .min_w_0()
@@ -69,10 +69,8 @@ impl Workbench {
                         ),
                         // At their own width, which is what they take.
                         false => modes.child(
-                            div()
-                                .h_flex()
+                            onehand_ui::tab_list("workbench-mode-tabs")
                                 .flex_none()
-                                .gap_1()
                                 .relative()
                                 .child(onehand_ui::measure_width(self.modes_need.clone(), view))
                                 .children(
@@ -137,9 +135,7 @@ fn hide_control(cx: &mut Context<Workbench>) -> Action {
         }))
 }
 
-/// One mode on the bar: a dock's tab, the showing one on the open tab's fill
-/// with its name in the chosen ink, at most a tab's width and truncating.
-/// Its press is a text button inside the tab, so the keyboard reaches it.
+/// One mode on the bar.
 fn mode_tab(
     label: &'static str,
     which: ModeId,
@@ -147,25 +143,11 @@ fn mode_tab(
     cx: &mut Context<Workbench>,
 ) -> impl IntoElement + use<> {
     let chosen = which == active;
-    onehand_ui::panel_tab_frame(
-        gpui::ElementId::Name(format!("workbench-mode-tab-{}", which.as_str()).into()),
-        chosen,
-        cx,
-    )
-    .max_w(onehand_ui::TAB_MAX_W)
-    .px_1()
-    .debug_selector(move || format!("workbench-mode-tab-{}", which.as_str()))
-    .child(
-        crate::controls::action(which.as_str())
-            .words_only()
-            .short()
-            .gives_way()
-            .selected(chosen)
-            .label(label)
-            .on_click(cx.listener(move |panel: &mut Workbench, _, _, cx| {
-                panel.set_mode(which, cx);
-            })),
-    )
+    onehand_ui::tab(which.as_str(), label, chosen)
+        .debug_selector(move || format!("workbench-mode-tab-{}", which.as_str()))
+        .on_click(cx.listener(move |panel: &mut Workbench, _, _, cx| {
+            panel.set_mode(which, cx);
+        }))
 }
 
 /// The modes as one control naming the showing one and opening the others,

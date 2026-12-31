@@ -108,7 +108,7 @@ impl IssuesView {
                     Some(issues) => self.detail(&root, &issues, None, window, cx),
                     None => hint("Reading issues…", cx),
                 };
-                let bar = strip(cx)
+                let bar = strip()
                     .child(
                         div()
                             .flex_1()

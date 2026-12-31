@@ -175,9 +175,9 @@ impl MenuView {
     fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
         if self.selected != Some(ix) {
             self.selected = Some(ix);
-            // The first that acts brings what stands over it into view too, its
-            // heading.
-            let first = !self.items[..ix].iter().any(Self::acts);
+            // The first row brings the heading over it into view too.
+            let first = !(self.items[..ix].iter())
+                .any(|item| matches!(item, Item::Row(_) | Item::Submenu { .. }));
             self.scroll.scroll_to_item(if first { 0 } else { ix });
             cx.notify();
         }
