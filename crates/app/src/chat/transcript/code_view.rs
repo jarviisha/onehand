@@ -7,7 +7,7 @@
 //! the list and are highlighted as the block was.
 
 use super::metrics::{CODE_BLOCK_PAD, MAX_CODE_BLOCK_H};
-use crate::controls::{Quiet as _, Short as _};
+use crate::controls::Quiet as _;
 use crate::tokens::{CHROME_TEXT, CODE_TEXT, LEADING};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClipboardItem, ParentElement, Rems, SharedString, Styled, Window, div, rems};
@@ -73,61 +73,61 @@ pub(super) fn open(
     // Fenced once: the dialog is built again on every frame it shows.
     let (shown, total) = capped(&code, CODE_VIEW_MAX_LINES);
     let fenced = SharedString::from(fence(shown, lang.as_deref()));
-    window.open_dialog(cx, move |dialog, window, cx| {
-        let body = onehand_ui::markdown("code-view-body", fenced.clone())
-            .selectable(true)
-            // The prose style without the height cap on a fenced block: the
-            // dialog is where the block is read whole, and its own box scrolls.
-            .style(super::prose::prose_style(window, cx).uncapped());
-        let code = code.clone();
-        let title = lang
-            .clone()
-            .filter(|l| !l.trim().is_empty())
-            .unwrap_or_else(|| "Code".into());
-        dialog
-            .size(onehand_ui::DialogSize::Viewer, window)
-            .close_button(false)
-            .titled(title, cx)
-            .child(
-                div()
-                    .v_flex()
-                    .gap_2()
-                    .child(crate::dialogs::scrolled(
-                        "code-view-scroll",
-                        CODE_VIEW_MAX_H,
-                        body,
-                    ))
-                    .when_some(total, |col, total| {
-                        col.child(
-                            div()
-                                .text_size(CHROME_TEXT)
-                                .text_color(cx.palette().muted_foreground)
-                                .child(format!(
-                                    "Showing the first {CODE_VIEW_MAX_LINES} of {total} lines. \
+    window.open_dialog(
+        onehand_ui::DialogRole::Reader,
+        cx,
+        move |dialog, window, cx| {
+            let body = onehand_ui::markdown("code-view-body", fenced.clone())
+                .selectable(true)
+                // The prose style without the height cap on a fenced block: the
+                // dialog is where the block is read whole, and its own box scrolls.
+                .style(super::prose::prose_style(window, cx).uncapped());
+            let code = code.clone();
+            let title = lang
+                .clone()
+                .filter(|l| !l.trim().is_empty())
+                .unwrap_or_else(|| "Code".into());
+            dialog
+                .titled(title, cx)
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_2()
+                        .child(crate::dialogs::scrolled(
+                            "code-view-scroll",
+                            CODE_VIEW_MAX_H,
+                            body,
+                        ))
+                        .when_some(total, |col, total| {
+                            col.child(
+                                div()
+                                    .text_size(CHROME_TEXT)
+                                    .text_color(cx.palette().muted_foreground)
+                                    .child(format!(
+                                        "Showing the first {CODE_VIEW_MAX_LINES} of {total} lines. \
                                      Copy takes them all."
-                                )),
-                        )
-                    }),
-            )
-            .actions(
-                onehand_ui::dialog_actions(
-                    crate::controls::action("code-view-close")
-                        .short()
-                        .quiet(cx)
-                        .label("Close")
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                )
-                .primary(
-                    crate::controls::action("code-view-copy")
-                        .short()
-                        .primary()
-                        .label("Copy")
-                        .on_click(move |_, _, cx: &mut App| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
+                                    )),
+                            )
                         }),
-                ),
-            )
-    });
+                )
+                .actions(
+                    onehand_ui::dialog_actions(
+                        crate::controls::action("code-view-close")
+                            .quiet(cx)
+                            .label("Close")
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .primary(
+                        crate::controls::action("code-view-copy")
+                            .primary()
+                            .label("Copy")
+                            .on_click(move |_, _, cx: &mut App| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
+                            }),
+                    ),
+                )
+        },
+    );
 }
 
 #[cfg(test)]

@@ -89,14 +89,7 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
     let row = nav_row(id, icon, label, RowKeys::Own(focus))
         .chosen(on)
         .on_window()
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            let tip = onehand_ui::Tip::new(tip);
-            match key {
-                Some(key) => tip.action(key, None),
-                None => tip,
-            }
-            .build(window, cx)
-        }))
+        .tooltip(onehand_ui::keyed_tip(tip, key))
         .on_click(
             cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| go(shell, window, cx)),
         );

@@ -527,7 +527,9 @@ impl ChangesView {
             cx,
         );
         let open = self.plan.sections.iter().any(Section::is_open);
-        mode_strip(cx)
+        // Its picker brings its own inset.
+        mode_strip()
+            .tabs()
             .child(self.comparison(cx))
             .child(div().flex_1())
             .child(
@@ -582,7 +584,7 @@ impl ChangesView {
                             format!("changes-{comparison:?}"),
                             comparison.name(base.as_deref()),
                         )
-                        .acts()
+                        .row()
                         .checked(comparison == current)
                         .on_click(move |_, _, cx: &mut App| {
                             view.update(cx, |view, cx| view.compare(comparison, cx))
@@ -622,7 +624,7 @@ impl ChangesView {
             .child(files_said(totals.files))
             .children(counts);
         let said = match left_out {
-            Some(words) => said.tooltip(onehand_ui::wrapping_tip(format!("Not in these: {words}"))),
+            Some(words) => said.tooltip(onehand_ui::tip(format!("Not in these: {words}"))),
             None => said,
         };
         let scope = listing.map(|listing| listing.place.scope());

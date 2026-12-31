@@ -193,9 +193,7 @@ pub(in crate::chat) fn permission(
                                 .text_xs()
                                 .text_color(crate::theme::meta_ink(cx))
                                 .child(format!("in {shown}"))
-                                .tooltip(onehand_ui::tip(move |window, cx| {
-                                    onehand_ui::Tip::new(full.clone()).build(window, cx)
-                                }))
+                                .tooltip(onehand_ui::tip(full))
                         })))
                         .child(copy_button(
                             ("perm-copy", fold_key(target)),

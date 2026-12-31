@@ -11,8 +11,8 @@ use gpui::{
 };
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
-    Confirm, DialogSize, Layout as _, Overlays as _, Quiet as _, Short as _, Toast, action,
-    confirm_on, dialog_actions, lines_tip, markdown, meta_line, surface_title, toast, wrapping_tip,
+    Confirm, DialogRole, Layout as _, Overlays as _, Quiet as _, Short as _, Toast, action,
+    confirm_on, dialog_actions, lines_tip, markdown, meta_line, tip, toast,
 };
 
 /// What a button of this view opens.
@@ -87,10 +87,8 @@ fn ask(this: &Entity<Storybook>, refused: bool, window: &mut Window, cx: &mut Ap
 /// A form of `lines` fields' worth of lines: its body scrolls when the window
 /// is too short, its title and its foot kept in view.
 fn form(id: &'static str, lines: usize, window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, move |dialog, window, cx| {
+    window.open_dialog(DialogRole::Form, cx, move |dialog, _, cx| {
         dialog
-            .size(DialogSize::Form, window)
-            .close_button(false)
             .content(move |content, window, cx| {
                 let body = div().v_flex().gap_2().children(
                     (0..lines).map(|i| meta_line(format!("Line {} of the form", i + 1), cx)),
@@ -100,7 +98,6 @@ fn form(id: &'static str, lines: usize, window: &mut Window, cx: &mut App) {
             .actions(
                 dialog_actions(close("storybook-form-cancel", "Cancel", cx)).primary(
                     action("storybook-form-save")
-                        .short()
                         .primary()
                         .label("Save")
                         .on_click(|_, window, cx| window.close_dialog(cx)),
@@ -109,18 +106,16 @@ fn form(id: &'static str, lines: usize, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Something read whole in a dialog of `size`: a title, what is read, Close.
+/// Something read whole in a dialog playing `role`: a title, what is read, Close.
 fn reader(
-    size: DialogSize,
+    role: DialogRole,
     title: &'static str,
     text: &'static str,
     window: &mut Window,
     cx: &mut App,
 ) {
-    window.open_dialog(cx, move |dialog, window, cx| {
+    window.open_dialog(role, cx, move |dialog, _, cx| {
         dialog
-            .size(size, window)
-            .close_button(false)
             .titled(title, cx)
             .child(markdown("storybook-reader-body", text).selectable(true))
             .actions(dialog_actions(close("storybook-reader-close", "Close", cx)))
@@ -130,7 +125,6 @@ fn reader(
 /// The quiet button that closes a dialog.
 fn close(id: &'static str, label: &'static str, cx: &App) -> onehand_ui::Action {
     action(id)
-        .short()
         .quiet(cx)
         .label(label)
         .on_click(|_, window, cx| window.close_dialog(cx))
@@ -144,24 +138,24 @@ pub(crate) fn open(layer: Layer, this: &Entity<Storybook>, window: &mut Window, 
         Layer::Form => form("storybook-form", 3, window, cx),
         Layer::TallForm => form("storybook-tall-form", 60, window, cx),
         Layer::Viewer => reader(
-            DialogSize::Viewer,
+            DialogRole::Reader,
             "rust",
             "```rust\nfn main() {\n    println!(\"read whole\");\n}\n```",
             window,
             cx,
         ),
         Layer::Table => reader(
-            DialogSize::Table,
+            DialogRole::Table,
             "Table",
             "| Name | Runs | Last |\n|---|---|---|\n| Build | 12 | 2 hours ago |\n| Review | 3 | yesterday |",
             window,
             cx,
         ),
-        Layer::Alert => window.open_alert(cx, |alert, _, _| {
+        Layer::Alert => window.open_alert(cx, |alert, _, cx| {
             alert
                 .title("The run stopped")
                 .description("The agent's session ended before the step did")
-                .on_ok(|_, _, _| true)
+                .actions(dialog_actions(close("storybook-alert-close", "Close", cx)))
         }),
     }
 }
@@ -169,19 +163,12 @@ pub(crate) fn open(layer: Layer, this: &Entity<Storybook>, window: &mut Window, 
 /// Open the sheet the layers view shows, in from the window's side.
 pub(crate) fn open_sheet(window: &mut Window, cx: &mut App) {
     window.open_sheet(cx, |sheet, _, cx| {
-        sheet
-            .title(surface_title(SHORT))
-            .size(SHEET_W)
-            .child(meta_line(
-                "What a sheet holds: a thing's details, read beside the view",
-                cx,
-            ))
+        sheet.titled(SHORT).child(meta_line(
+            "What a sheet holds: a thing's details, read beside the view",
+            cx,
+        ))
     });
 }
-
-/// How far the sheet comes in: as far as the Plugins mode's drawer, in
-/// `crates/claude-plugins/src/view/details.rs`.
-const SHEET_W: gpui::Rems = gpui::rems(26.25);
 
 fn dialogs(this: &Entity<Storybook>) -> AnyElement {
     let sheet = action("layers-sheet")
@@ -236,15 +223,15 @@ fn tooltips(cx: &App) -> AnyElement {
                     .into_any_element(),
             ),
             (
-                "wrapping_tip",
+                "tip",
                 over("layers-tip-wrapping", "Long words")
-                    .tooltip(wrapping_tip(words()))
+                    .tooltip(tip(words()))
                     .into_any_element(),
             ),
             (
-                "wrapping_tip, unbroken",
+                "tip, unbroken",
                 over("layers-tip-unbroken", "Unbroken words")
-                    .tooltip(wrapping_tip(unbroken()))
+                    .tooltip(tip(unbroken()))
                     .into_any_element(),
             ),
             (
@@ -278,7 +265,7 @@ pub(crate) fn layers(this: &Entity<Storybook>, cx: &App) -> AnyElement {
             cx,
         ),
         section(
-            "wrapping_tip",
+            "tip",
             "What the pointer is told: a button's tooltip, words that wrap, lines",
             tooltips(cx),
             cx,

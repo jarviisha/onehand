@@ -112,12 +112,10 @@ pub(super) fn status_mark(
         .id(id)
         .role(gpui::accesskit::Role::Image)
         .aria_label(label.clone());
-    let tip = move |window: &mut Window, cx: &mut App| {
-        onehand_ui::Tip::new(label.clone()).build(window, cx)
-    };
+    let tip = onehand_ui::tip(label);
     match covered_by {
         Some(row) => mark.tooltip(covered_tip(row, tip)),
-        None => mark.tooltip(onehand_ui::tip(tip)),
+        None => mark.tooltip(tip),
     }
 }
 
@@ -192,20 +190,19 @@ fn session_menu(
         .item(
             // Waiting for its host, the same command asks to restart the
             // host's service, and says so.
-            match (run, host_wait) {
-                // Still, so the pointer promises no press.
-                (true, _) => crate::controls::menu_still(|_, _| div().child("Restart the agent")),
-                (false, true) => crate::controls::menu_command(
+            match host_wait {
+                true => crate::controls::menu_command(
                     "Restart the host service…",
                     Box::new(crate::shell::RestartSession),
                     "Shell",
                 ),
-                (false, false) => crate::controls::menu_command(
+                false => crate::controls::menu_command(
                     "Restart the agent",
                     Box::new(crate::shell::RestartSession),
                     "Shell",
                 ),
             }
+            .refuses(run.then_some(crate::task::RUN_WORKS))
             .on_click(move |_, window, cx: &mut App| {
                 restart
                     .update(cx, |shell: &mut Shell, cx| {
@@ -338,11 +335,8 @@ pub(super) fn session_row(
                 .gap_2()
                 .child(status_mark(("status", uid).into(), signal, label, None, cx))
                 .child(
-                    faded(("title", uid), title, group.clone(), rest, hovered).tooltip(
-                        onehand_ui::tip(move |window, cx| {
-                            onehand_ui::Tip::new(tip.clone()).build(window, cx)
-                        }),
-                    ),
+                    faded(("title", uid), title, group.clone(), rest, hovered)
+                        .tooltip(onehand_ui::tip(tip)),
                 )
                 .child(on_hover(
                     &group,
@@ -382,9 +376,7 @@ pub(super) fn session_row(
                         hovered,
                     )
                     .text_color(meta_ink)
-                    .tooltip(covered_tip(&group, move |window, cx| {
-                        onehand_ui::Tip::new(meta_tip.clone()).build(window, cx)
-                    })),
+                    .tooltip(covered_tip(&group, onehand_ui::tip(meta_tip))),
                 )
                 .child(actions(
                     item,

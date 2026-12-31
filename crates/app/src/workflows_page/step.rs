@@ -93,7 +93,7 @@ fn step_row(
                 let (up, down, remove) = (up.clone(), down.clone(), remove.clone());
                 menu.item(
                     crate::controls::menu_item("Move up")
-                        .still(i == 0)
+                        .refuses((i == 0).then_some("It is the first step"))
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
                             up.update(cx, |page, cx| {
                                 page.edit_workflow_draft(window, cx, |d, _, _| d.move_step(i, true))
@@ -102,7 +102,7 @@ fn step_row(
                 )
                 .item(
                     crate::controls::menu_item("Move down")
-                        .still(last)
+                        .refuses(last.then_some("It is the last step"))
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
                             down.update(cx, |page, cx| {
                                 page.edit_workflow_draft(window, cx, |d, _, _| {
@@ -613,7 +613,7 @@ fn step_picker(
             );
         }
         if choices.is_empty() {
-            menu = menu.item(crate::controls::menu_label("No earlier step fits"));
+            menu = menu.heading("No earlier step fits");
         }
         menu
     })

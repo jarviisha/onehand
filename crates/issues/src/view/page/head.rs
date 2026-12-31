@@ -92,7 +92,7 @@ impl IssuesView {
                     ControlSize::Short,
                     cx,
                 ),
-                move |menu, window, _| {
+                move |menu, _, _| {
                     let pick = |label: Option<String>| {
                         let view = view.clone();
                         move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
@@ -100,8 +100,7 @@ impl IssuesView {
                             view.update(cx, |view, cx| view.filter(|f| f.label = label, cx))
                         }
                     };
-                    let tall = window.rem_size() * 20.;
-                    let mut menu = menu.scrollable(true).max_h(tall).item(
+                    let mut menu = menu.item(
                         menu_item("All labels")
                             .checked(picked.is_none())
                             .on_click(pick(None)),

@@ -24,7 +24,7 @@ impl Render for Row {
             .id("row")
             .w(rems(self.width))
             .h_flex()
-            .tooltip(crate::tip(|window, cx| {
+            .tooltip(crate::held_tip(|window, cx| {
                 crate::Tip::element(|_, _| div().debug_selector(|| "the-rows".into()).size_4())
                     .build(window, cx)
             }))

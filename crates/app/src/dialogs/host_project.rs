@@ -19,12 +19,12 @@ use onehand_core::config::{HostSpec, builds_only};
 use onehand_core::host::wire::{HostSession, clone_name};
 use onehand_core::tree::TreeEntry;
 use onehand_core::workspace::HostName;
-use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout as _;
 use onehand_ui::Paint as _;
 use onehand_ui::Tall as _;
 use onehand_ui::TallIcon as _;
+use onehand_ui::{Dialog, DialogRole};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -189,9 +189,9 @@ pub(crate) fn busy_body(host: &HostName, busy: &[HostSession], terms: usize, now
 /// fields, so it stands at a form's width with a form's controls. The ways
 /// share *Host* and the folder field, which a clone calls *Into*, so a
 /// switch keeps what was typed.
-pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub fn add_host_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.host_project() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (host, folder, repo) = (draft.host.clone(), draft.folder.clone(), draft.repo.clone());
     let (error, busy, way) = (draft.error.clone(), draft.busy(), draft.way);
@@ -236,19 +236,7 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
     let browse = draft.browse.clone();
     let rows = draft.rows.clone();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            shell.clone(),
-            refusal.is_none(),
-            vec![
-                host.focus_handle(cx),
-                repo.focus_handle(cx),
-                folder.focus_handle(cx),
-            ],
-            |shell, window, cx| shell.commit_host_project(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let ways = onehand_ui::switch(
                 "host-project-way",
@@ -376,7 +364,6 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-host-project")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -385,7 +372,6 @@ pub fn add_host_project(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
             )
             .primary(
                 crate::controls::action("add-host-project")
-                    .tall()
                     .primary()
                     .label(act)
                     .loading(busy && !waits)

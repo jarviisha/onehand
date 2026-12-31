@@ -50,7 +50,7 @@ pub(super) fn workspace_menu(
     shell: WeakEntity<Shell>,
 ) -> impl Fn(onehand_ui::Menu, &mut Window, &mut onehand_ui::MenuCx) -> onehand_ui::Menu + 'static {
     move |menu, _, _| {
-        let mut menu = menu.item(crate::controls::menu_label("Workspaces"));
+        let mut menu = menu.heading("Workspaces");
         for (i, listed) in recents.iter().take(MENU_CAP).enumerate() {
             let is_current = current == listed.dir;
             let target = shell.clone();
@@ -59,22 +59,17 @@ pub(super) fn workspace_menu(
                 .when(listed.unreadable.is_some(), |entry| {
                     entry.aside("Cannot be read")
                 });
-            // The workspace already on screen is a still row, with the arrow:
-            // it is checked and unpickable, and a pointer over it
-            // would promise a press that is refused.
             menu = menu.item(
-                match is_current {
-                    true => entry.still(),
-                    false => entry.acts(),
-                }
-                .checked(is_current)
-                .still(is_current)
-                .on_click(move |_, _, cx: &mut App| {
-                    let dir = dir.clone();
-                    target
-                        .update(cx, |shell: &mut Shell, cx| shell.open_recent(dir, cx))
-                        .ok();
-                }),
+                entry
+                    .row()
+                    .checked(is_current)
+                    .refuses(is_current.then_some("This workspace is open"))
+                    .on_click(move |_, _, cx: &mut App| {
+                        let dir = dir.clone();
+                        target
+                            .update(cx, |shell: &mut Shell, cx| shell.open_recent(dir, cx))
+                            .ok();
+                    }),
             );
         }
         let left_out = recents.len().saturating_sub(MENU_CAP);
@@ -172,11 +167,7 @@ pub(super) fn new_session_row(
     )
     .on_window()
     .leads()
-    .tooltip(onehand_ui::tip(move |window, cx| {
-        onehand_ui::Tip::new(hint.clone())
-            .action(&crate::shell::NewSession, None)
-            .build(window, cx)
-    }))
+    .tooltip(onehand_ui::keyed_tip(hint, Some(&crate::shell::NewSession)))
     .on_click(
         cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| {
             if let Some(root) = target {
@@ -206,7 +197,7 @@ fn new_session_menu(
     shell: WeakEntity<Shell>,
 ) -> impl Fn(onehand_ui::Menu, &mut Window, &mut App) -> onehand_ui::Menu + use<> {
     move |menu, _, _cx: &mut App| {
-        let mut menu = menu.item(crate::controls::menu_label("Start in"));
+        let mut menu = menu.heading("Start in");
         for (idx, label) in &projects {
             let (idx, label, to) = (*idx, label.clone(), shell.clone());
             menu = menu.item(
@@ -238,9 +229,7 @@ fn new_session_menu(
         let Some(root) = target.or(projects.first().map(|(idx, _)| *idx)) else {
             return menu;
         };
-        menu = menu
-            .separator()
-            .item(crate::controls::menu_label("With agent"));
+        menu = menu.separator().heading("With agent");
         for (i, name) in agents.iter().enumerate() {
             let (name, to) = (name.clone(), shell.clone());
             menu = menu.item(crate::controls::menu_item(name).on_click(

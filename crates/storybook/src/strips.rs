@@ -12,8 +12,8 @@ use gpui::{
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     ControlSize, Icon, Layout as _, Named as _, Quiet as _, Refuses as _, Short as _,
-    ShortIcon as _, TAB_MAX_W, action, fit_row, meta_line, mode_strip, page_head, page_top,
-    panel_tab_frame, picker, strip, strip_control, tab_bar, tab_chip, workbench_strip,
+    ShortIcon as _, Strip, action, fit_row, meta_line, mode_strip, page_head, page_top, picker,
+    strip, strip_control, tab, tab_list, workbench_strip,
 };
 
 /// A page's head named `title`, its one act in `case`, or `None` where the
@@ -41,63 +41,46 @@ pub(crate) fn head(key: &str, title: &str, case: Case, cx: &App) -> Option<AnyEl
 }
 
 /// A row of tabs as an issue draws its own, the tab named `title` chosen
-/// between two short ones: no cap, as the issue sets none, and a tab that
-/// does not fit wrapped under the others rather than cut off.
-pub(crate) fn issue_tabs(key: &str, title: &str, cx: &App) -> AnyElement {
+/// between two short ones, and a tab that does not fit wrapped under the
+/// others rather than cut off.
+pub(crate) fn issue_tabs(key: &str, title: &str) -> AnyElement {
     let chip = |i: usize, label: &str, chosen: bool| {
-        let label = SharedString::from(label.to_string());
-        tab_chip(
+        tab(
             (SharedString::from(key.to_string()), i),
-            label.clone(),
-            label,
+            label.to_string(),
             chosen,
-            cx,
         )
         .debug_selector({
             let marked = format!("{key}-tab-{i}");
             move || marked
         })
-        .pr_2()
     };
-    div()
-        .h_flex()
+    tab_list(format!("{key}-tabs"))
         .flex_wrap()
-        .items_center()
-        .gap_1()
         .child(chip(0, "Description", false))
         .child(chip(1, title, true))
-        .child(chip(2, "Work", false))
+        .child(chip(2, "Work", false).count(3))
         .into_any_element()
 }
 
-/// A dock's bar of tabs as the Workbench draws its modes: each tab a
-/// `panel_tab_frame` capped at the most a tab may grow to, its name at the
-/// chrome size in the tab's ink, cut where the cap ends.
-fn dock_tabs(cx: &App) -> AnyElement {
-    let tab = |i: usize, name: &'static str, chosen: bool| {
-        panel_tab_frame(("strips-dock-tab", i), chosen, cx)
-            .max_w(TAB_MAX_W)
-            .px_1()
-            .child(
-                action(("strips-dock-tab-words", i))
-                    .words_only()
-                    .short()
-                    .gives_way()
-                    .selected(chosen)
-                    .label(name),
-            )
-    };
-    tab_bar(cx)
-        .child(tab(0, "Files", false))
-        .child(tab(1, SHORT, true))
-        .child(tab(2, "Issues", false))
+/// A dock's bar of tabs as the Workbench draws its modes.
+fn dock_tabs() -> AnyElement {
+    let mode =
+        |i: usize, name: &'static str, chosen: bool| tab(("strips-dock-tab", i), name, chosen);
+    workbench_strip()
+        .tabs()
+        .child(
+            tab_list("strips-dock-tabs")
+                .child(mode(0, "Files", false))
+                .child(mode(1, SHORT, true))
+                .child(mode(2, "Issues", false)),
+        )
         .into_any_element()
 }
 
 /// A strip with `SHORT` at its start and one control at its end.
-fn filled(bar: gpui::Div, key: &'static str, cx: &App) -> AnyElement {
-    bar.justify_between()
-        .child(SHORT)
+fn filled(bar: Strip, key: &'static str, cx: &App) -> AnyElement {
+    bar.child(div().flex_1().child(SHORT))
         .child(strip_control(key, Icon::Ellipsis, false, cx))
         .into_any_element()
 }
@@ -162,22 +145,22 @@ pub(crate) fn strips(cx: &App) -> AnyElement {
         shown(
             "strip",
             "The bar along the top of a region: what it names at its start, what it does at its end",
-            Some(filled(strip(cx), "strip-more", cx)),
+            Some(filled(strip(), "strip-more", cx)),
         ),
         shown(
             "workbench_strip",
             "A bar inside the Workbench, inset as the tree rows under it, a line under it",
-            Some(filled(workbench_strip(cx), "workbench-more", cx)),
+            Some(filled(workbench_strip(), "workbench-more", cx)),
         ),
         shown(
             "mode_strip",
             "A mode's own bar under the Workbench's strip, a step lower",
-            Some(filled(mode_strip(cx), "mode-more", cx)),
+            Some(filled(mode_strip(), "mode-more", cx)),
         ),
         shown(
-            "tab_bar",
-            "A dock's bar of tabs, a line under it; its tabs are panel_tab_frame, capped",
-            Some(dock_tabs(cx)),
+            "tabs",
+            "A dock's bar of tabs, a line under it; a long name cut at the most a tab grows to",
+            Some(dock_tabs()),
         ),
         shown(
             "fit_row",

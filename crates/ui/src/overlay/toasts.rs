@@ -5,16 +5,19 @@
 //! only while it stands, and wait while the pointer is over the column or
 //! the keyboard is inside it. A toast with a way out stays until it is
 //! answered or closed. The same failure again takes the place of the one
-//! standing. Past ten, the oldest leaves as the newest comes in. The column is drawn over the dialogs, and beside a sheet rather
-//! than over it.
+//! standing. Past ten, the oldest leaves as the newest comes in. The column is
+//! drawn under the dialogs, and beside a sheet rather than over it.
+//!
+//! Tab reaches the buttons of a toast with a way out; as that toast goes, the
+//! keyboard goes back to where it was.
 
 use super::{TITLE_BAND, layer};
-use crate::{Layout as _, Named as _, Paint as _, Quiet as _};
+use crate::{FloatingSurface as _, Layout as _, Named as _, Paint as _, Quiet as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Animation, AnimationExt as _, App, BoxShadow, ClickEvent, Context, ElementId, Entity,
+    Animation, AnimationExt as _, App, ClickEvent, Context, ElementId, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, point, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px, rems,
 };
 use std::rc::Rc;
 use std::time::Duration;
@@ -35,14 +38,11 @@ const COLUMN_W: Pixels = px(382.);
 const COLUMN_EDGE: Pixels = px(16.);
 const TOAST_GAP: Pixels = px(12.);
 const TRAVEL: Pixels = px(96.);
-/// Where a toast's mark stands from its top.
-const MARK_TOP: Pixels = px(16.);
+/// A line of a toast's words, which its mark stands in the middle of.
+const LINE_H: gpui::Rems = rems(1.25);
 /// A toast's inset top and bottom, and its way out's room on the right.
 const TOAST_PAD_Y: Pixels = px(12.);
 const WAY_OUT_RIGHT: Pixels = px(12.);
-
-/// How much black a toast's two shadows take.
-const SHADOW_INK: f32 = 0.1;
 
 /// What a toast says: its kind, chosen by what the news means.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,12 +92,16 @@ struct Item {
     id: u64,
     toast: Toast,
     phase: Phase,
+    /// Round its buttons.
+    focus: FocusHandle,
 }
 
 /// A window's toasts.
 pub(crate) struct Toasts {
     items: Vec<Item>,
     next: u64,
+    /// Where the keyboard was before Tab brought it into the column.
+    before: Option<FocusHandle>,
     hovered: bool,
     /// The pointer left the window and has not moved in it since.
     outside: bool,
@@ -109,6 +113,7 @@ impl Toasts {
         Self {
             items: Vec::new(),
             next: 0,
+            before: None,
             hovered: false,
             outside: false,
             ticking: false,
@@ -130,16 +135,18 @@ impl Toasts {
             return;
         };
         toasts.update(cx, |toasts, cx| {
-            if let Some(key) = &toast.key {
-                toasts
-                    .items
-                    .retain(|item| item.toast.key.as_ref() != Some(key));
+            if let Some(at) = (toast.key.as_ref()).and_then(|key| {
+                (toasts.items.iter()).position(|i| i.toast.key.as_ref() == Some(key))
+            }) {
+                let item = toasts.items.remove(at);
+                toasts.give_back(&item.focus, window, cx);
             }
             toasts.next += 1;
             toasts.items.push(Item {
                 id: toasts.next,
                 toast,
                 phase: Phase::Entering(Duration::ZERO),
+                focus: cx.focus_handle(),
             });
             let mut staying = toasts
                 .items
@@ -148,20 +155,58 @@ impl Toasts {
                 .filter(|item| !matches!(item.phase, Phase::Ending(_)));
             if let Some(oldest) = staying.nth(SHOWN) {
                 oldest.phase = Phase::Ending(Duration::ZERO);
+                let focus = oldest.focus.clone();
+                toasts.give_back(&focus, window, cx);
             }
             toasts.tick_on(window, cx);
             cx.notify();
         });
     }
 
-    fn dismiss(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+    /// Toast `id` on its way out; false where it was going already.
+    fn dismiss(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(item) = self.items.iter_mut().find(|item| item.id == id) else {
-            return;
+            return false;
         };
-        if !matches!(item.phase, Phase::Ending(_)) {
-            item.phase = Phase::Ending(Duration::ZERO);
-            self.tick_on(window, cx);
-            cx.notify();
+        if matches!(item.phase, Phase::Ending(_)) {
+            return false;
+        }
+        item.phase = Phase::Ending(Duration::ZERO);
+        let focus = item.focus.clone();
+        self.give_back(&focus, window, cx);
+        self.tick_on(window, cx);
+        cx.notify();
+        true
+    }
+
+    /// Move the keyboard by `go`, a press of Tab, keeping where it was where
+    /// that brings it into the column.
+    pub(super) fn tabbed(
+        toasts: &Entity<Self>,
+        window: &mut Window,
+        cx: &mut App,
+        go: impl FnOnce(&mut Window, &mut App),
+    ) {
+        let was = window.focused(cx);
+        let inside = toasts.read(cx).has_keyboard(window, cx);
+        go(window, cx);
+        if !inside && toasts.read(cx).has_keyboard(window, cx) {
+            toasts.update(cx, |toasts, _| toasts.before = was);
+        }
+    }
+
+    fn has_keyboard(&self, window: &Window, cx: &App) -> bool {
+        (self.items.iter()).any(|item| item.focus.contains_focused(window, cx))
+    }
+
+    /// The keyboard back where it was before it came into the column, where
+    /// it is on the toast round `focus`, which goes.
+    fn give_back(&mut self, focus: &FocusHandle, window: &mut Window, cx: &mut Context<Self>) {
+        if focus.contains_focused(window, cx) {
+            match self.before.take() {
+                Some(before) => window.focus(&before, cx),
+                None => window.blur(cx),
+            }
         }
     }
 
@@ -175,8 +220,9 @@ impl Toasts {
         cx.spawn_in(window, async move |toasts, cx| {
             loop {
                 cx.background_executor().timer(TICK).await;
-                let more = toasts.update_in(cx, |toasts, _, cx| {
-                    toasts.tick(toasts.hovered && !toasts.outside, cx)
+                let more = toasts.update_in(cx, |toasts, window, cx| {
+                    let held = toasts.hovered && !toasts.outside || toasts.has_keyboard(window, cx);
+                    toasts.tick(held, cx)
                 });
                 if !matches!(more, Ok(true)) {
                     break;
@@ -252,7 +298,7 @@ impl Render for Toasts {
             reason = "the toast column stands against the whole window"
         )]
         let tall = window.viewport_size().height;
-        let sheet = layer::Layer::sheet_width(window, cx);
+        let sheet = layer::Layer::has_sheet(window, cx);
         let column = div()
             .id("toasts")
             .occlude()
@@ -273,7 +319,7 @@ impl Render for Toasts {
         div()
             .absolute()
             .inset_0()
-            .when_some(sheet, |this, width| this.mr(width))
+            .when(sheet, |this| this.right(super::sheet::SHEET_W))
             .child(column)
             .child(left)
             .into_any_element()
@@ -290,56 +336,70 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
         Kind::Warning => (crate::Icon::TriangleAlert, palette.warning),
         Kind::Error => (crate::Icon::CircleX, palette.danger),
     };
+    let closing = matches!(item.phase, Phase::Ending(_));
     let toasts = cx.entity().downgrade();
     let way_out = item.toast.way_out.clone().map(|(then, press)| {
         let toasts = toasts.clone();
         crate::action("toast-way-out")
-            .pointer_only()
+            // Going, it is answered already.
+            .when(closing, crate::Action::pointer_only)
             .debug_selector(move || format!("toast-way-out-{id}"))
             .secondary()
             .label(then)
             .styled(|style| style.mr(WAY_OUT_RIGHT))
             .on_click(move |_, window, cx| {
-                press(window, cx);
-                _ = toasts.update(cx, |toasts, cx| toasts.dismiss(id, window, cx));
+                // Gone first, so what the press opens keeps the place the
+                // keyboard was in, not this button.
+                if let Ok(true) = toasts.update(cx, |toasts, cx| toasts.dismiss(id, window, cx)) {
+                    press(window, cx);
+                }
             })
     });
-    let closing = matches!(item.phase, Phase::Ending(_));
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a toast's words, as gpui-component 0.8.0 lettered them"
-    )]
-    let words = div().text_sm();
+    // With no way out it goes by itself, so its mark waits for the pointer
+    // and Tab passes it by.
+    let passing = way_out.is_none();
     div()
         .id(ElementId::NamedInteger("toast".into(), id))
         .debug_selector(move || format!("toast-{id}"))
-        .role(Role::Alert)
+        .role(match item.toast.kind {
+            Kind::Warning | Kind::Error => Role::Alert,
+            Kind::Info | Kind::Success => Role::Status,
+        })
+        // Round its buttons, to know the keyboard is among them. A press on
+        // its words leaves the keyboard where it is.
+        .track_focus(&item.focus)
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .h_flex()
         .group("toast")
         .relative()
         .w_full()
-        .border_1()
-        .border_color(palette.border)
-        .bg(palette.popover)
-        .rounded(palette.radius_lg)
-        .shadow(toast_shadow(1.))
+        .floating_surface(cx)
+        .text_size(crate::tokens::CHROME_TEXT)
+        .line_height(LINE_H)
         .py(TOAST_PAD_Y)
         .px_4()
         .gap_3()
         .child(
             div()
-                .absolute()
-                .top(MARK_TOP)
-                .left_4()
-                .child(crate::glyph(icon).text_color(ink)),
-        )
-        .child(
-            div()
-                .v_flex()
+                .flex()
+                .items_start()
                 .flex_1()
-                .overflow_hidden()
-                .pl_6()
-                .child(words.child(item.toast.text.clone())),
+                .min_w_0()
+                .gap_2()
+                .child(
+                    div()
+                        .h_flex()
+                        .flex_none()
+                        .h(LINE_H)
+                        .child(crate::glyph(icon).text_color(ink)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .child(item.toast.text.clone()),
+                ),
         )
         .children(way_out)
         .child(
@@ -347,11 +407,12 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
                 .absolute()
                 .top_1()
                 .right_1()
-                .invisible()
-                .group_hover("toast", |this| this.visible())
+                .when(passing, |mark| {
+                    mark.invisible().group_hover("toast", |this| this.visible())
+                })
                 .child(
                     crate::action("close")
-                        .pointer_only()
+                        .when(passing || closing, crate::Action::pointer_only)
                         .debug_selector(move || format!("toast-close-{id}"))
                         .quiet(cx)
                         .on_plate()
@@ -373,9 +434,7 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
             Animation::new(if closing { EXIT } else { ENTER }).with_easing(ease),
             move |card, delta| {
                 let shown = if closing { 1. - delta } else { delta };
-                card.top(-TRAVEL * (1. - shown))
-                    .opacity(shown)
-                    .shadow(toast_shadow(shown.powi(3)))
+                card.top(-TRAVEL * (1. - shown)).opacity(shown)
             },
         )
 }
@@ -383,23 +442,6 @@ fn card(item: &Item, cx: &mut Context<Toasts>) -> impl IntoElement + use<> {
 /// CSS's `ease`, `cubic-bezier(0.25, 0.1, 0.25, 1)`.
 fn ease(t: f32) -> f32 {
     crate::parts::ring::cubic_bezier(0.25, 0.1, 0.25, 1.)(t)
-}
-
-/// A toast's two shadows, `strength` of their ink.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a shadow is black thinned, the one colour a shadow is made of"
-)]
-fn toast_shadow(strength: f32) -> Vec<BoxShadow> {
-    let ink = gpui::black().alpha(SHADOW_INK * strength.clamp(0., 1.));
-    let layer = |y: f32, blur: f32, spread: f32| BoxShadow {
-        color: ink,
-        offset: point(px(0.), px(y)),
-        blur_radius: px(blur),
-        spread_radius: px(spread),
-        inset: false,
-    };
-    vec![layer(10., 7.5, -3.), layer(4., 3., -4.)]
 }
 
 #[cfg(test)]

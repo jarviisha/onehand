@@ -30,7 +30,7 @@ impl Render for Page {
                     fit_row("fit", self.field.clone())
                         .part_or(
                             crate::menu_below("menu", chip("first", "Opus 4.8"), |menu, _, _| {
-                                menu.item(crate::menu_row(|_, _| {
+                                menu.item(crate::menu::menu_row(|_, _| {
                                     div().debug_selector(|| "row".into()).child("Sonnet")
                                 }))
                             }),
@@ -160,7 +160,9 @@ fn a_submenu_taking_the_keyboard_keeps_its_menu(cx: &mut TestAppContext) {
     impl Render for One {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let row = |name: &'static str| {
-                crate::menu_row(move |_, _| div().debug_selector(move || name.into()).child(name))
+                crate::menu::menu_row(move |_, _| {
+                    div().debug_selector(move || name.into()).child(name)
+                })
             };
             div().h_flex().child(crate::menu_below(
                 "menu",

@@ -50,7 +50,7 @@ fn each_part_is_strained_at_the_widths_its_place_in_the_app_takes() {
     assert_eq!(super::widths(Part::NamedRow), (WIDE, BOARD_COLUMN));
     assert_eq!(super::widths(Part::LeadRow), (WIDE, DOCK_NARROWEST));
     assert_eq!(super::widths(Part::PageHead), (PAGE_WIDE, PAGE_NARROWEST));
-    assert_eq!(super::widths(Part::TabChip), (DOCK_WIDE, DOCK_NARROWEST));
+    assert_eq!(super::widths(Part::Tab), (DOCK_WIDE, DOCK_NARROWEST));
 }
 
 /// A cell's width is set outside its zoom, so 150% gets the same pixels as
@@ -80,7 +80,7 @@ fn a_cell_keeps_its_width_under_zoom(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_column_keeps_one_axis_down_the_cases(cx: &mut TestAppContext) {
     let (storybook, cx) = shown(View::Matrix, Part::NamedRow, 1600., 4000., cx);
-    for part in [Part::NamedRow, Part::TabChip] {
+    for part in [Part::NamedRow, Part::Tab] {
         storybook.update(cx, |storybook, cx| storybook.show(View::Matrix, part, cx));
         cx.run_until_parked();
         for band in ["wide", "narrow"] {
@@ -243,7 +243,7 @@ fn every_piece_stays_inside_its_cell(cx: &mut TestAppContext) {
         for column in Column::ALL.into_iter().filter(|c| applies(part, *c)) {
             // An issue's tabs are named by onehand, in a word each, never by
             // a person: a long name is a case the app never draws there.
-            if part == Part::TabChip && matches!(column, Column::Words | Column::Unbroken) {
+            if part == Part::Tab && matches!(column, Column::Words | Column::Unbroken) {
                 continue;
             }
             for band in [Band::Wide, Band::Narrow] {

@@ -28,8 +28,6 @@ pub(crate) fn bind_keys(cx: &mut App) {
 /// A popup menu being built: its rows, top to bottom.
 pub struct Menu {
     items: Vec<Item>,
-    scrollable: bool,
-    max_h: Option<gpui::Pixels>,
     max_w: gpui::Pixels,
 }
 
@@ -71,14 +69,17 @@ enum Item {
     },
 }
 
-/// What draws a row's content, on each frame.
-type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+/// What draws a row's content, on each frame, given whether the row acts.
+type Draw = Rc<dyn Fn(bool, &mut Window, &mut App) -> AnyElement>;
 
 /// A row a caller draws, drawn on each frame.
 struct Row {
     render: Draw,
     icon: Option<crate::Glyph>,
-    still: bool,
+    /// Why it takes no press now.
+    refused: Option<SharedString>,
+    /// The name it cuts, said whole over why it refuses.
+    name: Option<SharedString>,
     checked: bool,
     press: Option<Press>,
 }
@@ -98,8 +99,6 @@ impl Menu {
         let rem = window.rem_size() * crate::zoom::MAX;
         Self {
             items: Vec::new(),
-            scrollable: false,
-            max_h: None,
             max_w: MENU_ROW_MAX.to_pixels(rem) + MENU_CHROME.to_pixels(rem),
         }
     }
@@ -135,19 +134,6 @@ impl Menu {
         });
         self
     }
-
-    /// Scrolling its rows once they pass its height.
-    pub fn scrollable(mut self, scrollable: bool) -> Self {
-        self.scrollable = scrollable;
-        self
-    }
-
-    /// At most `height` tall, once it scrolls; else half the window's
-    /// height, up to a bound.
-    pub fn max_h(mut self, height: impl Into<gpui::Pixels>) -> Self {
-        self.max_h = Some(height.into());
-        self
-    }
 }
 
 impl gpui::prelude::FluentBuilder for Menu {}
@@ -163,7 +149,8 @@ impl Menu {
         self.item(menu_removal(label).on_click(press))
     }
 
-    /// A heading, lettered a step over the rows.
+    /// A line heading a group or saying what the menu leaves out: read, never
+    /// pressed, a row high and lettered as the rows are, in the muted ink.
     pub fn heading(mut self, words: impl Into<SharedString>) -> Self {
         self.items.push(Item::Heading(words.into()));
         self
@@ -183,12 +170,15 @@ impl Menu {
 pub struct MenuRow(Row);
 
 impl MenuRow {
-    /// A row drawing `render`'s content.
-    fn drawing<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+    /// A row drawing `render`'s content, told whether the row acts.
+    fn drawing<E: IntoElement>(
+        render: impl Fn(bool, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
         Self(Row {
-            render: Rc::new(move |window, cx| render(window, cx).into_any_element()),
+            render: Rc::new(move |acts, window, cx| render(acts, window, cx).into_any_element()),
             icon: None,
-            still: false,
+            refused: None,
+            name: None,
             checked: false,
             press: None,
         })
@@ -200,9 +190,11 @@ impl MenuRow {
         self
     }
 
-    /// Taking no press while `still`, in the muted ink.
-    pub fn still(mut self, still: bool) -> Self {
-        self.0.still = still;
+    /// Taking no press for the reason `why`, said in its tooltip wherever on
+    /// the row the pointer rests: in the muted ink, under the arrow, passed
+    /// over by the keys. With none, it acts.
+    pub fn refuses(mut self, why: Option<impl Into<SharedString>>) -> Self {
+        self.0.refused = why.map(Into::into);
         self
     }
 
@@ -312,35 +304,17 @@ const MENU_ROW_MAX: Rems = rems(28.);
 /// menu never stops short of a row that fits.
 const MENU_CHROME: Rems = rems(3.5);
 
-/// One row of a popup menu that does something, drawn with the pointer.
-///
-/// The same problem [`crate::action`] solves for buttons: a menu row sets no
-/// cursor of its own, and a menu drawing the arrow over rows that act while
-/// the buttons an inch away draw the pointer is half the actions answering
-/// the pointer and half not, which makes the cursor stop meaning anything.
-///
-/// **The content carries the cursor, stretched back over the row's own inset.**
-/// The row is the menu's, and a caller reaches only what goes inside it;
-/// content sitting within that inset leaves a strip at each end of every row
-/// still drawing the arrow, which is the same half-rule one step smaller. So the
-/// negative margin is not a layout trick: it is what makes the pointer's region
-/// and the clickable region the same shape.
-///
-/// **Only for a row that acts.** A disabled entry keeps the arrow, and
-/// should, for the reason [`resting`] exists: a pointer over something that
-/// refuses is a promise the control cannot keep.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a menu row is a shared builder, and it gives the pointer"
-)]
-pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> MenuRow {
-    MenuRow::drawing(move |window, cx| row_box(window).cursor_pointer().child(render(window, cx)))
+/// One row of a popup menu, drawing `render`'s content: for the rows that
+/// draw something other than a line of text, which [`menu_item`] makes.
+pub(crate) fn menu_row<E: IntoElement>(
+    render: impl Fn(&mut Window, &mut App) -> E + 'static,
+) -> MenuRow {
+    MenuRow::drawing(move |_, window, cx| row_box(window).child(render(window, cx)))
 }
 
 /// The box a row's content stands in: one line at the chrome size, as the
-/// rows and controls around the menu are (a menu letters every row a step
-/// larger), never wider than [`MENU_ROW_MAX`], and free to shrink below
-/// its content, which it clips.
+/// rows and controls around the menu are, never wider than [`MENU_ROW_MAX`],
+/// and free to shrink below its content, which it clips.
 ///
 /// **The bound is on the row, not only on the menu.** The menu wraps each
 /// row in boxes that grow to whatever their content asks, and a line of words
@@ -353,7 +327,7 @@ pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 's
 ///
 /// **It stretches back over the row's inset at both ends**, grown rather
 /// than given the full width: a full width with a negative margin only moves
-/// the box, and left a strip at the row's end outside it, drawing the arrow.
+/// the box, and leaves a strip at the row's end outside it.
 /// Inside, its content stands off the start by the inset again, and off the
 /// end by the scrollbar's lane ([`crate::tokens::SCROLLBAR_W`]) rather than
 /// the inset: a scrolling menu lays its scrollbar over the end of
@@ -410,40 +384,12 @@ fn worded(label: &SharedString) -> gpui::Stateful<gpui::Div> {
 /// [`Menu::removal`]. A removal stands last in its menu.
 pub fn menu_removal(label: impl Into<SharedString>) -> MenuRow {
     let label = label.into();
-    menu_row(move |_, cx| removal_words(label.clone(), cx))
+    MenuRow::drawing(move |acts, window, cx| row_box(window).child(removal_words(&label, acts, cx)))
 }
 
-/// A removal's words, in the danger ink.
-pub(crate) fn removal_words(label: SharedString, cx: &App) -> gpui::Div {
-    div()
-        .debug_selector(|| "menu-words".into())
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .text_color(crate::status_ink(cx).danger)
-        .child(label)
-}
-
-/// A menu row that does not act now: a refusal, or a line that is only
-/// read. At the size [`menu_row`] letters its words, and with the
-/// arrow, since a pointer over it would promise a press.
-pub fn menu_still<E: IntoElement>(
-    render: impl Fn(&mut Window, &mut App) -> E + 'static,
-) -> MenuRow {
-    MenuRow::drawing(move |window, cx| row_box(window).child(render(window, cx))).still(true)
-}
-
-/// A worded menu row that refuses, as [`menu_still`] draws one, saying `why`
-/// in its tooltip wherever on the row the pointer rests, its inset counted.
-pub fn menu_refused(label: impl Into<SharedString>, why: impl Into<SharedString>) -> MenuRow {
-    let (label, why) = (label.into(), why.into());
-    MenuRow::drawing(move |window, _| {
-        row_box(window)
-            .id(ElementId::Name(format!("refused-{label}").into()))
-            .child(worded(&label))
-            .tooltip(crate::wrapping_tip(why.clone()))
-    })
-    .still(true)
+/// A removal's words, in the danger ink while it `acts`.
+fn removal_words(label: &SharedString, acts: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
+    worded(label).when(acts, |words| words.text_color(crate::status_ink(cx).danger))
 }
 
 /// A plain worded menu row that does something.
@@ -466,15 +412,6 @@ fn said(label: &SharedString) -> gpui::Stateful<gpui::Div> {
         .aria_label(label.clone())
 }
 
-/// A line in a menu that heads a group or says what the menu leaves out:
-/// read, never pressed, at the size the menu's rows take. A menu's own
-/// [`Menu::heading`] letters a step larger, over the rows it heads. It stands
-/// as tall as a row, which the menu sets for every row.
-pub fn menu_label(label: impl Into<SharedString>) -> MenuRow {
-    let label = label.into();
-    menu_still(move |_, _| worded(&label))
-}
-
 /// A worded menu row that runs what a keymap command runs, showing that
 /// command's key at its end, as a control bound to a command shows its key.
 ///
@@ -482,22 +419,22 @@ pub fn menu_label(label: impl Into<SharedString>) -> MenuRow {
 /// rebound key is the one shown. The row's press still goes
 /// through `on_click`, which acts on what the menu is about. The key is
 /// looked up as `action` is bound in `context`, for the reason
-/// [`Named::named_with_action`](crate::Named::named_with_action) gives.
+/// [`Named::named_with_action`](crate::Named::named_with_action) gives. A row
+/// that refuses shows no key.
 pub fn menu_command(
     label: impl Into<SharedString>,
     action: Box<dyn Action>,
     context: &'static str,
 ) -> MenuRow {
     let label = label.into();
-    menu_row(move |window, _| {
-        div()
-            .h_flex()
-            .items_center()
-            .w_full()
+    MenuRow::drawing(move |acts, window, _| {
+        let key = acts
+            .then(|| crate::key_cap_for(action.as_ref(), Some(context), window))
+            .flatten();
+        row_box(window)
             .gap_3()
-            .min_w_0()
             .child(worded(&label))
-            .children(crate::key_cap_for(action.as_ref(), Some(context), window).map(key_hint))
+            .children(key.map(key_hint))
     })
 }
 
@@ -512,8 +449,7 @@ pub fn key_hint(key: crate::KeyCap) -> crate::KeyCap {
 type Lead = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// A menu row naming one thing a person picks or acts on: what
-/// [`menu_entry`] makes, turned into a row by [`MenuEntry::acts`] or
-/// [`MenuEntry::still`].
+/// [`menu_entry`] makes, turned into a row by [`MenuEntry::row`].
 pub struct MenuEntry {
     id: ElementId,
     name: SharedString,
@@ -582,20 +518,10 @@ impl MenuEntry {
         self
     }
 
-    /// A row that acts, as [`menu_row`] draws one.
-    pub fn acts(self) -> MenuRow {
-        menu_row(self.drawn(true))
-    }
-
-    /// A row that does not act now, as [`menu_still`] draws one.
-    pub fn still(self) -> MenuRow {
-        menu_still(self.drawn(false))
-    }
-
-    /// The row's parts. Its aside takes the meta ink only on a row that acts:
-    /// a menu sets a still row's words in the muted ink, and the aside in
-    /// the meta ink there would stand out over the name it is beside.
-    fn drawn(self, acting: bool) -> impl Fn(&mut Window, &mut App) -> gpui::Div + 'static {
+    /// Its row. The aside takes the meta ink only while the row acts: one that
+    /// refuses has its words in the muted ink, and the aside in the meta ink
+    /// there would stand out over the name it is beside.
+    pub fn row(self) -> MenuRow {
         let Self {
             id,
             name,
@@ -608,22 +534,21 @@ impl MenuEntry {
             Some(act) => format!("{act} {name}").into(),
             None => name.clone(),
         });
-        move |window, cx| {
+        let whole = name.clone();
+        let mut row = MenuRow::drawing(move |acts, window, cx| {
             let lead = lead.as_ref().map(|lead| lead(window, cx));
-            let meta = acting.then(|| crate::meta_ink(cx));
-            div()
-                .h_flex()
-                .items_center()
+            let meta = acts.then(|| crate::meta_ink(cx));
+            row_box(window)
                 .gap_2()
-                .w_full()
-                .min_w_0()
                 .children(lead.map(|lead| div().flex_none().child(lead)))
-                .child(
-                    crate::cut_name(id.clone(), name.clone())
+                .child(match acts {
+                    true => crate::cut_name(id.clone(), name.clone())
                         .debug_selector(|| "menu-words".into())
                         .aria_label(heard.clone())
                         .flex_1(),
-                )
+                    // Its row says the name whole, over why it refuses.
+                    false => worded(&name).aria_label(heard.clone()),
+                })
                 .children(aside.clone().map(|aside| {
                     div()
                         .flex_none()
@@ -637,7 +562,9 @@ impl MenuEntry {
                         .flex_none()
                         .child(act)
                 }))
-        }
+        });
+        row.0.name = Some(whole);
+        row
     }
 }
 

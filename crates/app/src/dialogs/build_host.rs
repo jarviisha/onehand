@@ -7,16 +7,16 @@ use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 use std::rc::Rc;
 
 /// The build host form. **No trigger**, for the other forms' reason: the
 /// shell decides whether it exists.
-pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn build_host(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.build_host_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (host, artifacts, into) = (
         draft.host.clone(),
@@ -46,16 +46,7 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         .collect();
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        // What is wrong with the entry is said in the form, which stays.
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            true,
-            vec![host.focus_handle(cx), into.focus_handle(cx)],
-            |shell, window, cx| shell.save_build_host(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let pick = {
                 let weak = weak.clone();
@@ -102,7 +93,6 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-build-host")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -111,7 +101,6 @@ pub(crate) fn build_host(shell: &Shell, window: &Window, cx: &mut Context<Shell>
             )
             .primary(
                 crate::controls::action("save-build-host")
-                    .tall()
                     .primary()
                     .label(act)
                     .on_click(

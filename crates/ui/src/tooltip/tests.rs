@@ -1,9 +1,9 @@
-//! A tooltip's box at the room gpui-component 0.8.0's took, and how a
-//! tooltip on gpui's own `.tooltip()` comes and goes: shown after its delay,
+//! A tooltip's box at its room, and how a tooltip on gpui's own
+//! `.tooltip()` comes and goes: shown after its delay,
 //! put away by a key, by a press until the pointer moves on, by its trigger
 //! leaving the frame, and by a dialog or sheet coming over it.
 
-use super::{Tip, tip, tooltip_guard};
+use super::{Tip, tooltip_guard};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyView, App, Context, InteractiveElement as _, IntoElement, KeyBinding, Modifiers,
@@ -48,25 +48,25 @@ fn measured(
 }
 
 #[gpui::test]
-fn a_tip_takes_the_librarys_room(cx: &mut TestAppContext) {
+fn a_tip_takes_its_room(cx: &mut TestAppContext) {
     cx.update(crate::init);
     cx.update(|cx| cx.bind_keys([KeyBinding::new("ctrl-o", Open, Some("Tips"))]));
 
     let words = "Open the file under the pointer";
     let ours = measured(cx, |w, cx| Tip::new(words).build(w, cx));
-    assert_eq!(ours.size, size(px(303.), px(52.5)), "words");
+    assert_eq!(ours.size, size(px(282.), px(49.)), "words");
 
     let ours = measured(cx, |w, cx| {
         Tip::new(words).action(&Open, Some("Tips")).build(w, cx)
     });
-    assert_eq!(ours.size, size(px(359.), px(52.5)), "words and a key");
+    assert_eq!(ours.size, size(px(338.), px(49.)), "words and a key");
     let bare = measured(cx, |w, cx| Tip::new(words).build(w, cx));
     assert!(ours.size.width > bare.size.width, "the key is drawn");
 
     let ours = measured(cx, |w, cx| {
         Tip::element(|_, _| div().w(px(120.)).h(px(40.))).build(w, cx)
     });
-    assert_eq!(ours.size, size(px(162.), px(70.)), "drawn");
+    assert_eq!(ours.size, size(px(160.), px(68.)), "drawn");
 }
 
 /// Long words wrap, an unbroken path too, rather than run past the window.
@@ -99,7 +99,7 @@ impl Render for Stage {
                         .id("trigger")
                         .w(px(40.))
                         .h(px(20.))
-                        .tooltip(tip(|w, cx| Tip::new("Says what it does").build(w, cx))),
+                        .tooltip(super::tip("Says what it does")),
                 )
             })
             .when(self.layered, |d| {
@@ -226,8 +226,7 @@ fn a_press_keeps_tips_away_in_its_own_window(cx: &mut TestAppContext) {
         Modifiers::default(),
     );
     let kept_away = |window: &mut Window, cx: &mut gpui::App| {
-        tip(|w, cx| Tip::new("Says").build(w, cx))(window, cx).entity_type()
-            == std::any::TypeId::of::<super::Nothing>()
+        super::tip("Says")(window, cx).entity_type() == std::any::TypeId::of::<super::Nothing>()
     };
     assert!(one.update(kept_away), "the window pressed in");
     let two_id = two.window_id();

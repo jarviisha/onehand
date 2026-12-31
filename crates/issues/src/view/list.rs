@@ -547,11 +547,8 @@ impl IssuesView {
             menu_below(
                 SharedString::from(format!("issues-label-menu-{root}")),
                 trigger,
-                move |menu, window, _| {
-                    // In rems' worth of pixels, so a zoomed panel's menu keeps
-                    // its proportion to the rows inside it.
-                    let tall = window.rem_size() * 20.;
-                    let mut menu = menu.scrollable(true).max_h(tall).item(
+                move |menu, _, _| {
+                    let mut menu = menu.item(
                         menu_item("All labels")
                             .checked(picked.is_none())
                             .on_click(pick(None)),
@@ -646,9 +643,7 @@ impl IssuesView {
                     .text_color(ink)
                     .child(line),
             )
-            .tooltip(onehand_ui::tip(move |window, cx| {
-                onehand_ui::Tip::new(detail.clone()).build(window, cx)
-            }));
+            .tooltip(onehand_ui::tip(detail));
         let footer = div()
             .h_flex()
             .items_center()

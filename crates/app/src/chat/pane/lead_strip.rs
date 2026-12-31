@@ -121,7 +121,7 @@ impl ChatPane {
                             .lead(move |_, cx| {
                                 onehand_ui::mark_slot(crate::rail::status_icon(signal, cx))
                             })
-                            .acts()
+                            .row()
                             .on_click(move |_, _, cx: &mut App| {
                                 _ = pane.update(cx, |_: &mut Self, cx| {
                                     cx.emit(ChatPaneEvent::ShowSession(uid));

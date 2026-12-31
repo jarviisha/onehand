@@ -5,19 +5,17 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::shell::Shell;
 use gpui::{
-    App, ClickEvent, Context, InteractiveElement as _, ParentElement, SharedString, Styled, Window,
-    div,
+    App, ClickEvent, Context, InteractiveElement as _, ParentElement, SharedString, Styled, div,
 };
 use onehand_core::merge::Merging;
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
-use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 
 /// The *Merge…* dialog. **No trigger**, for the other forms' reason: the shell
 /// decides whether it exists.
-pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn merge(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(form) = shell.merge_form() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (shown, way) = (form.shown().cloned(), form.way());
     let why = form.why().map(str::to_string);
@@ -35,16 +33,7 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
     let keys = shell.merge_focus().clone();
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        // It has no field to press from, and Enter must not put it away.
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            false,
-            Vec::new(),
-            |_, _, _| {},
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let shown = shown.as_ref().filter(|_| !reading);
             let picks = |shown: &&Merging| shown.ways.len() > 1 && !shown.queue;
@@ -88,7 +77,6 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-merge")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .refuses(match (merging, readying) {
@@ -102,7 +90,6 @@ pub(crate) fn merge(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             )
             .primary(
                 crate::controls::action("commit-merge")
-                    .tall()
                     .primary()
                     .debug_selector(|| "commit-merge".into())
                     .label(match (again, draft) {

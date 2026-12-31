@@ -451,6 +451,9 @@ pub(crate) fn extend_task(id: &str, cx: &mut App) {
     }
 }
 
+/// Why a session a run works in is left as it is.
+pub(crate) const RUN_WORKS: &str = "A run works in this session: stop it first";
+
 /// Whether a run works in session `uid` as its current lane's: leaving its
 /// conversation there would end the run as if its session closed. A step's
 /// own session the run has left is not counted.

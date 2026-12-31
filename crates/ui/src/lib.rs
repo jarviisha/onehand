@@ -33,6 +33,7 @@ mod layout;
 mod lead_row;
 mod lines;
 mod list_detail;
+mod list_popup;
 mod menu;
 mod motion;
 mod named_row;
@@ -100,10 +101,10 @@ pub use lines::{cut_line, meta_line, problem_line, waiting_line};
 pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
+pub use list_popup::{list_popup, popup_list};
 pub use menu::{
     ContextMenu, Menu, MenuBelow, MenuCx, MenuEntry, MenuRow, Popup, key_hint, menu_below,
-    menu_command, menu_entry, menu_item, menu_label, menu_refused, menu_removal, menu_row,
-    menu_still, popup, split_action,
+    menu_command, menu_entry, menu_item, menu_removal, popup, split_action,
 };
 pub use motion::choose_reduce_motion;
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
@@ -112,9 +113,9 @@ pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};
 pub use onehand_core::git::worktree::removal::Process;
 pub use overlay::{
-    Alert, Dialog, DialogActions, DialogBody, DialogSize, OnDialogConfirm, Overlays, Sheet,
-    TitleBar, Toast, dialog_actions, hear_key_up, init, root_view, title_bar, window_frame,
-    window_options, window_root,
+    Alert, Dialog, DialogActions, DialogBody, DialogRole, Overlays, Sheet, TitleBar, Toast,
+    dialog_actions, hear_key_up, init, root_view, title_bar, window_frame, window_options,
+    window_root,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use overlay::{add_root_window, toasts_shown};
@@ -155,16 +156,14 @@ pub mod row_parts {
 pub use selection::selected_text;
 pub use selection::{InSelectionScope, SelectionScope};
 pub use stepper::{STEP_LINE_H, StepMark, step_dot, step_line};
-pub use strip::{mode_strip, strip, strip_control, workbench_strip};
+pub use strip::{Strip, mode_strip, strip, strip_control, workbench_strip};
 pub use surface::{
     Bar, Capped, RowScroll, Rows, Scrolled, Scrolls, Travel, afloat, capped, dock_surface,
     end_fade, foot_fade, region, scroll_mask, scroll_mask_sideways, scrollbar,
     scrollbar_horizontal, top_fade, well,
 };
-pub use tabs::{
-    Measured, TAB_MAX_W, measure_width, panel_tab_frame, tab_bar, tab_chip, tab_close, tab_select,
-    unmeasured,
-};
+pub use tabs::{Measured, Tab, measure_width, tab, tab_close, tab_list, tab_select, unmeasured};
 pub use toggle::{Locked, Toggle, labelled_toggle, toggle};
-pub use tooltip::{Tip, lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};
+pub(crate) use tooltip::{Tip, held_tip};
+pub use tooltip::{keyed_tip, lines_tip, path_tip, put_tooltips_away, tip, tooltip_guard};
 pub use whole::{FitRow, fit_row};

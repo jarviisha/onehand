@@ -569,8 +569,7 @@ Code: `crates/ui/`
 - When: a button cannot act now.
 - Then: `.refuses(Some(why))`: no press, the arrow cursor, `why` as its tooltip, nothing else
   ([`S-11`](docs/ui-patterns.md#s-11-a-press-that-cannot-act-yet-refuses-and-says-nothing-else)).
-- Unless: a switch or a field is `.locked(…)`; a menu row is `.still(…)`, or `menu_refused` with
-  its reason.
+- Unless: a switch or a field is `.locked(…)`; a menu row refuses as a button does.
 - Checked by: review (`Action` has no `disabled`; a control drawn by hand is not held).
 
 #### C-06 A ghost never starts a line alone

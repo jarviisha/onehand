@@ -535,6 +535,7 @@ impl Shell {
             push_focus: cx.focus_handle(),
             push_title: onehand_ui::TextBox::new(window, cx, |b| b),
             push_body: onehand_ui::TextArea::new(window, cx, |b| b.auto_grow(3, 8)),
+            push_filled: Default::default(),
             push_forges: crate::features::connectors(),
             route_suggestions: HashMap::new(),
             offload_locks: HashMap::new(),

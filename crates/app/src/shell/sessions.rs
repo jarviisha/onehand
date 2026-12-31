@@ -706,7 +706,7 @@ impl Shell {
             Restarting::Host(host) => return self.ask_restart_host(host, window, cx),
             Restarting::Now => return self.restart_now(uid, window, cx),
             Restarting::RunWorks => {
-                let why = "A run works in this session: stop it first";
+                let why = crate::task::RUN_WORKS;
                 window.toast(crate::toast::warning(why), cx);
                 return;
             }

@@ -157,10 +157,10 @@ pub(crate) fn file_bar(
 
     // A mode's bar, a step lower than the Workbench's over it. No line under
     // it: the file fades out under the bar instead (`top_fade`).
-    onehand_ui::tab_bar(cx)
-        .border_b_0()
-        .h(onehand_ui::tokens::MODE_BAR_H)
-        .children(back.map(|back| div().h_flex().items_center().px_1().child(back)))
+    onehand_ui::mode_strip()
+        .tabs()
+        .fades()
+        .children(back)
         // The one part of the row that gives way: `flex_1` + `min_w_0`, so a
         // long name truncates rather than pushing the toggle out.
         .child(

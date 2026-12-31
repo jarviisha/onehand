@@ -100,7 +100,7 @@ pub(crate) enum Part {
     NavRow,
     ReadingLine,
     PageHead,
-    TabChip,
+    Tab,
 }
 
 impl Part {
@@ -113,7 +113,7 @@ impl Part {
         Part::NavRow,
         Part::ReadingLine,
         Part::PageHead,
-        Part::TabChip,
+        Part::Tab,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -126,7 +126,7 @@ impl Part {
             Part::NavRow => "nav_row",
             Part::ReadingLine => "reading_line",
             Part::PageHead => "page_head",
-            Part::TabChip => "tab_chip",
+            Part::Tab => "tab",
         }
     }
 }
@@ -149,7 +149,7 @@ impl Part {
             Part::PageHead => {
                 "A page's head: its name, a line on what it is for, its actions, a hairline under all"
             }
-            Part::TabChip => {
+            Part::Tab => {
                 "One tab of an issue's row of tabs: the chosen one on the selected fill, the rest muted"
             }
         }

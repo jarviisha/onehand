@@ -807,7 +807,7 @@ impl ChatPane {
             ),
             true,
             move |mut menu, _, _| {
-                menu = menu.item(crate::controls::menu_label("Agent"));
+                menu = menu.heading("Agent");
                 for name in &names {
                     let (pane, at, name) = (pane.clone(), at.clone(), name.clone());
                     menu = menu.item(
@@ -904,7 +904,7 @@ impl ChatPane {
             ),
             false,
             move |mut menu, _, _| {
-                menu = menu.item(crate::controls::menu_label("Start in"));
+                menu = menu.heading("Start in");
                 let pick = |start: StartIn| {
                     let pane = pane.clone();
                     move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {

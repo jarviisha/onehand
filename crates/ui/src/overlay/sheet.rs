@@ -10,8 +10,8 @@ use gpui::{
 };
 use std::time::Duration;
 
-/// A sheet's width unless set.
-const SHEET_W: Pixels = px(350.);
+/// A sheet's width: a command on one line at the window's usual size.
+pub(super) const SHEET_W: gpui::Rems = gpui::rems(26.25);
 /// A sheet's entrance, and how far it slides in.
 const SHEET_ENTRANCE: Duration = Duration::from_millis(150);
 const SHEET_TRAVEL: Pixels = px(100.);
@@ -19,8 +19,7 @@ const SHEET_TRAVEL: Pixels = px(100.);
 /// A sheet sliding in from the window's side.
 pub struct Sheet {
     focus: FocusHandle,
-    title: Option<AnyElement>,
-    pub(super) size: gpui::DefiniteLength,
+    title: gpui::SharedString,
     children: Vec<AnyElement>,
 }
 
@@ -28,21 +27,14 @@ impl Sheet {
     pub(super) fn new(focus: FocusHandle) -> Self {
         Self {
             focus,
-            title: None,
-            size: SHEET_W.into(),
+            title: gpui::SharedString::default(),
             children: Vec::new(),
         }
     }
 
-    /// Its title.
-    pub fn title(mut self, title: impl IntoElement) -> Self {
-        self.title = Some(title.into_any_element());
-        self
-    }
-
-    /// `size` across, in from the side it slides from.
-    pub fn size(mut self, size: impl Into<gpui::DefiniteLength>) -> Self {
-        self.size = size.into();
+    /// Its title, as a dialog's is lettered.
+    pub fn titled(mut self, name: impl Into<gpui::SharedString>) -> Self {
+        self.title = name.into();
         self
     }
 }
@@ -82,8 +74,8 @@ impl RenderOnce for SheetFrame {
             .occlude()
             .bg(palette.background)
             .border_color(palette.border)
-            .shadow_xl()
-            .w(sheet.size)
+            .shadow(super::dialog_shadow(1.))
+            .w(SHEET_W)
             .top(TITLE_BAND)
             .right_0()
             .bottom_0()
@@ -96,8 +88,8 @@ impl RenderOnce for SheetFrame {
                     .pr_3()
                     .py_2()
                     .w_full()
-                    .font_semibold()
-                    .child(sheet.title.unwrap_or_else(|| div().into_any_element()))
+                    .gap_2()
+                    .child(crate::surface_title(sheet.title).min_w_0().truncate())
                     .child(
                         crate::action("close")
                             .short_icon()

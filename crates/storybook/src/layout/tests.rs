@@ -88,7 +88,7 @@ fn the_list_of_views_scrolls_in_the_lowest_window(cx: &mut TestAppContext) {
     // The matrix's list is the longest: its parts stand under the views.
     let (_, cx) = shown(View::Matrix, Part::NamedRow, 720., 480., cx);
     let low = bounds(cx, "view-Rows").expect("no first view");
-    let last = bounds(cx, "part-tab_chip").expect("no last part");
+    let last = bounds(cx, "part-tab").expect("no last part");
     assert!(
         last.bottom() > px(480.),
         "the list fits the window, so it tests nothing"
@@ -100,7 +100,7 @@ fn the_list_of_views_scrolls_in_the_lowest_window(cx: &mut TestAppContext) {
         low.size.height
     );
     wheel(cx, (80., 300.), (0., -2000.));
-    let last = bounds(cx, "part-tab_chip").expect("no last part");
+    let last = bounds(cx, "part-tab").expect("no last part");
     assert!(
         last.bottom() <= px(480.),
         "the last part ends at {:?}, out of reach",

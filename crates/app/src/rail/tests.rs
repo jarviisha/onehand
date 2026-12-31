@@ -421,14 +421,13 @@ fn the_cost_bound_can_never_be_the_visible_cut() {
 /// name reads as part of it.
 #[test]
 fn a_projects_hover_carries_every_part_the_row_cut() {
-    let path = SharedString::from("/work/onehand");
     let git = GitLine {
         branch: "feat/rail".into(),
         changed: 3,
         ahead: 2,
         behind: 0,
     };
-    let hint = project_hint("onehand", Some(&git), &path);
+    let hint = project_hint("onehand", Some(&git));
     assert_eq!(
         hint,
         vec![
@@ -436,7 +435,6 @@ fn a_projects_hover_carries_every_part_the_row_cut() {
             SharedString::from("Branch: feat/rail"),
             SharedString::from("3 uncommitted changes"),
             SharedString::from("2 commits ahead of the remote"),
-            path.clone(),
         ]
     );
 
@@ -448,7 +446,7 @@ fn a_projects_hover_carries_every_part_the_row_cut() {
         behind: 1,
         ..git
     };
-    let hint = project_hint("onehand", Some(&one), &path);
+    let hint = project_hint("onehand", Some(&one));
     assert!(hint.contains(&SharedString::from("1 uncommitted change")));
     assert!(hint.contains(&SharedString::from("1 commit behind the remote")));
     assert!(!hint.iter().any(|line| line.contains("ahead")));
@@ -456,13 +454,13 @@ fn a_projects_hover_carries_every_part_the_row_cut() {
 
 /// A project that is neither a repository nor changed is the row the old
 /// tooltip could not reach at all: it hung off the git suffix, and that
-/// row draws none. It still has a name and a path, and those are what the
-/// hover is for.
+/// row draws none. It still has a name, and a path under it.
 #[test]
 fn a_plain_folder_still_answers_on_hover() {
-    let path = SharedString::from("/work/notes");
-    let hint = project_hint("notes", None, &path);
-    assert_eq!(hint, vec![SharedString::from("notes"), path]);
+    assert_eq!(
+        project_hint("notes", None),
+        vec![SharedString::from("notes")]
+    );
 }
 
 /// The Tasks row's pill is there only when something needs a person, and

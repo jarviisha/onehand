@@ -14,10 +14,11 @@ use gpui::{
 };
 use onehand_core::base::Choices;
 use onehand_core::project::split::WayOn;
-use onehand_ui::Dialog;
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
 use onehand_ui::Paint;
+use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 
 // Why a dialog's buttons refuse while its work runs.
 const MAKING_WORKTREE: &str = "The worktree is being made";
@@ -41,7 +42,7 @@ const RENAMING_BRANCH: &str = "The branch is being renamed";
 pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.worktree_branch().clone();
     let Some(draft) = shell.split_form() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (label, error, busy) = (
         draft.label.clone(),
@@ -95,7 +96,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     });
     let base = BaseField {
         id: "worktree-base",
-        size: onehand_ui::ControlSize::Short,
+        size: onehand_ui::ControlSize::Tall,
         choices,
         rule,
         from,
@@ -109,14 +110,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let named = target.is_some();
     let muted = cx.palette().muted_foreground;
 
-    Dialog::new(cx)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            cx.entity().downgrade(),
-            !busy && named,
-            vec![input.focus_handle(cx)],
-            |shell, window, cx| shell.commit_worktree(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let body = div()
                 .v_flex()
@@ -130,7 +124,7 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                         .child(field(
                             "Branch",
                             Some(about.clone().into_any_element()),
-                            text_input(&input, cx).short().locked(busy),
+                            text_input(&input, cx).tall().locked(busy),
                             cx,
                         ))
                         // Where it lands, in full, in the face a path is set in. A
@@ -179,7 +173,6 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                 // back, so a Cancel that still offered itself would be
                 // promising to undo something already happening on disk.
                 crate::controls::action("cancel-worktree")
-                    .short()
                     .quiet(cx)
                     .label("Cancel")
                     .refuses((busy && !fetching).then_some(making))
@@ -193,7 +186,6 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
                 // a button still offering itself invites the second press
                 // that would ask for the same folder twice.
                 let create = crate::controls::action("create-worktree")
-                    .short()
                     .primary()
                     .label(act)
                     .loading(busy);
@@ -212,7 +204,6 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             .when(split, |actions| {
                 actions.third(
                     crate::controls::action("worktree-parent")
-                        .short()
                         .secondary()
                         .label("Put it somewhere else…")
                         .refuses(working)
@@ -238,18 +229,11 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
 pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let input = shell.branch_input().clone();
     let Some(draft) = shell.branch_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (from, error, busy) = (draft.from.clone(), draft.error.clone(), draft.busy);
 
-    Dialog::new(cx)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            cx.entity().downgrade(),
-            !busy,
-            vec![input.focus_handle(cx)],
-            |shell, _, cx| shell.commit_branch_rename(cx),
-        ))
+    Dialog::new(DialogRole::Question, cx)
         .content(move |content, window, cx: &mut App| {
             let body = div()
                 .v_flex()
@@ -270,7 +254,6 @@ pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-branch-rename")
-                    .short()
                     .quiet(cx)
                     .label("Cancel")
                     .refuses(busy.then_some(RENAMING_BRANCH))
@@ -280,7 +263,6 @@ pub fn rename_branch(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             )
             .primary({
                 let rename = crate::controls::action("commit-branch-rename")
-                    .short()
                     .primary()
                     .label("Rename")
                     .loading(busy);

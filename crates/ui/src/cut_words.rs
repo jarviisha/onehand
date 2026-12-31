@@ -16,7 +16,7 @@ pub(crate) fn cut_words(id: impl Into<ElementId>, words: SharedString) -> (gpui:
         .id(id)
         .absolute()
         .inset_0()
-        .tooltip(crate::wrapping_tip(words.clone()))
+        .tooltip(crate::tip(words.clone()))
         .into_any_element();
     let line = div()
         .min_w_0()

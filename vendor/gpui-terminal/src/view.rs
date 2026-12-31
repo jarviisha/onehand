@@ -515,6 +515,9 @@ pub type ClipboardStoreCallback = Box<dyn Fn(&mut Window, &mut Context<TerminalV
 /// ```
 pub type ExitCallback = Box<dyn Fn(&mut Window, &mut Context<TerminalView>)>;
 
+/// onehand patch: the key context the grid itself takes.
+pub const GRID_CONTEXT: &str = "TerminalGrid";
+
 /// The main terminal view component for GPUI applications.
 ///
 /// `TerminalView` is a GPUI entity that implements the [`Render`] trait,
@@ -1777,6 +1780,10 @@ impl Render for TerminalView {
             // entire bounds, including padding. A second full-size quad here
             // only adds overdraw, especially when Neovim fills the window.
             .track_focus(&self.focus_handle)
+            // onehand patch: the grid says it has the keyboard, so a host can
+            // leave Tab to the program without holding it on the controls
+            // around the grid.
+            .key_context(GRID_CONTEXT)
             .on_key_down(cx.listener(Self::on_key_down))
             // onehand patch: all three buttons, not just the left one. Only the
             // left starts a selection, but a program tracking the mouse is

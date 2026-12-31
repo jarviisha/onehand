@@ -471,9 +471,7 @@ impl ChatPane {
                         false => path.text_ellipsis_start(),
                     })
                     .child(path)
-                    .tooltip(onehand_ui::tip(move |window, cx| {
-                        onehand_ui::Tip::new(whole.clone()).build(window, cx)
-                    })),
+                    .tooltip(onehand_ui::tip(whole)),
             )
             .children(self.git.as_ref().map(|git| {
                 div()

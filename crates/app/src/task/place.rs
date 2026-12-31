@@ -468,16 +468,8 @@ fn say(signal: Signal<AnyWindowHandle>, cx: &mut App) {
             branch,
             kept,
         } => {
-            let folder = folder.display();
-            let note = match (branch, kept) {
-                (Some(branch), Some(why)) => crate::toast::warning(format!(
-                    "Removed {folder}; the branch {branch} was kept: {why}"
-                )),
-                (Some(branch), None) => {
-                    crate::toast::success(format!("Removed {folder} and {branch}"))
-                }
-                (None, _) => crate::toast::success(format!("Removed {folder}")),
-            };
+            let note =
+                crate::projects::worktree_removed(&folder, branch.as_deref(), kept.as_deref());
             toast(window, note, cx)
         }
         Signal::RemoveFailed { window, why } => toast(

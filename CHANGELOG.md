@@ -342,6 +342,23 @@ minor bump may break any of them.
 - Rows and boxes look and answer alike everywhere: a hovered row has the small corner, a chosen shell
   takes the selected grey, a row with nothing to open no longer lights up, a Settings group has the
   edge of any box on a page, and a subagent's window lifts off the page in the dark palette too.
+- Dialogs, menus, toasts, tooltips and tabs look and answer alike everywhere. A dialog's width and
+  controls follow what it is for: a step's answer, a prompt and *Send it back* open wide, *New
+  worktree* as a form. A menu's rows are a little taller, a menu longer than the window scrolls
+  inside it, and a row that cannot act says why on a hover. Toasts and tooltips are lettered as
+  the controls they speak of and float as menus do. Words on every dock's bar start over the rows
+  under them.
+- Enter in a dialog presses the button the keyboard is on, or the main one from a one-line field,
+  and nothing otherwise; a dialog to read closes by Esc. An Enter held from before a question
+  opened never answers it.
+- Closing a dialog by Esc, its close mark or *Cancel* asks before dropping a prompt, a note, a
+  workflow's input or a pull request's text that was changed.
+- Tab reaches a toast's *Try again* or *Show issue* and its close mark, and an issue's
+  *Description*, *Activity* and *Work*; the keyboard goes back where it was once the toast goes.
+- Tab goes on from the terminal's and Neovim's own controls, where it used to stop: only the grid
+  itself keeps it for its program.
+- A worktree removed with its branch kept is told as a warning. A build choice that is refused
+  says what failed.
 - Tab also stops at the rail's two *Add project* rows, a workflow's steps and the attached files
   that open, each with the focus ring; Enter opens them. Taking a file off by key leaves the keys in the
   prompt.

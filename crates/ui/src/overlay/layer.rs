@@ -6,7 +6,7 @@
 //! view, beside it rather than inside it; what opens there takes the
 //! keyboard on opening and gives it back to what held it on closing.
 
-use super::{Dialog, Sheet};
+use super::{Dialog, DialogRole, Sheet};
 use gpui::{
     App, Context, Entity, FocusHandle, IntoElement, KeyBinding, ParentElement as _, Render,
     Styled as _, Window, div,
@@ -58,7 +58,10 @@ struct Up {
     /// What held the keyboard before it opened.
     before: Option<FocusHandle>,
     build: BuildDialog,
+    role: DialogRole,
     alert: bool,
+    /// An Enter pressed before it opened is down still.
+    held: bool,
 }
 
 /// The sheet up.
@@ -72,11 +75,13 @@ struct SheetUp {
 pub(crate) struct Layer {
     dialogs: Vec<Up>,
     sheet: Option<SheetUp>,
-    /// How wide the sheet up was drawn, for the toasts to stand beside it.
-    sheet_width: Option<gpui::DefiniteLength>,
     /// Where the keyboard goes back to once a closed dialog settles; a dialog
     /// opened meanwhile takes it over.
     settling: Option<FocusHandle>,
+    /// Enter is running a press: a dialog it closes settles first.
+    by_key: bool,
+    /// Enter is down: pressed, and not heard let go.
+    down: bool,
 }
 
 impl Layer {
@@ -84,8 +89,9 @@ impl Layer {
         Self {
             dialogs: Vec::new(),
             sheet: None,
-            sheet_width: None,
             settling: None,
+            by_key: false,
+            down: false,
         }
     }
 
@@ -102,11 +108,41 @@ impl Layer {
         Self::of(window, cx).is_some_and(|layer| layer.read(cx).sheet.is_some())
     }
 
-    /// How wide the sheet up was last drawn; none with no sheet up.
-    pub(super) fn sheet_width(window: &Window, cx: &App) -> Option<gpui::DefiniteLength> {
-        let layer = Self::of(window, cx)?;
-        let layer = layer.read(cx);
-        layer.sheet.as_ref().and(layer.sheet_width)
+    /// `press` run by Enter rather than by the pointer: the keyboard goes
+    /// back from a dialog it closes once that settles, so a key held on
+    /// lands on nothing.
+    pub(super) fn by_key(
+        window: &mut Window,
+        cx: &mut App,
+        press: impl FnOnce(&mut Window, &mut App),
+    ) {
+        let layer = Self::of(window, cx);
+        let set = |on: bool, cx: &mut App| {
+            if let Some(layer) = &layer {
+                layer.update(cx, |layer, _| layer.by_key = on);
+            }
+        };
+        set(true, cx);
+        press(window, cx);
+        set(false, cx);
+    }
+
+    /// Enter went `down` in `window`, or came up.
+    pub(super) fn enter_went(down: bool, window: &Window, cx: &mut App) {
+        if let Some(layer) = Self::of(window, cx) {
+            layer.update(cx, |layer, _| {
+                layer.down = down;
+                if !down {
+                    layer.dialogs.iter_mut().for_each(|up| up.held = false);
+                }
+            });
+        }
+    }
+
+    /// Whether the dialog on top opened under an Enter that is down still.
+    pub(super) fn held(window: &Window, cx: &App) -> bool {
+        Self::of(window, cx)
+            .is_some_and(|layer| layer.read(cx).dialogs.last().is_some_and(|up| up.held))
     }
 
     /// How many dialogs are up, for a dialog asking whether it is on top.
@@ -114,7 +150,13 @@ impl Layer {
         Self::of(window, cx).map_or(0, |layer| layer.read(cx).dialogs.len())
     }
 
-    pub(super) fn open_dialog(build: BuildDialog, alert: bool, window: &mut Window, cx: &mut App) {
+    pub(super) fn open_dialog(
+        build: BuildDialog,
+        role: DialogRole,
+        alert: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let Some(layer) = Self::of(window, cx) else {
             return;
         };
@@ -126,7 +168,9 @@ impl Layer {
                 focus: focus.clone(),
                 before,
                 build,
+                role,
                 alert,
+                held: layer.down,
             });
             cx.notify();
         });
@@ -160,9 +204,9 @@ impl Layer {
         window.focus(&focus, cx);
     }
 
-    /// Close the dialog on top, the keyboard back at once or after
-    /// [`SETTLE`] (a dialog opened meanwhile takes it over).
-    pub(super) fn close_dialog(settle: bool, window: &mut Window, cx: &mut App) {
+    /// Close the dialog on top, the keyboard back at once, or, closed by
+    /// Enter, after [`SETTLE`] (a dialog opened meanwhile takes it over).
+    pub(super) fn close_dialog(window: &mut Window, cx: &mut App) {
         let Some(layer) = Self::of(window, cx) else {
             return;
         };
@@ -176,7 +220,7 @@ impl Layer {
         let Some(before) = up.before else {
             return;
         };
-        if !settle {
+        if !layer.read(cx).by_key {
             window.focus(&before, cx);
             return;
         }
@@ -218,10 +262,9 @@ impl Render for Layer {
             let sheet = Sheet::new(up.focus.clone());
             (up.build)(sheet, window, cx)
         });
-        self.sheet_width = sheet.as_ref().map(|sheet| sheet.size);
         let sheet = sheet.map(IntoElement::into_any_element);
         let dialogs = self.dialogs.iter().enumerate().map(|(ix, up)| {
-            let dialog = Dialog::opened(up.focus.clone(), ix, up.alert);
+            let dialog = Dialog::opened(up.role, up.focus.clone(), ix, up.alert);
             (up.build)(dialog, window, cx).into_any_element()
         });
         div()

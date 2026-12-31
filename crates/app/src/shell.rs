@@ -348,6 +348,8 @@ pub struct Shell {
     /// The words of the draft it opens.
     push_title: onehand_ui::TextBox,
     push_body: onehand_ui::TextArea,
+    /// What the draft's text was filled with, to know it changed.
+    push_filled: gpui::SharedString,
     /// The forges it asks; a test puts its own.
     push_forges: &'static [&'static dyn onehand_core::connector::Connector],
     /// The commands each project folder suggests routing, read once a folder.

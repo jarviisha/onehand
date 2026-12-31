@@ -134,80 +134,6 @@ fn the_host_builds_form_says_what_it_refuses(cx: &mut gpui::TestAppContext) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Every dialog the shell builds says what Enter does in it. One left to
-/// `Dialog`'s default closes on Enter, and closing a shell dialog clears what was
-/// typed in it.
-#[test]
-fn every_shell_dialog_says_what_enter_does() {
-    // Assembled at run time so this test is not a match for itself.
-    let (built, empty, said, defined) = (
-        format!("{}::new(cx)", "Dialog"),
-        format!("return {}::new(cx)", "Dialog"),
-        format!("{}(", "enter_presses"),
-        format!("fn {}(", "enter_presses"),
-    );
-    for (file, text) in [
-        ("dialogs.rs", include_str!("../dialogs.rs")),
-        ("dialogs/agent.rs", include_str!("agent.rs")),
-        ("dialogs/branch.rs", include_str!("branch.rs")),
-        ("dialogs/build_host.rs", include_str!("build_host.rs")),
-        ("dialogs/host_builds.rs", include_str!("host_builds.rs")),
-        ("dialogs/host_project.rs", include_str!("host_project.rs")),
-        ("dialogs/column.rs", include_str!("column.rs")),
-        ("dialogs/link_pull.rs", include_str!("link_pull.rs")),
-        ("dialogs/merge.rs", include_str!("merge.rs")),
-        ("dialogs/offload.rs", include_str!("offload.rs")),
-        ("dialogs/push.rs", include_str!("push.rs")),
-        ("dialogs/route.rs", include_str!("route.rs")),
-        ("dialogs/start_task.rs", include_str!("start_task.rs")),
-    ] {
-        let dialogs = text.matches(&built).count() - text.matches(&empty).count();
-        let enters = text.matches(&said).count() - text.matches(&defined).count();
-        assert_eq!(
-            dialogs, enters,
-            "{file}: {dialogs} dialogs built, {enters} saying what Enter does; \
-             give each `.on_ok(enter_presses(..))`"
-        );
-    }
-}
-
-/// Enter presses only from one of the dialog's fields: the dialog's
-/// confirm comes before a focused button's own key, so Enter on *Cancel*
-/// pressing the primary would offload a project or start a run.
-#[gpui::test]
-fn enter_presses_only_from_a_field(cx: &mut gpui::TestAppContext) {
-    use crate::shell::rig::{folder, shell};
-    use std::cell::Cell;
-    use std::rc::Rc;
-    let dir = folder("enter-from-a-field");
-    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
-    let pressed = Rc::new(Cell::new(0));
-    cx.update(|window, cx| {
-        let field = onehand_ui::TextBox::new(window, cx, |b| b);
-        let field = field.focus_handle(cx);
-        let elsewhere = cx.focus_handle();
-        let count = pressed.clone();
-        let on_ok = super::enter_presses(
-            shell.downgrade(),
-            true,
-            vec![field.clone()],
-            move |_, _, _| count.set(count.get() + 1),
-        );
-        let enter = gpui::ClickEvent::Keyboard(Default::default());
-        elsewhere.focus(window, cx);
-        assert!(!on_ok(&enter, window, cx), "never closed from here");
-        assert_eq!(pressed.get(), 0, "Enter from a button presses nothing");
-        field.focus(window, cx);
-        assert!(!on_ok(&enter, window, cx));
-        assert_eq!(pressed.get(), 1, "from the field it presses");
-        let refused = super::enter_presses(shell.downgrade(), false, vec![field], |_, _, _| {
-            panic!("a refusing primary is never pressed")
-        });
-        assert!(!refused(&enter, window, cx));
-    });
-    let _ = std::fs::remove_dir_all(dir);
-}
-
 /// What Enter could not take stays in the form, said, as *Add* leaves it.
 #[gpui::test]
 fn enter_on_a_refused_entry_keeps_the_form_and_what_was_typed(cx: &mut gpui::TestAppContext) {
@@ -574,5 +500,100 @@ fn start_task_opens_on_its_picker(cx: &mut gpui::TestAppContext) {
     let draft = cx.update(|_, cx| shell.read(cx).start_task_draft().map(|d| d.starting));
     assert_eq!(draft, Some(false));
     assert_eq!(open(Vec::new(), cx), (true, true), "on the body");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What *Discard what you wrote?* stands between: with nothing written,
+/// Escape puts the dialog away; with a text, it asks, and answered *Keep* the
+/// dialog is still there.
+#[gpui::test]
+fn every_long_text_is_asked_about_before_it_goes(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::{folder, shell};
+    use onehand_ui::Overlays as _;
+    let dir = folder("long-texts");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let up = |cx: &mut gpui::VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.has_dialog(cx))
+    };
+    let escape = |cx: &mut gpui::VisualTestContext| {
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    };
+
+    let page = cx.update(|_, cx| crate::workflows_page::WorkflowsPage::new(cx));
+    let prompt = cx.update(|window, cx| {
+        onehand_ui::TextArea::new(window, cx, |b| b.default_value("Fix it".to_string()))
+    });
+    for typed in [false, true] {
+        for revise in [false, true] {
+            cx.update(|window, cx| match revise {
+                true => {
+                    let approval = onehand_core::task::Approval {
+                        task: "none".into(),
+                        at: onehand_core::workflow::ApprovalAt {
+                            run: "none".into(),
+                            visit: 1,
+                        },
+                    };
+                    crate::task::approval::open_revise(approval, window, cx)
+                }
+                false => crate::workflows_page::prompt_dialog::open(
+                    page.clone(),
+                    "Build".into(),
+                    prompt.clone(),
+                    false,
+                    window,
+                    cx,
+                ),
+            });
+            assert!(up(cx));
+            if typed {
+                cx.simulate_input("more");
+            }
+            escape(cx);
+            assert_eq!(up(cx), typed, "typed {typed}, revise {revise}");
+            escape(cx);
+            assert_eq!(up(cx), typed, "Escape on the question keeps the text");
+            while up(cx) {
+                cx.update(|window, cx| window.close_dialog(cx));
+            }
+        }
+    }
+
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let at = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.run_until_parked();
+    let root = std::fs::canonicalize(root).unwrap();
+    for typed in [false, true] {
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.begin_workflow_on(&root, None, window, cx);
+                let body = shell
+                    .workflow_launcher()
+                    .expect("the launcher")
+                    .body
+                    .clone();
+                body.set_value(if typed { "more" } else { "" }, window, cx);
+            })
+        });
+        cx.run_until_parked();
+        escape(cx);
+        let open = cx.update(|_, cx| shell.read(cx).workflow_launcher().is_some());
+        assert_eq!((open, up(cx)), (typed, typed));
+    }
+    // *Discard* is the question's last word.
+    cx.simulate_keystrokes("tab tab");
+    let space = gpui::Keystroke::parse("space").unwrap();
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: space.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke: space });
+    assert!(!up(cx));
+    assert!(cx.update(|_, cx| shell.read(cx).workflow_launcher().is_none()));
     let _ = std::fs::remove_dir_all(dir);
 }

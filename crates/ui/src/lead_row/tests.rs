@@ -104,14 +104,17 @@ fn enter_on_a_lead_row_in_a_dialog_opens_the_row(cx: &mut TestAppContext) {
     {
         let (focus, opened, confirmed) = (focus.clone(), opened.clone(), confirmed.clone());
         cx.update(move |window, cx| {
-            window.open_dialog(cx, move |dialog, _, _| {
+            window.open_dialog(crate::DialogRole::Question, cx, move |dialog, _, _| {
                 let (focus, opened) = (focus.clone(), opened.clone());
                 let confirmed = confirmed.clone();
                 dialog
-                    .on_ok(move |_, _, _| {
-                        confirmed.set(confirmed.get() + 1);
-                        false
-                    })
+                    .actions(
+                        crate::dialog_actions(crate::action("no").label("Cancel")).primary(
+                            crate::action("yes")
+                                .label("Save")
+                                .on_click(move |_, _, _| confirmed.set(confirmed.get() + 1)),
+                        ),
+                    )
                     .content(move |body, _, _| {
                         let opened = opened.clone();
                         body.child(
@@ -131,7 +134,7 @@ fn enter_on_a_lead_row_in_a_dialog_opens_the_row(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(opened.get(), 1, "the row opens once");
-    assert_eq!(confirmed.get(), 0, "the dialog's confirm stays its own");
+    assert_eq!(confirmed.get(), 0, "the dialog's primary stays its own");
 }
 
 struct Fits {

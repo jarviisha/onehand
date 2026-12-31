@@ -13,7 +13,7 @@ use crate::Layout as _;
 use crate::Paint as _;
 use crate::row::{GIVES_FIRST, NAME_LEAST, named_frame};
 use crate::row_actions::{more_slot, with_menu};
-use crate::{OnDialogConfirm as _, Press, RowAct, RowKeys};
+use crate::{Press, RowAct, RowKeys};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -164,13 +164,8 @@ impl RenderOnce for LeadRow {
             .child(title)
             .children(facts)
             .children(slot)
-            .tooltip(crate::wrapping_tip(hover_words(tip, &title_words)))
-            .when_some(opens, |row, open| {
-                let on_enter = open.clone();
-                row.opens(open).on_dialog_confirm(move |window, cx| {
-                    on_enter(&gpui::ClickEvent::default(), window, cx)
-                })
-            });
+            .tooltip(crate::tip(hover_words(tip, &title_words)))
+            .when_some(opens, |row, open| row.opens(open));
         with_menu(surface, menu)
     }
 }

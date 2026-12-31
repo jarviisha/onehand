@@ -293,7 +293,7 @@ impl ChatPane {
             let measured = list.scroll.0.borrow().base_handle.clone();
             let scrolled = measured.max_offset().y > gpui::px(0.);
             let pane = self.handle.clone();
-            crate::chat::composer::edge_scrolled(
+            onehand_ui::popup_list(
                 &measured.clone(),
                 gpui::uniform_list("prompt-rows", count + lead, draw)
                     .track_scroll(&list.scroll)
@@ -342,7 +342,7 @@ impl ChatPane {
                 .v_flex()
                 .items_start()
                 .child(
-                    crate::chat::composer::popup_surface(cx)
+                    onehand_ui::list_popup(cx)
                         .debug_selector(|| "prompt-list".into())
                         .max_w(LIST_W)
                         .max_h_full()

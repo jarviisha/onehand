@@ -90,7 +90,7 @@ fn a_dialog_opened_from_a_task_draws(cx: &mut TestAppContext) {
         window
             .spawn(cx, async move |cx| {
                 cx.update(|window, cx| {
-                    window.open_dialog(cx, |dialog, _, _| {
+                    window.open_dialog(crate::DialogRole::Question, cx, |dialog, _, _| {
                         dialog.child(div().debug_selector(|| "inside".into()).h(px(10.)))
                     })
                 })

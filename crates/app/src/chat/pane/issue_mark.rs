@@ -62,7 +62,7 @@ impl ChatPane {
                 .debug_selector(|| "session-issue".into())
                 .flex_none()
                 // The title has no bound, so its tooltip wraps.
-                .tooltip(onehand_ui::wrapping_tip(whole.clone()))
+                .tooltip(onehand_ui::tip(whole.clone()))
                 .child(
                     crate::controls::action(("session-issue", number))
                         .quiet(cx)

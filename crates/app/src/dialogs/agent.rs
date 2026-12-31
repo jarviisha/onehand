@@ -4,13 +4,11 @@ use crate::controls::Refuses as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
-};
+use gpui::{App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div};
 use onehand_core::config::Preset;
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 
 /// The agent form: a new agent, or the one being edited, in a window of its
 /// own over the list it belongs to.
@@ -24,7 +22,7 @@ use onehand_ui::Tall as _;
 /// Its fields are the shell's draft, so Esc, the ✕ and *Cancel* all clear it:
 /// a form put away half-written and found again later offers to save over an
 /// agent the list may since have moved.
-pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub fn agent_form(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let handle = cx.entity();
     let draft = shell.agent_draft();
     let (name, command, args, env) = (
@@ -45,18 +43,7 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
         None => "Add an agent".to_string(),
     };
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            handle.downgrade(),
-            refusal.is_none(),
-            [&name, &command, &args, &env]
-                .iter()
-                .map(|field| field.focus_handle(cx))
-                .collect(),
-            |shell, window, cx| shell.save_agent_draft(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             // Every kind at one width across the form, so the row runs to the
             // fields' edge under it rather than stopping short of it.
@@ -143,7 +130,6 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-agent")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(
@@ -154,7 +140,6 @@ pub fn agent_form(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Di
             )
             .primary(
                 crate::controls::action("save-agent")
-                    .tall()
                     .primary()
                     // Refused, saying why, until the agent could be started.
                     .refuses(refusal)

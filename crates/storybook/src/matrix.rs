@@ -165,7 +165,7 @@ fn content(
         Part::PageHead => {
             head(key, &title, case, cx).map(|head| page_top(None, [head]).into_any_element())
         }
-        Part::TabChip => Some(issue_tabs(key, &title, cx)),
+        Part::Tab => Some(issue_tabs(key, &title)),
         _ => row(part, key, &title, case, handles, cx),
     }
 }
@@ -175,7 +175,7 @@ fn content(
 pub(crate) fn widths(part: Part) -> (Rems, Rems) {
     match part {
         Part::PageHead => (PAGE_WIDE, PAGE_NARROWEST),
-        Part::TabChip => (DOCK_WIDE, DOCK_NARROWEST),
+        Part::Tab => (DOCK_WIDE, DOCK_NARROWEST),
         // A named row stands no narrower than a board's column, a lead row
         // than the Workbench (an issue's files); the rest as narrow as a
         // list pane goes.
@@ -199,7 +199,7 @@ fn width(part: Part, band: Band) -> Rems {
 fn place(part: Part, band: Band) -> &'static str {
     match (part, band) {
         (Part::PageHead, _) => "agent pane",
-        (Part::TabChip, _) | (Part::LeadRow, Band::Narrow) => "Workbench",
+        (Part::Tab, _) | (Part::LeadRow, Band::Narrow) => "Workbench",
         (Part::NamedRow, Band::Narrow) => "board column",
         (Part::NavRow, Band::Narrow) => "Settings' list",
         _ => "list pane",

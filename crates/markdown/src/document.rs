@@ -246,10 +246,7 @@ fn doc_row(
     // picked row, as the open file is the tree's. Indented by depth rather
     // than by nested containers, for the reason the file tree is.
     tree_row(("markdown-row", i), row.depth as usize, selected)
-        .tooltip(onehand_ui::tip({
-            let name = row.name.clone();
-            move |window, cx| onehand_ui::Tip::new(name.clone()).build(window, cx)
-        }))
+        .tooltip(onehand_ui::tip(row.name.clone()))
         .child(mark_slot(mark))
         .child(
             div()
@@ -305,7 +302,8 @@ pub(crate) fn reader(
         .h_full()
         .v_flex()
         .child(
-            onehand_ui::mode_strip(cx)
+            onehand_ui::mode_strip()
+                .when(back.is_some(), onehand_ui::Strip::tabs)
                 .children(back)
                 // What the strip names: the document, in full ink.
                 .child(

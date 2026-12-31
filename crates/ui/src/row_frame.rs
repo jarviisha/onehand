@@ -426,7 +426,7 @@ impl RenderOnce for RowFrame {
             .when_some(self.focus, |row, focus| row.track_focus(&focus))
             .map(|row| heard(row, self.name, self.chosen, self.place, pressed))
             .map(|row| match (self.refused, self.tooltip) {
-                (Some(why), _) => row.tooltip(crate::wrapping_tip(why)),
+                (Some(why), _) => row.tooltip(crate::tip(why)),
                 (None, Some(tip)) => row.tooltip(tip),
                 (None, None) => row,
             })

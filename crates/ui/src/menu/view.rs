@@ -7,10 +7,11 @@
 //! and every menu it hangs from. Closing gives the keyboard back to what held
 //! it before, unless the press already handed it to something else.
 
-use super::{Item, Menu, MenuCx, Row};
+use super::{Item, Menu, MenuCx, Row, row_box, worded};
 use crate::Layout as _;
 use crate::Paint as _;
 use crate::parts::FloatingSurface as _;
+use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Anchor, App, AppContext as _, Bounds, ClickEvent, Context, DismissEvent, Edges, Entity,
@@ -55,8 +56,6 @@ pub(crate) fn bind_keys(cx: &mut App) {
 /// parts, each submenu one more over the menu it hangs from.
 pub(crate) const PRIORITY: usize = 100;
 
-/// How tall a row stands at least.
-const ROW_MIN: Pixels = px(26.);
 /// The inset a row puts round its content, on each side.
 const ROW_INSET: Pixels = px(8.);
 /// The most a row's corner rounds.
@@ -65,8 +64,11 @@ const ROW_CORNER_MAX: Pixels = px(8.);
 const SEPARATOR_W: Pixels = px(2.);
 /// How narrow a menu gets.
 const MENU_MIN: gpui::Rems = rems(8.);
-/// The most a scrolling menu with no height of its own stands.
-const SCROLLING_MAX: Pixels = px(450.);
+/// The tallest a menu stands; past it, and past the room its window leaves,
+/// its rows scroll.
+const MENU_MAX: gpui::Rems = rems(28.);
+/// The room a menu keeps from the window's top and its foot.
+const WINDOW_MARGIN: Pixels = px(8.);
 /// How far inside the window a submenu is held.
 const SUBMENU_MARGIN: Pixels = px(4.);
 /// How far a submenu opening on the right overlaps its row's end.
@@ -78,8 +80,6 @@ const SUBMENU_LEFT: Pixels = px(16.);
 pub(crate) struct MenuView {
     focus: FocusHandle,
     items: Vec<Item>,
-    scrollable: bool,
-    max_h: Option<Pixels>,
     max_w: Pixels,
     /// The row the pointer or the keyboard is on.
     selected: Option<usize>,
@@ -118,12 +118,12 @@ pub(super) fn submenu(
 }
 
 impl MenuView {
-    fn new(menu: Menu, cx: &mut Context<Self>) -> Self {
+    fn new(mut menu: Menu, cx: &mut Context<Self>) -> Self {
+        // A separator closing the menu parts nothing.
+        menu.items.pop_if(|item| matches!(item, Item::Separator));
         Self {
             focus: cx.focus_handle(),
             items: menu.items,
-            scrollable: menu.scrollable,
-            max_h: menu.max_h,
             max_w: menu.max_w,
             selected: None,
             scroll: ScrollHandle::default(),
@@ -161,7 +161,7 @@ impl MenuView {
 
     fn acts(item: &Item) -> bool {
         match item {
-            Item::Row(row) => !row.still,
+            Item::Row(row) => row.refused.is_none(),
             Item::Submenu { .. } => true,
             Item::Separator | Item::Heading(_) => false,
         }
@@ -177,34 +177,50 @@ impl MenuView {
     fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
         if self.selected != Some(ix) {
             self.selected = Some(ix);
-            self.scroll.scroll_to_item(ix);
+            // The first row brings the heading over it into view too, and the
+            // last the line under it that says the list is cut.
+            let row = |item: &Item| matches!(item, Item::Row(_) | Item::Submenu { .. });
+            let (before, after) = (&self.items[..ix], &self.items[ix + 1..]);
+            self.scroll
+                .scroll_to_item(match (before.iter().any(row), after.iter().any(row)) {
+                    (false, _) => 0,
+                    (true, false) => self.items.len() - 1,
+                    (true, true) => ix,
+                });
             cx.notify();
         }
     }
 
     fn select_up(&mut self, _: &SelectUp, _: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
-        let ix = self.selected.unwrap_or(0);
-        let up = (0..ix).rev().find(|i| Self::acts(&self.items[*i]));
-        let last = (0..self.items.len())
-            .rev()
-            .find(|i| Self::acts(&self.items[*i]));
-        self.select(up.or(last).unwrap_or(0), cx);
+        self.step(false, cx);
     }
 
-    /// From none, the first row whatever it is.
     fn select_down(&mut self, _: &SelectDown, _: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
-        let Some(ix) = self.selected else {
-            self.select(0, cx);
-            return;
-        };
-        let down = (ix + 1..self.items.len()).find(|i| Self::acts(&self.items[*i]));
-        self.select(down.unwrap_or(0), cx);
+        self.step(true, cx);
+    }
+
+    /// To the next row that acts, `down` or up, past the end round to the
+    /// other; from none, the first on that side. Nowhere where none acts.
+    fn step(&mut self, down: bool, cx: &mut Context<Self>) {
+        let count = self.items.len();
+        let from = self
+            .selected
+            .unwrap_or(if down { count.max(1) - 1 } else { 0 });
+        let next = (1..=count)
+            .map(|n| match down {
+                true => (from + n) % count,
+                false => (from + count - n) % count,
+            })
+            .find(|ix| Self::acts(&self.items[*ix]));
+        if let Some(ix) = next {
+            self.select(ix, cx);
+        }
     }
 
     fn opens_left(&self) -> bool {
-        matches!(self.submenu_side.0, Anchor::TopRight | Anchor::BottomRight)
+        self.submenu_side.0 == Anchor::TopRight
     }
 
     /// Whether the menu it hangs from has its submenus open on the right.
@@ -240,7 +256,8 @@ impl MenuView {
     fn enter_submenu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(submenu) = self.active_submenu() {
             submenu.update(cx, |menu, cx| {
-                menu.select(0, cx);
+                menu.selected = None;
+                menu.step(true, cx);
                 menu.focus.focus(window, cx);
             });
             cx.notify();
@@ -288,7 +305,9 @@ impl MenuView {
     /// back where it was, so a dialog it opens gives it back there, not to
     /// a menu gone; nothing for a row that does not act.
     fn activate(&mut self, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Item::Row(row)) = self.selected.and_then(|ix| self.items.get(ix)) else {
+        let at = self.selected.and_then(|ix| self.items.get(ix));
+        // The pointer selects a refused row too, as it rests on it.
+        let Some(Item::Row(row)) = at.filter(|item| Self::acts(item)) else {
             return;
         };
         let press = row.press.clone();
@@ -340,23 +359,22 @@ impl MenuView {
     }
 
     /// Which side a submenu opens on: the right, unless the menu at its
-    /// widest would pass the window's edge; above its row where the menu
-    /// passes the window's foot.
+    /// widest would pass the window's edge and the left has more room.
     fn place_submenus(&mut self, window: &Window) {
         let room = window.bounds().size;
         let bounds = self.bounds;
-        let (anchor, left) = if self.max_w + bounds.origin.x > room.width {
+        let past = self.max_w + bounds.origin.x > room.width;
+        self.submenu_side = if past && bounds.left() > room.width - bounds.right() {
             (Anchor::TopRight, -SUBMENU_LEFT)
         } else {
             (Anchor::TopLeft, bounds.size.width - SUBMENU_OVERLAP)
         };
-        self.submenu_side = if bounds.bottom() > room.height {
-            (anchor.other_side_along(gpui::Axis::Vertical), left)
-        } else {
-            (anchor, left)
-        };
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a menu row is a shared builder, and it gives the pointer"
+    )]
     fn row(
         &self,
         ix: usize,
@@ -367,11 +385,7 @@ impl MenuView {
     ) -> gpui::Stateful<gpui::Div> {
         let p = cx.palette();
         let selected = self.selected == Some(ix);
-        let still = match item {
-            Item::Row(row) => row.still,
-            Item::Separator | Item::Heading(_) => true,
-            Item::Submenu { .. } => false,
-        };
+        let acts = Self::acts(item);
         let submenu = matches!(item, Item::Submenu { .. });
         let label = match item {
             Item::Heading(label) | Item::Submenu { label, .. } => Some(label.clone()),
@@ -416,38 +430,45 @@ impl MenuView {
                 }
                 cx.notify();
             }))
-            .when(!still, |this| {
-                this.hover(lit).when(selected, |this| {
+            .when(acts, |this| {
+                this.cursor_pointer().hover(lit).when(selected, |this| {
                     this.bg(p.selected).text_color(p.selected_foreground)
                 })
             })
-            .when(still, |this| this.text_color(p.muted_foreground));
+            .when(!acts, |this| this.text_color(p.muted_foreground));
         match item {
             Item::Separator => row
                 .h_auto()
                 .p_0()
-                .my_0p5()
+                .my_1()
                 .mx_neg_1()
                 .border_b(SEPARATOR_W)
                 .border_color(p.border),
             Item::Heading(label) => row.cursor_default().child(
                 div()
                     .h_flex()
-                    .cursor_default()
+                    .flex_1()
+                    .min_h(ROW_H)
                     .items_center()
                     .gap_x_1()
                     .children(slot.then(|| lead(None, false)))
-                    .child(div().flex_1().child(label.clone())),
+                    .child(row_box(window).child(worded(label))),
             ),
             Item::Row(row_item) => {
                 let Row {
                     render,
                     icon,
-                    still,
+                    refused,
+                    name,
                     checked,
                     ..
                 } = row_item.as_ref();
-                row.when(!*still, |this| {
+                row.when_some(refused.clone(), |this, why| {
+                    this.tooltip(crate::lines_tip(
+                        name.clone().into_iter().chain([why]).collect(),
+                    ))
+                })
+                .when(acts, |this| {
                     this.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, event, window, cx| {
                             this.pressed(ix, event, window, cx)
@@ -457,11 +478,11 @@ impl MenuView {
                     div()
                         .h_flex()
                         .flex_1()
-                        .min_h(ROW_MIN)
+                        .min_h(ROW_H)
                         .items_center()
                         .gap_x_1()
                         .children(slot.then(|| lead(icon.clone(), *checked)))
-                        .child(render(window, cx)),
+                        .child(render(acts, window, cx)),
                 )
             }
             Item::Submenu { label, menu } => row
@@ -469,7 +490,7 @@ impl MenuView {
                 .child(
                     div()
                         .h_flex()
-                        .min_h(ROW_MIN)
+                        .min_h(ROW_H)
                         .size_full()
                         .items_center()
                         .gap_x_1()
@@ -491,7 +512,6 @@ impl MenuView {
                 )
                 .when(selected, |this| {
                     let (anchor, left) = self.submenu_side;
-                    let below = matches!(anchor, Anchor::BottomLeft | Anchor::BottomRight);
                     this.child(
                         deferred(
                             anchored()
@@ -500,8 +520,7 @@ impl MenuView {
                                     div()
                                         .id("submenu")
                                         .occlude()
-                                        .when(below, |this| this.bottom_0())
-                                        .when(!below, |this| this.top_neg_1())
+                                        .top_neg_1()
                                         .left(left)
                                         .child(menu.clone()),
                                 )
@@ -533,20 +552,21 @@ impl Render for MenuView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.place_submenus(window);
         let p = cx.palette();
-        let max_h = self.max_h.unwrap_or_else(|| {
-            (window.window_bounds().get_bounds().size.height * 0.5).min(SCROLLING_MAX)
-        });
+        let frame = crate::overlay::window_frame(window);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a menu floats over the window and fits the room the window leaves it"
+        )]
+        let room = window.viewport_size().height - frame.top - frame.bottom - WINDOW_MARGIN * 2.;
+        let max_h = MENU_MAX.to_pixels(window.rem_size()).min(room);
         let slot = self.items.iter().any(|item| match item {
             Item::Row(row) => row.icon.is_some() || row.checked,
             Item::Separator | Item::Heading(_) | Item::Submenu { .. } => false,
         });
-        let count = self.items.len();
         let rows = self
             .items
             .iter()
             .enumerate()
-            // A separator closing the menu parts nothing.
-            .filter(|(ix, item)| !(*ix + 1 == count && matches!(item, Item::Separator)))
             .map(|(ix, item)| self.row(ix, item, slot, window, cx))
             .collect::<Vec<_>>();
         let view = cx.entity().downgrade();
@@ -570,16 +590,13 @@ impl Render for MenuView {
             .child(
                 div()
                     .id("items")
-                    .v_flex()
+                    // The rows are its own children, which it scrolls to.
                     .p_1()
-                    .gap_y_0p5()
                     .min_w(MENU_MIN)
                     .max_w(self.max_w)
-                    .when(self.scrollable, |this| {
-                        this.max_h(max_h)
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll)
-                    })
+                    .max_h(max_h)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
                     .children(rows),
             )
             // Where it lands, for a submenu's side and a press in it heard
@@ -594,9 +611,7 @@ impl Render for MenuView {
                 .absolute()
                 .size_full(),
             )
-            .when(self.scrollable, |this| {
-                this.child(crate::surface::overlaid_bar("menu-scrollbar", &self.scroll))
-            })
+            .child(crate::surface::overlaid_bar("menu-scrollbar", &self.scroll))
     }
 }
 

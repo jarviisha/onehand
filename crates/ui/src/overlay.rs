@@ -5,7 +5,6 @@
 //! them, so every window is built through [`window_root`], after [`init`].
 
 use crate::{Layout as _, Paint as _, Scrolls as _};
-use crate::{Named as _, Quiet as _, ShortIcon as _};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Animation, AnimationExt as _, BoxShadow, Edges, FocusHandle, Pixels,
@@ -34,7 +33,7 @@ pub use title_bar::{TitleBar, title_bar, window_options};
 pub(crate) use toasts::Kind as ToastKind;
 pub use toasts::Toast;
 
-pub use dialog::{DialogActions, DialogSize, dialog_actions};
+pub use dialog::{DialogActions, DialogRole, dialog_actions};
 
 /// Set the parts up: their key bindings, the desktop's wish for less motion,
 /// and the palette in the system's families, light, until the app installs
@@ -111,23 +110,25 @@ pub struct Dialog {
     /// own tree: only then is it dimmed under.
     managed: bool,
     alert: bool,
-    width: Pixels,
-    close_button: bool,
-    overlay_closable: bool,
-    on_ok: Option<Decide>,
+    role: DialogRole,
+    /// Whether Enter anywhere but on a control answers an alert with its
+    /// primary rather than closing it.
+    enter_answers: bool,
+    /// Whether what was written in it would be lost with it, asked as it is
+    /// about to close.
+    keeps: Option<Keeps>,
     on_close: Option<Closed>,
     header: Option<AnyElement>,
-    footer: Option<AnyElement>,
+    foot: Option<DialogActions>,
     content: Option<BuildBody>,
     children: Vec<AnyElement>,
 }
 
 type BuildBody = Rc<dyn Fn(DialogBody, &mut Window, &mut App) -> DialogBody>;
-type Decide = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool>;
+type Keeps = Rc<dyn Fn(&App) -> bool>;
 type Closed = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type Leave = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// A dialog's width unless its role sets one: a question's.
-const QUESTION_W: Pixels = px(448.);
 /// The room a dialog keeps from the window's edges.
 const DIALOG_MARGIN: Pixels = px(16.);
 /// A dialog's padding, and the room between its parts.
@@ -149,59 +150,44 @@ const FAR_SPREAD: Pixels = px(-5.);
 const NEAR_DROP: Pixels = px(8.);
 const NEAR_BLUR: Pixels = px(10.);
 const NEAR_SPREAD: Pixels = px(-6.);
-/// How far the close mark stands into the padding, and the least it keeps
-/// from the edge.
-const CLOSE_IN: Pixels = px(10.);
-const CLOSE_EDGE_MIN: Pixels = px(8.);
-
 impl Dialog {
-    /// A dialog drawn where it is placed, in a view's own tree.
-    pub fn new(cx: &mut App) -> Self {
-        Self::with(cx.focus_handle(), 0, false, false)
+    /// A dialog playing `role`, drawn where it is placed, in a view's own tree.
+    pub fn new(role: DialogRole, cx: &mut App) -> Self {
+        Self::with(role, cx.focus_handle(), 0, false, false)
     }
 
     /// A dialog the window's layer opened, `layer` up from the bottom.
-    fn opened(focus: FocusHandle, layer: usize, alert: bool) -> Self {
-        Self::with(focus, layer, true, alert)
+    fn opened(role: DialogRole, focus: FocusHandle, layer: usize, alert: bool) -> Self {
+        Self::with(role, focus, layer, true, alert)
     }
 
-    fn with(focus: FocusHandle, layer: usize, managed: bool, alert: bool) -> Self {
+    fn with(
+        role: DialogRole,
+        focus: FocusHandle,
+        layer: usize,
+        managed: bool,
+        alert: bool,
+    ) -> Self {
         Self {
             focus,
             layer,
             managed,
             alert,
-            width: QUESTION_W,
-            close_button: !alert,
-            overlay_closable: !alert,
-            on_ok: None,
+            role,
+            enter_answers: false,
+            keeps: None,
             on_close: None,
             header: None,
-            footer: None,
+            foot: None,
             content: None,
             children: Vec::new(),
         }
     }
 
-    /// With or without the close button in its corner.
-    pub fn close_button(mut self, shown: bool) -> Self {
-        self.close_button = shown;
-        self
-    }
-
-    /// Closed or not by a press outside it.
-    pub fn overlay_closable(mut self, closable: bool) -> Self {
-        // An alert is answered, never pressed away.
-        self.overlay_closable = closable && !self.alert;
-        self
-    }
-
-    /// What Enter runs; `true` closes it.
-    pub fn on_ok(
-        mut self,
-        ok: impl Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static,
-    ) -> Self {
-        self.on_ok = Some(Rc::new(ok));
+    /// Holding a long text that is lost with it: while `written`, Escape, the
+    /// close mark and the action that dismisses it ask before it goes.
+    pub fn keeps(mut self, written: impl Fn(&App) -> bool + 'static) -> Self {
+        self.keeps = Some(Rc::new(written));
         self
     }
 
@@ -223,13 +209,9 @@ impl Dialog {
         self
     }
 
-    fn footer(mut self, footer: impl IntoElement) -> Self {
-        self.footer = Some(footer.into_any_element());
-        self
-    }
-
-    fn width(mut self, width: Pixels) -> Self {
-        self.width = width;
+    /// Its actions, in their one order, along its foot, at its role's size.
+    pub fn actions(mut self, actions: DialogActions) -> Self {
+        self.foot = Some(actions);
         self
     }
 }
@@ -292,24 +274,33 @@ impl RenderOnce for Dialog {
         let view = viewport - gpui::size(frame.left + frame.right, frame.top + frame.bottom);
         let offset = LAYER_STEP * layer as f32;
         let y = view.height / 10. + offset;
-        let width = self
-            .width
-            .min((view.width - DIALOG_MARGIN * 2.).max(px(0.)));
+        let width = self.role.width(view.width, window.rem_size());
         let x = (view.width - width) / 2.;
         let max_height = (view.height - DIALOG_MARGIN * 2. - offset).max(px(0.));
         let animated = !cx.reduce_motion();
 
         let pad = DIALOG_PAD.to_pixels(window.rem_size());
 
-        let ok = self
-            .on_ok
-            .clone()
-            .unwrap_or_else(|| Rc::new(|_, _, _| true));
         let closed = self
             .on_close
             .clone()
             .unwrap_or_else(|| Rc::new(|_, _, _| {}));
-        let overlay_closable = self.overlay_closable && topmost;
+        // Escape, the close mark and a press beside it.
+        let leave: Leave = {
+            let keeps = self.keeps.clone();
+            Rc::new(move |window, cx| {
+                let closed = closed.clone();
+                dialog::unless_written(&keeps, window, cx, move |window, cx| {
+                    layer::Layer::close_dialog(window, cx);
+                    closed(&ClickEvent::default(), window, cx);
+                });
+            })
+        };
+        let pressed_away = !self.alert && self.role.is_read() && topmost;
+        let foot = self
+            .foot
+            .map(|foot| foot.sized(self.role.controls()).guarded(&self.keeps));
+        let answers = dialog::Answers::of(foot.as_ref(), self.alert, self.enter_answers);
         let dimmed = self.managed && topmost;
         let trap = self.focus.clone();
 
@@ -353,21 +344,7 @@ impl RenderOnce for Dialog {
                         )
                     }),
             )
-            .when_some(self.footer, |this, footer| {
-                this.child(div().px(pad).child(footer))
-            })
-            .when(self.close_button, |this| {
-                let edge = (pad - CLOSE_IN).max(CLOSE_EDGE_MIN);
-                this.child(
-                    div().absolute().top(edge).right(edge).child(dialog_close(
-                        crate::action("close")
-                            .short_icon()
-                            .quiet_icon(false, cx)
-                            .icon(crate::glyph(crate::Icon::Close))
-                            .named("Close"),
-                    )),
-                )
-            })
+            .when_some(foot, |this, foot| this.child(div().px(pad).child(foot)))
             .map(|surface| match animated {
                 true => surface
                     .with_animation(
@@ -406,21 +383,12 @@ impl RenderOnce for Dialog {
             .track_focus(&self.focus)
             .key_context(layer::DIALOG)
             .on_action({
-                let closed = closed.clone();
-                move |_: &layer::Cancel, window, cx| {
-                    layer::Layer::close_dialog(false, window, cx);
-                    closed(&ClickEvent::default(), window, cx);
-                }
+                let leave = leave.clone();
+                move |_: &layer::Cancel, window, cx| leave(window, cx)
             })
             .on_action({
-                let closed = closed.clone();
-                move |_: &layer::Confirm, window, cx| {
-                    let event = ClickEvent::default();
-                    if ok(&event, window, cx) {
-                        layer::Layer::close_dialog(true, window, cx);
-                        closed(&event, window, cx);
-                    }
-                }
+                let trap = trap.clone();
+                move |_: &layer::Confirm, window, cx| answers.hear(&trap, window, cx)
             })
             .on_action({
                 let trap = trap.clone();
@@ -438,9 +406,8 @@ impl RenderOnce for Dialog {
                             return;
                         }
                         cx.stop_propagation();
-                        if event.button == gpui::MouseButton::Left && overlay_closable {
-                            layer::Layer::close_dialog(false, window, cx);
-                            closed(&ClickEvent::default(), window, cx);
+                        if event.button == gpui::MouseButton::Left && pressed_away {
+                            leave(window, cx);
                         }
                     })
                     .child(
@@ -538,17 +505,17 @@ impl Alert {
         self
     }
 
-    /// What Enter runs; `true` closes it.
-    pub fn on_ok(
-        mut self,
-        ok: impl Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static,
-    ) -> Self {
-        self.dialog = self.dialog.on_ok(ok);
+    /// Answered with its primary action by Enter, unless a control holds the
+    /// keyboard; without it, Enter puts the alert away as its dismissing
+    /// action does.
+    pub fn enter_answers(mut self) -> Self {
+        self.dialog.enter_answers = true;
         self
     }
 
-    pub(crate) fn footer(mut self, footer: impl IntoElement) -> Self {
-        self.dialog = self.dialog.footer(footer);
+    /// Its actions, in their one order, along its foot.
+    pub fn actions(mut self, actions: DialogActions) -> Self {
+        self.dialog = self.dialog.actions(actions);
         self
     }
 
@@ -608,44 +575,28 @@ pub(crate) fn dialog_title() -> gpui::Stateful<gpui::Div> {
 }
 
 /// `control`, closing the dialog it stands in when pressed, as Escape does.
-pub(crate) fn dialog_close(control: impl IntoElement) -> AnyElement {
-    DialogClose(control.into_any_element()).into_any_element()
-}
-
 #[derive(IntoElement)]
-struct DialogClose(AnyElement);
+struct DialogClose(crate::Action);
 
 impl RenderOnce for DialogClose {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let anchor = layer::Anchor::new("dialog-close-anchor", window, cx);
-        div()
-            .id("dialog-close")
-            .size_full()
-            .child(anchor.element())
-            .child(self.0)
-            .on_click(move |_, window, cx| anchor.send(&layer::Cancel, window, cx))
+        div().size_full().child(anchor.element()).child(
+            self.0
+                .on_click(move |_, window, cx| anchor.send(&layer::Cancel, window, cx)),
+        )
     }
 }
-
-/// Hearing the dialog's confirm key on a part inside it.
-pub trait OnDialogConfirm: gpui::InteractiveElement + Sized {
-    /// What the dialog's confirm key, pressed while this part holds the
-    /// keyboard, runs.
-    fn on_dialog_confirm(self, heard: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_action(move |_: &layer::Confirm, window, cx| heard(window, cx))
-    }
-}
-
-impl<E: gpui::InteractiveElement> OnDialogConfirm for E {}
 
 /// What opens over a window.
 pub trait Overlays {
     /// Show `toast` in the window's toast layer.
     fn toast(&mut self, toast: Toast, cx: &mut App);
 
-    /// Open the dialog `build` makes.
+    /// Open the dialog `build` makes, playing `role`.
     fn open_dialog(
         &mut self,
+        role: DialogRole,
         cx: &mut App,
         build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
     );
@@ -688,10 +639,11 @@ impl Overlays for Window {
 
     fn open_dialog(
         &mut self,
+        role: DialogRole,
         cx: &mut App,
         build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
     ) {
-        layer::Layer::open_dialog(Rc::new(build), false, self, cx);
+        layer::Layer::open_dialog(Rc::new(build), role, false, self, cx);
     }
 
     fn open_alert(
@@ -707,7 +659,7 @@ impl Overlays for Window {
             };
             build(alert, window, cx).into_dialog(cx)
         };
-        layer::Layer::open_dialog(Rc::new(build), true, self, cx);
+        layer::Layer::open_dialog(Rc::new(build), DialogRole::Question, true, self, cx);
     }
 
     fn open_sheet(
@@ -719,7 +671,7 @@ impl Overlays for Window {
     }
 
     fn close_dialog(&mut self, cx: &mut App) {
-        layer::Layer::close_dialog(false, self, cx);
+        layer::Layer::close_dialog(self, cx);
     }
 
     fn has_dialog(&mut self, cx: &mut App) -> bool {

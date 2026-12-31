@@ -5,7 +5,7 @@
 //! window and kept to its own proportions, from the transcript and from the
 //! tray of staged files alike.
 
-use crate::controls::{Quiet as _, Short as _};
+use crate::controls::Quiet as _;
 use gpui::{
     App, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement, Rems, SharedString,
     Styled, StyledImage as _, Window, div, rems,
@@ -20,11 +20,9 @@ const IMAGE_VIEW_MAX_H: Rems = rems(36.);
 
 /// Put the picture at `path` up whole, under its `name`.
 pub(in crate::chat) fn open(path: PathBuf, name: SharedString, window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, move |dialog, window, cx| {
+    window.open_dialog(onehand_ui::DialogRole::Reader, cx, move |dialog, _, cx| {
         let ink = cx.palette().muted_foreground;
         dialog
-            .size(onehand_ui::DialogSize::Viewer, window)
-            .close_button(false)
             .titled(name.clone(), cx)
             .child(
                 div()
@@ -50,7 +48,6 @@ pub(in crate::chat) fn open(path: PathBuf, name: SharedString, window: &mut Wind
             )
             .actions(onehand_ui::dialog_actions(
                 crate::controls::action("image-view-close")
-                    .short()
                     .quiet(cx)
                     .label("Close")
                     .on_click(|_, window, cx| window.close_dialog(cx)),

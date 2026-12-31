@@ -63,7 +63,7 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
         .collect();
     Some(
         crate::controls::menu_below("page-builds", trigger, move |mut menu, _, _| {
-            menu = menu.item(crate::controls::menu_label("Builds"));
+            menu = menu.heading("Builds");
             for (host, label) in &rows {
                 let (id, host) = (id.clone(), host.clone());
                 menu = menu.item(
@@ -75,9 +75,7 @@ pub(super) fn build_chip(project: &Project, cx: &mut Context<ChatPane>) -> Optio
                 );
             }
             menu = menu.cut(&onehand_ui::Cut::more(more));
-            menu = menu
-                .separator()
-                .item(crate::controls::menu_label("Project folder"));
+            menu = menu.separator().heading("Project folder");
             menu = pin_items(menu, &id, &folder, &pins, more);
             menu.separator().item(
                 crate::controls::menu_item("Build on hosts")
@@ -167,7 +165,7 @@ pub(crate) fn pin_picker(
     let (id, folder): (_, PathBuf) = (project.id.clone(), folder.to_path_buf());
     Some(
         crate::controls::menu_below(("worktree-pin", idx), trigger, move |mut menu, _, _| {
-            menu = menu.item(crate::controls::menu_label("Builds"));
+            menu = menu.heading("Builds");
             pin_items(menu, &id, &folder, &rows, more)
         })
         .into_any_element(),
@@ -195,7 +193,10 @@ fn pin_folder(
         cx.update_global::<Shared, _>(|shared, _| shared.projects.pin_folder(id, folder, pin));
     match pinned {
         Ok(fx) => crate::projects::carry(fx, cx),
-        Err(why) => window.toast(onehand_ui::toast::error(why), cx),
+        Err(why) => window.toast(
+            crate::toast::failed("Choosing where the worktree builds", why),
+            cx,
+        ),
     }
     cx.refresh_windows();
 }
@@ -234,7 +235,10 @@ fn pick(
         cx.update_global::<Shared, _>(|shared, _| shared.projects.pick_build_host(id, host));
     match picked {
         Ok(fx) => crate::projects::carry(fx, cx),
-        Err(why) => window.toast(onehand_ui::toast::error(why), cx),
+        Err(why) => window.toast(
+            crate::toast::failed("Choosing where the project builds", why),
+            cx,
+        ),
     }
     cx.refresh_windows();
 }

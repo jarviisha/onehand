@@ -1,4 +1,4 @@
-use super::{Overlays as _, add_root_window, hear_key_up, init};
+use super::{DialogRole, Overlays as _, add_root_window, hear_key_up, init};
 use gpui::{
     AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     Styled as _, TestAppContext, VisualTestContext, Window, div,
@@ -21,7 +21,7 @@ fn a_window_root_opens_and_closes_a_dialog(cx: &mut TestAppContext) {
     let window = add_root_window(cx, |_, cx| cx.new(|_| Empty));
     let cx = &mut VisualTestContext::from_window(window, cx);
     cx.run_until_parked();
-    cx.update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    cx.update(|window, cx| window.open_dialog(DialogRole::Question, cx, |dialog, _, _| dialog));
     cx.run_until_parked();
     assert!(cx.update(|window, cx| window.has_dialog(cx)));
     cx.update(|window, cx| window.close_dialog(cx));
@@ -70,34 +70,32 @@ fn a_key_released_is_heard_on_a_window_built_after(cx: &mut TestAppContext) {
     assert!(HEARD.load(Ordering::SeqCst) > before);
 }
 
-/// Each size a dialog takes by its role stands inside a window narrower
+/// Each role a dialog plays stands inside a window narrower
 /// than it, its title row at its whole width.
 #[gpui::test]
 fn a_dialog_role_never_runs_past_the_window(cx: &mut TestAppContext) {
-    use super::DialogSize;
     cx.update(init);
     let window = add_root_window(cx, |_, cx| cx.new(|_| Empty));
     let cx = &mut VisualTestContext::from_window(window, cx);
     cx.simulate_resize(gpui::size(gpui::px(720.), gpui::px(480.)));
     cx.run_until_parked();
-    for size in [
-        DialogSize::Question,
-        DialogSize::Form,
-        DialogSize::Viewer,
-        DialogSize::Table,
+    for role in [
+        DialogRole::Question,
+        DialogRole::Form,
+        DialogRole::Editor,
+        DialogRole::Reader,
+        DialogRole::Table,
     ] {
         cx.update(move |window, cx| {
-            window.open_dialog(cx, move |dialog, window, _| {
-                dialog
-                    .size(size, window)
-                    .content(|body, _, cx| body.titled("A dialog", cx))
+            window.open_dialog(role, cx, move |dialog, _, _| {
+                dialog.content(|body, _, cx| body.titled("A dialog", cx))
             })
         });
         cx.run_until_parked();
         let title = cx.debug_bounds("dialog-title").expect("title row");
         assert!(
             title.left() >= gpui::px(0.) && title.right() <= gpui::px(720.),
-            "{size:?} runs past the window: {title:?}"
+            "{role:?} runs past the window: {title:?}"
         );
         cx.update(|window, cx| window.close_dialog(cx));
         cx.run_until_parked();
@@ -161,7 +159,7 @@ fn a_sideways_wheel_leaves_a_form_where_it_is(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(800.), px(500.)));
     cx.run_until_parked();
     cx.update(|window, cx| {
-        window.open_dialog(cx, |dialog, _, _| {
+        window.open_dialog(DialogRole::Question, cx, |dialog, _, _| {
             dialog.content(|content, window, cx| {
                 content.form("wheel-form", "Form", div().h(px(2000.)), window, cx)
             })

@@ -373,6 +373,25 @@ fn redraw_pages(cx: &mut App) {
     });
 }
 
+/// What a removed worktree is told as: a warning where its branch, `kept`
+/// for the reason given, is left for the person.
+pub(crate) fn worktree_removed(
+    folder: &Path,
+    branch: Option<&str>,
+    kept: Option<&str>,
+) -> onehand_ui::Toast {
+    let at = folder.display();
+    match (branch, kept) {
+        (Some(branch), Some(why)) => {
+            crate::toast::warning(format!("Removed {at}; its branch {branch} is kept: {why}"))
+        }
+        (Some(branch), None) => {
+            crate::toast::success(format!("Removed {at} and its branch {branch}"))
+        }
+        (None, _) => crate::toast::success(format!("Removed {at}")),
+    }
+}
+
 /// Removing the worktree at `folder` of the project holding `of` came out as
 /// `removal`: the drive's answer carried, whatever became of the window it
 /// was asked in, and what it says answered as toasts for that window. One
@@ -397,18 +416,7 @@ pub(crate) fn worktree_removal(
                 folder,
                 branch,
                 kept,
-            }) => {
-                let at = folder.display();
-                Some(match (branch, kept) {
-                    (Some(branch), Some(why)) => crate::toast::success(format!(
-                        "Removed {at}; its branch {branch} is kept: {why}"
-                    )),
-                    (Some(branch), None) => {
-                        crate::toast::success(format!("Removed {at} and its branch {branch}"))
-                    }
-                    (None, _) => crate::toast::success(format!("Removed {at}")),
-                })
-            }
+            }) => Some(worktree_removed(folder, branch.as_deref(), kept.as_deref())),
             Effect::Signal(Signal::WorktreeStays(why)) => Some(crate::toast::warning(format!(
                 "The worktree stays. {}",
                 why.join(" ")

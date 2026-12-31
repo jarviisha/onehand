@@ -18,7 +18,7 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
-use onehand_ui::{action, card_box, status_ink, tab_chip};
+use onehand_ui::{action, card_box, status_ink};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
@@ -122,7 +122,7 @@ pub(super) fn issue_view(
     // the same bar, so what to do is found where the issue is named. Where it
     // sits is muted; the issue itself, the place the person is, takes the
     // full ink.
-    let trail = onehand_ui::workbench_strip(cx)
+    let trail = onehand_ui::workbench_strip()
         .child(
             div()
                 .h_flex()
@@ -227,14 +227,10 @@ pub(super) fn issue_view(
     let at = tabs.iter().position(|tab| *tab == doing.tab).unwrap_or(0);
     let shown = tabs[at];
     let view = cx.entity();
-    // Chips, as every strip of tabs here is: the chosen one on the selected
-    // fill. Nothing slides between them. A narrow, zoomed tab wraps the last
+    // Nothing slides between them. A narrow, zoomed tab wraps the last
     // one under the others rather than cutting it off.
-    let picker = div()
-        .h_flex()
+    let picker = onehand_ui::tab_list("issue-tabs")
         .flex_wrap()
-        .items_center()
-        .gap_1()
         .px_4()
         // A group's step from the head over it, wider than the head's own.
         .pt_6()
@@ -247,14 +243,9 @@ pub(super) fn issue_view(
             let chosen = i == at;
             let view = view.clone();
             let tab = *tab;
-            tab_chip(("issue-tab", i), name.into(), name.into(), chosen, cx)
-                .pr_2()
-                .children(count.map(|count| {
-                    div()
-                        .text_xs()
-                        .text_color(onehand_ui::row_muted(chosen, cx))
-                        .child(count.to_string())
-                }))
+            onehand_ui::tab(("issue-tab", i), name, chosen)
+                .debug_selector(move || format!("issue-tab-{i}"))
+                .when_some(count, |tab, count| tab.count(count))
                 .on_click(move |_, _, cx| {
                     view.update(cx, |view, cx| {
                         view.issue_tab = tab;
@@ -433,9 +424,7 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
                                 .flex_none()
                                 .w(AGE_W)
                                 .text_color(muted)
-                                .tooltip(onehand_ui::tip(move |window, cx| {
-                                    onehand_ui::Tip::new(moment(at)).build(window, cx)
-                                }))
+                                .tooltip(onehand_ui::tip(moment(at)))
                                 .child(onehand_core::rel_time(now, at)),
                         )
                         .child(div().flex_1().min_w_0().child(text))

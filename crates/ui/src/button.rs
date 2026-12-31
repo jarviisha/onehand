@@ -19,7 +19,7 @@ use gpui::{
 use std::rc::Rc;
 
 /// What a press runs.
-type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+pub(crate) type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A tooltip's words, and the key bound to an action in a context after them.
 type Tooltip = (
@@ -171,8 +171,8 @@ pub struct Action {
     refused: bool,
     loading: bool,
     pointer_only: bool,
-    /// Whether it is the value in force, where it is an option of a list.
-    option: Option<bool>,
+    /// What it is one of several of, and whether it is the one in force.
+    one_of: Option<(Role, bool)>,
 }
 
 impl Action {
@@ -195,8 +195,15 @@ impl Action {
     /// As an option of a list picked from, `chosen` while it is the value in
     /// force: said to a screen reader, and drawn by the list's row.
     pub(crate) fn option(mut self, chosen: bool) -> Self {
-        self.option = Some(chosen);
+        self.one_of = Some((Role::ListBoxOption, chosen));
         self
+    }
+
+    /// As one tab of several, `chosen` while its content shows: muted, on the
+    /// chosen fill in the content ink while chosen, at the chrome size.
+    pub(crate) fn tab(mut self, chosen: bool) -> Self {
+        self.one_of = Some((Role::Tab, chosen));
+        self.quiet_muted()
     }
 
     /// Its words.
@@ -243,6 +250,26 @@ impl Action {
     /// refused, its name and tooltip kept.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
+        self
+    }
+
+    /// What a press runs now; none while it refuses or works.
+    pub(crate) fn live_press(&self) -> Option<Press> {
+        self.press
+            .clone()
+            .filter(|_| !(self.refused || self.loading))
+    }
+
+    /// What a press runs handed to `through` rather than run.
+    pub(crate) fn pressed_through(
+        mut self,
+        through: impl Fn(Press, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.press = self.press.map(|press| {
+            Rc::new(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                through(press.clone(), window, cx)
+            }) as Press
+        });
         self
     }
 
@@ -405,9 +432,8 @@ impl Action {
         self.variant(Variant::Link)
     }
 
-    /// Its words alone, with no fill or edge of a button's: a tab's name,
-    /// which its tab already frames, at the chrome size whatever the button's,
-    /// in the muted ink and, selected, in the content one.
+    /// Its words alone, with no fill or edge of a button's, at the chrome size
+    /// whatever the button's, in the muted ink and, selected, in the content one.
     pub fn words_only(self) -> Self {
         self.variant(Variant::Text)
     }
@@ -472,8 +498,9 @@ impl RenderOnce for Action {
         let (refused, loading) = (self.refused, self.loading);
         let tab_stop = !refused && !self.pointer_only;
         let live = !(refused || loading);
+        let is_tab = self.one_of.is_some_and(|(role, _)| role == Role::Tab);
         let held = Held::of(
-            self.selected == Some(true),
+            self.selected == Some(true) || self.one_of == Some((Role::Tab, true)),
             self.open == Some(true),
             self.highlighted,
         );
@@ -605,6 +632,7 @@ impl RenderOnce for Action {
             .justify_center()
             .text_size(match variant {
                 Variant::Text => tokens::CHROME_TEXT,
+                _ if is_tab => tokens::CHROME_TEXT,
                 _ => size.words(),
             })
             .gap(GAP)
@@ -632,12 +660,12 @@ impl RenderOnce for Action {
             });
 
         let root = root
-            .role(match (self.option, variant) {
-                (Some(_), _) => Role::ListBoxOption,
+            .role(match (self.one_of, variant) {
+                (Some((role, _)), _) => role,
                 (None, Variant::Link) => Role::Link,
                 (None, _) => Role::Button,
             })
-            .when_some(self.option, |root, chosen| root.aria_selected(chosen))
+            .when_some(self.one_of, |root, (_, chosen)| root.aria_selected(chosen))
             .when_some(name, |root, name| root.aria_label(name))
             .when_some(self.selected, |root, on| {
                 root.aria_toggled(match on {
@@ -671,7 +699,7 @@ impl RenderOnce for Action {
                 _ => root,
             })
             .when_some(tooltip, |root, (words, key)| {
-                root.tooltip(crate::tip(move |window, cx| {
+                root.tooltip(crate::held_tip(move |window, cx| {
                     let tip = crate::Tip::new(words.clone());
                     match &key {
                         Some((action, context)) => {
@@ -745,7 +773,7 @@ pub fn action(id: impl Into<ElementId>) -> Action {
         refused: false,
         loading: false,
         pointer_only: false,
-        option: None,
+        one_of: None,
     }
 }
 

@@ -1,14 +1,14 @@
 //! Menus under strain, each built as a menu in the app is: short actions, a
 //! long action, a menu of sessions, of background work, of issues to add,
-//! of recent workspaces, refusals and removals, and a row a caller draws by
-//! hand. Each opens on a press, so it lands where a menu lands in the app.
+//! of recent workspaces, refusals and removals, and a line under the last
+//! row. Each opens on a press, so it lands where a menu lands in the app.
 
 use crate::layout::states;
 use crate::sample::{SAMPLE_CONTEXT, Sample, unbroken};
 use gpui::{AnyElement, App, IntoElement as _, ParentElement as _, Styled as _, Window, div};
 use onehand_ui::{
-    Icon, Layout as _, Menu, MenuCx, Paint as _, Short as _, action, glyph, mark_slot, menu_below,
-    menu_command, menu_entry, menu_item, menu_label, menu_refused, menu_row, menu_still,
+    Icon, Menu, MenuCx, Short as _, action, glyph, mark_slot, menu_below, menu_command, menu_entry,
+    menu_item,
 };
 
 const LONG_ACTION: &str = "Open this session's transcript in a new window beside the current one";
@@ -65,7 +65,7 @@ pub(crate) fn menu_cases(cx: &App) -> AnyElement {
                             menu.item(
                                 menu_entry(("session", i), name)
                                     .lead(move |_, _| mark_slot(glyph(icon)))
-                                    .acts(),
+                                    .row(),
                             )
                         })
                 }),
@@ -81,12 +81,7 @@ pub(crate) fn menu_cases(cx: &App) -> AnyElement {
                     rows.into_iter()
                         .enumerate()
                         .fold(menu, |menu, (i, (name, aside))| {
-                            menu.item(
-                                menu_entry(("work", i), name)
-                                    .aside(aside)
-                                    .act("Stop")
-                                    .acts(),
-                            )
+                            menu.item(menu_entry(("work", i), name).aside(aside).act("Stop").row())
                         })
                 }),
             ),
@@ -94,7 +89,7 @@ pub(crate) fn menu_cases(cx: &App) -> AnyElement {
                 "Issues to add",
                 opens("menu-issues", "Add issue", |menu, _, cx| {
                     let meta = onehand_ui::meta_ink(cx);
-                    (0..14usize).fold(menu.scrollable(true), |menu, i| {
+                    (0..14usize).fold(menu, |menu, i| {
                         let number = 1000 + i;
                         let title = match i % 3 {
                             0 => "Fix the tab bar's close".to_string(),
@@ -106,7 +101,7 @@ pub(crate) fn menu_cases(cx: &App) -> AnyElement {
                                 .lead(move |_, _| {
                                     div().text_color(meta).child(format!("#{number}"))
                                 })
-                                .acts(),
+                                .row(),
                         )
                     })
                 }),
@@ -114,24 +109,31 @@ pub(crate) fn menu_cases(cx: &App) -> AnyElement {
             (
                 "Recent workspaces",
                 opens("menu-recent", "Recent", |menu, _, _| {
-                    menu.item(menu_label("Recent workspaces"))
-                        .item(menu_entry("recent-0", "onehand").still().checked(true))
+                    menu.heading("Recent workspaces")
+                        .item(
+                            menu_entry("recent-0", "onehand")
+                                .row()
+                                .checked(true)
+                                .refuses(Some("This workspace is open")),
+                        )
                         .item(
                             menu_entry("recent-1", format!("~/development/{LONG_NAME}"))
                                 .aside("Cannot be read")
-                                .acts(),
+                                .row(),
                         )
-                        .item(menu_entry("recent-2", "notes").acts())
+                        .item(menu_entry("recent-2", "notes").row())
                 }),
             ),
             (
                 "Refusing, removing",
                 opens("menu-refusing", "Plugin", |menu, _, _| {
                     menu.item(menu_item("Update"))
-                        .item(menu_refused(
-                            "Enable for every project in this workspace and the ones after it",
-                            "Another change is running",
-                        ))
+                        .item(
+                            menu_item(
+                                "Enable for every project in this workspace and the ones after it",
+                            )
+                            .refuses(Some("Another change is running")),
+                        )
                         .separator()
                         .removal(
                             "Uninstall from the user scope and every project scope it is in…",
@@ -140,17 +142,9 @@ pub(crate) fn menu_cases(cx: &App) -> AnyElement {
                 }),
             ),
             (
-                "A row drawn by hand",
-                opens("menu-hand", "Hand-drawn", |menu, _, cx| {
-                    let muted = cx.palette().muted_foreground;
-                    menu.item(menu_row(move |_, _| {
-                        div()
-                            .h_flex()
-                            .gap_2()
-                            .child(div().flex_none().child(unbroken()))
-                            .child(div().flex_none().text_color(muted).child("aside"))
-                    }))
-                    .item(menu_still(|_, _| div().child(LONG_ACTION)))
+                "A line under the last row",
+                opens("menu-line", "Cut list", |menu, _, _| {
+                    menu.item(menu_item(unbroken())).heading(LONG_ACTION)
                 }),
             ),
         ],

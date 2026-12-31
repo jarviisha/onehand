@@ -169,11 +169,18 @@ fn a_grid_hears_focus_come_back_from_a_dialog(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     focus(cx, true);
+    // What the app's keymap leaves Tab to the program by.
+    let contexts = window
+        .update(cx, |_, window, _| window.context_stack())
+        .unwrap();
+    assert!(contexts.iter().any(|at| at.contains(super::GRID_CONTEXT)));
     written.lock().unwrap().clear();
     window
         .update(cx, |_, window, cx| {
             use onehand_ui::Overlays as _;
-            window.open_dialog(cx, |dialog, _, _| dialog.child("Rename"))
+            window.open_dialog(onehand_ui::DialogRole::Question, cx, |dialog, _, _| {
+                dialog.child("Rename")
+            })
         })
         .unwrap();
     cx.run_until_parked();

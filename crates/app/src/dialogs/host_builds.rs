@@ -7,15 +7,15 @@ use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, IntoElement as _, ParentElement, Styled, Window, div};
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 
 /// The host builds form. **No trigger**, for the other forms' reason: the
 /// shell decides whether it exists.
-pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn host_builds(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.host_builds_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (max, keep_free) = (draft.max.clone(), draft.keep_free.clone());
     let (unprotected, reading) = (draft.unprotected, draft.reading);
@@ -24,15 +24,7 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
     let error = draft.error.clone();
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            !reading,
-            vec![max.focus_handle(cx), keep_free.focus_handle(cx)],
-            |shell, window, cx| shell.save_host_builds(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let flip = weak.clone();
             // Said once the read outlasts a glance, in the field's place.
@@ -87,7 +79,6 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-host-builds")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -96,7 +87,6 @@ pub(crate) fn host_builds(shell: &Shell, window: &Window, cx: &mut Context<Shell
             )
             .primary(
                 crate::controls::action("save-host-builds")
-                    .tall()
                     .primary()
                     .label("Save")
                     .refuses(reading.then_some("Reading how many builds it runs at once"))

@@ -1,4 +1,5 @@
-use crate::overlay::{Overlays as _, add_root_window, init};
+use crate::Refuses as _;
+use crate::overlay::{DialogRole, Overlays as _, add_root_window, init};
 use gpui::{
     AppContext as _, Context, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point,
@@ -69,8 +70,30 @@ impl Rig<'_> {
     }
 
     fn open(&mut self, build: impl Fn(super::Dialog) -> super::Dialog + 'static) {
+        self.open_as(DialogRole::Question, build);
+    }
+
+    fn open_as(
+        &mut self,
+        role: DialogRole,
+        build: impl Fn(super::Dialog) -> super::Dialog + 'static,
+    ) {
         self.cx
-            .update(move |window, cx| window.open_dialog(cx, move |d, _, _| build(d)));
+            .update(move |window, cx| window.open_dialog(role, cx, move |d, _, _| build(d)));
+        self.cx.run_until_parked();
+    }
+
+    /// An alert asking one thing, which Enter closes.
+    fn alert(&mut self) {
+        self.cx.update(|window, cx| {
+            window.open_alert(cx, |alert, _, _| {
+                alert.title("Sure?").actions(crate::dialog_actions(
+                    crate::action("no")
+                        .label("Keep")
+                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                ))
+            })
+        });
         self.cx.run_until_parked();
     }
 }
@@ -86,11 +109,7 @@ fn a_dialog_keeps_the_keyboard_till_it_closes(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     let (one, two) = (rig.handle(), rig.handle());
     let (a, b) = (one.clone(), two.clone());
-    rig.open(move |d| {
-        d.close_button(false)
-            .child(stop(&a, "one"))
-            .child(stop(&b, "two"))
-    });
+    rig.open(move |d| d.child(stop(&a, "one")).child(stop(&b, "two")));
     let page = rig.page.clone();
     assert!(!rig.focused(&page), "the dialog took the keyboard");
     for _ in 0..4 {
@@ -111,7 +130,7 @@ fn escape_closes_only_the_top_dialog(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     let under = rig.handle();
     let held = under.clone();
-    rig.open(move |d| d.close_button(false).child(stop(&held, "under")));
+    rig.open(move |d| d.child(stop(&held, "under")));
     rig.key("tab");
     assert!(rig.focused(&under));
     rig.open(|d| d);
@@ -121,44 +140,174 @@ fn escape_closes_only_the_top_dialog(cx: &mut TestAppContext) {
     assert!(rig.focused(&under), "back to what held it under");
 }
 
-/// Enter closes a dialog with nothing to run, keeps one whose answer says
-/// no; what closing runs runs on Escape, never on a close by hand.
+/// What closing a dialog runs runs on Escape, once, never on a close by hand.
 #[gpui::test]
-fn enter_and_escape_run_what_the_dialog_was_given(cx: &mut TestAppContext) {
+fn escape_runs_what_closing_runs(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
-    rig.open(|d| d);
-    rig.key("enter");
-    assert_eq!(rig.dialogs(), 0, "Enter with nothing to run closes it");
-
     let closed = Rc::new(Cell::new(0));
-    let seen = closed.clone();
-    rig.open(move |d| {
-        let seen = seen.clone();
-        d.on_ok(|_, _, _| false)
-            .on_close(move |_, _, _| seen.set(seen.get() + 1))
-    });
-    rig.key("enter");
-    assert_eq!(rig.dialogs(), 1, "its answer kept it");
-    assert_eq!(closed.get(), 0);
-    rig.key("escape");
-    assert_eq!(rig.dialogs(), 0);
-    assert_eq!(closed.get(), 1, "Escape runs what closing runs");
-
-    let seen = closed.clone();
-    rig.open(move |d| {
-        let seen = seen.clone();
-        d.on_close(move |_, _, _| seen.set(seen.get() + 1))
-    });
+    for _ in 0..2 {
+        let seen = closed.clone();
+        rig.open(move |d| {
+            let seen = seen.clone();
+            d.on_close(move |_, _, _| seen.set(seen.get() + 1))
+        });
+        if closed.get() == 0 {
+            rig.key("escape");
+            assert_eq!((rig.dialogs(), closed.get()), (0, 1));
+        }
+    }
     rig.cx.update(|window, cx| window.close_dialog(cx));
     rig.cx.run_until_parked();
     assert_eq!(closed.get(), 1, "a close by hand runs nothing");
+}
+
+/// What Enter does in every role: from a one-line field it presses the
+/// primary, on a control that control alone, and from nothing at all it does
+/// nothing. A primary that refuses is never pressed, and the dialog stays.
+#[gpui::test]
+fn enter_presses_what_is_focused_in_every_role(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    let input = rig
+        .cx
+        .update(|window, cx| crate::TextBox::new(window, cx, |b| b));
+    let field = rig.cx.update(|_, cx| input.focus_handle(cx));
+    for role in [
+        DialogRole::Question,
+        DialogRole::Form,
+        DialogRole::Editor,
+        DialogRole::Reader,
+        DialogRole::Table,
+    ] {
+        for refuses in [false, true] {
+            let pressed: Rc<Cell<(i32, i32)>> = Rc::default();
+            let (seen, input) = (pressed.clone(), input.clone());
+            rig.cx.update(|window, cx| {
+                window.open_dialog(role, cx, move |d, _, cx| {
+                    let (yes, no) = (seen.clone(), seen.clone());
+                    d.child(crate::text_input(&input, cx)).actions(
+                        crate::dialog_actions(
+                            crate::action("no")
+                                .label("Cancel")
+                                .on_click(move |_, _, _| no.set((no.get().0, no.get().1 + 1))),
+                        )
+                        .primary(
+                            crate::action("yes")
+                                .label("Save")
+                                .refuses(refuses.then_some("Name it first"))
+                                .on_click(move |_, _, _| yes.set((yes.get().0 + 1, yes.get().1))),
+                        ),
+                    )
+                })
+            });
+            rig.cx.run_until_parked();
+            let takes = i32::from(!refuses);
+            rig.press("enter");
+            assert_eq!(pressed.get(), (0, 0), "{role:?}: nothing focused");
+            let held = field.clone();
+            rig.cx.update(|window, cx| window.focus(&held, cx));
+            rig.press("enter");
+            assert_eq!(pressed.get(), (takes, 0), "{role:?}: in a field");
+            rig.key("tab");
+            rig.press("enter");
+            assert_eq!(pressed.get(), (takes, 1), "{role:?}: on Cancel");
+            rig.key("tab");
+            rig.press("enter");
+            assert_eq!(pressed.get(), (takes * 2, 1), "{role:?}: on the primary");
+            assert_eq!(rig.dialogs(), 1, "{role:?}: never closed by the key itself");
+            rig.key("escape");
+            assert_eq!(rig.dialogs(), 0);
+        }
+    }
+}
+
+/// Changed text in a dialog that keeps it is asked about on Escape and on
+/// *Cancel*; unchanged, both close it at once.
+#[gpui::test]
+fn written_text_is_asked_about_before_it_goes(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    let written = Rc::new(Cell::new(false));
+    let cancels = Rc::new(Cell::new(0));
+    let open = |rig: &mut Rig| {
+        let (written, cancels) = (written.clone(), cancels.clone());
+        rig.open_as(DialogRole::Editor, move |d| {
+            let (written, cancels) = (written.clone(), cancels.clone());
+            d.keeps(move |_| written.get())
+                .actions(crate::dialog_actions(
+                    crate::action("no")
+                        .label("Cancel")
+                        .on_click(move |_, window, cx| {
+                            cancels.set(cancels.get() + 1);
+                            window.close_dialog(cx);
+                        }),
+                ))
+        });
+    };
+    let cancel = |rig: &mut Rig| {
+        rig.key("tab");
+        rig.press("space");
+    };
+    open(&mut rig);
+    rig.key("escape");
+    assert_eq!(rig.dialogs(), 0, "nothing written: it closes");
+    open(&mut rig);
+    cancel(&mut rig);
+    assert_eq!((rig.dialogs(), cancels.get()), (0, 1));
+
+    written.set(true);
+    open(&mut rig);
+    rig.key("escape");
+    assert_eq!(rig.dialogs(), 2, "asked");
+    rig.key("escape");
+    assert_eq!(rig.dialogs(), 1, "Escape on the question keeps the text");
+    cancel(&mut rig);
+    assert_eq!(
+        (rig.dialogs(), cancels.get()),
+        (2, 1),
+        "asked before it runs"
+    );
+    rig.key("tab");
+    rig.key("tab");
+    rig.press("space");
+    assert_eq!((rig.dialogs(), cancels.get()), (0, 2), "discarded");
+}
+
+/// Enter in an alert that answers with its primary presses that, and does
+/// nothing while it refuses.
+#[gpui::test]
+fn enter_answers_an_alert_that_says_so(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    let ran = Rc::new(Cell::new(0));
+    for refuses in [true, false] {
+        let ran = ran.clone();
+        rig.cx.update(|window, cx| {
+            window.open_alert(cx, move |alert, _, _| {
+                let ran = ran.clone();
+                alert.title("Retry it?").enter_answers().actions(
+                    crate::dialog_actions(crate::action("no").label("Cancel")).primary(
+                        crate::action("yes")
+                            .label("Retry")
+                            .refuses(refuses.then_some("Something blocks it"))
+                            .on_click(move |_, window, cx| {
+                                window.close_dialog(cx);
+                                ran.set(ran.get() + 1);
+                            }),
+                    ),
+                )
+            })
+        });
+        rig.cx.run_until_parked();
+        rig.press("enter");
+        assert_eq!(rig.dialogs(), usize::from(refuses));
+        rig.press("escape");
+    }
+    assert_eq!(ran.get(), 1);
 }
 
 /// The keyboard comes back after an Enter only once the dialog has settled.
 #[gpui::test]
 fn the_keyboard_comes_back_after_enter_once_settled(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
-    rig.open(|d| d);
+    rig.alert();
     rig.key("enter");
     let page = rig.page.clone();
     assert!(!rig.focused(&page));
@@ -172,7 +321,7 @@ fn the_keyboard_comes_back_after_enter_once_settled(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_dialog_opened_while_settling_gives_the_keyboard_back(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
-    rig.open(|d| d);
+    rig.alert();
     rig.key("enter");
     rig.open(|d| d);
     rig.cx.executor().advance_clock(super::SETTLE);
@@ -182,31 +331,32 @@ fn a_dialog_opened_while_settling_gives_the_keyboard_back(cx: &mut TestAppContex
     assert!(rig.focused(&page));
 }
 
-/// A press on the dim closes a dialog that allows it, never one that does
-/// not, never an alert, and never in the window's top band.
+/// A press on the dim closes what is only read, never what is written or
+/// answered, and never in the window's top band.
 #[gpui::test]
-fn a_press_outside_closes_only_what_allows_it(cx: &mut TestAppContext) {
+fn a_press_outside_closes_only_what_is_read(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
-    let outside = point(px(20.), px(700.));
-    let band = point(px(20.), px(10.));
+    let outside = point(px(4.), px(700.));
+    let band = point(px(4.), px(10.));
     let press = |rig: &mut Rig, at| {
         rig.cx.simulate_click(at, gpui::Modifiers::none());
         rig.cx.run_until_parked();
     };
-    rig.open(|d| d);
-    press(&mut rig, band);
-    assert_eq!(rig.dialogs(), 1, "the top band passes through");
-    press(&mut rig, outside);
-    assert_eq!(rig.dialogs(), 0);
-
-    rig.open(|d| d.overlay_closable(false));
-    press(&mut rig, outside);
-    assert_eq!(rig.dialogs(), 1);
-    rig.key("escape");
-
-    rig.cx
-        .update(|window, cx| window.open_alert(cx, |alert, _, _| alert.title("Sure?")));
-    rig.cx.run_until_parked();
+    for (role, left) in [
+        (DialogRole::Reader, 0),
+        (DialogRole::Table, 0),
+        (DialogRole::Question, 1),
+        (DialogRole::Form, 1),
+        (DialogRole::Editor, 1),
+    ] {
+        rig.open_as(role, |d| d);
+        press(&mut rig, band);
+        assert_eq!(rig.dialogs(), 1, "{role:?}: the top band passes through");
+        press(&mut rig, outside);
+        assert_eq!(rig.dialogs(), left, "{role:?}");
+        rig.key("escape");
+    }
+    rig.alert();
     press(&mut rig, outside);
     assert_eq!(rig.dialogs(), 1, "an alert is answered");
 }
@@ -222,7 +372,7 @@ fn a_sheet_closes_on_escape_and_a_second_replaces_it(cx: &mut TestAppContext) {
     };
     for _ in 0..2 {
         rig.cx
-            .update(|window, cx| window.open_sheet(cx, |sheet, _, _| sheet.title("Details")));
+            .update(|window, cx| window.open_sheet(cx, |sheet, _, _| sheet.titled("Details")));
         rig.cx.run_until_parked();
     }
     assert!(has(&mut rig));
@@ -284,7 +434,7 @@ fn bounds_of(
     for _ in 0..shown {
         cx.update(move |window, cx| {
             let body = move || div().w(px(200.)).h(height);
-            window.open_dialog(cx, move |d, _, _| d.close_button(false).child(body()));
+            window.open_dialog(DialogRole::Question, cx, move |d, _, _| d.child(body()));
         });
         cx.run_until_parked();
     }
@@ -341,7 +491,7 @@ fn the_entrance_curve_ends_where_it_starts_and_stops() {
 fn text_in_a_dialog_takes_a_selection(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     rig.open(|d| {
-        d.close_button(false).child(
+        d.child(
             div()
                 .debug_selector(|| "words".into())
                 .w(px(300.))
@@ -366,4 +516,67 @@ fn text_in_a_dialog_takes_a_selection(cx: &mut TestAppContext) {
     rig.cx.run_until_parked();
     let picked = rig.cx.update(crate::selection::selected_text);
     assert!(picked.contains("beta"), "selected {picked:?}");
+}
+
+/// The close mark takes Enter and Space as every button does, and asks first
+/// where text would go with it.
+#[gpui::test]
+fn the_close_mark_is_pressed_by_the_keys(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    for key in ["enter", "space"] {
+        for written in [false, true] {
+            rig.open_as(DialogRole::Editor, move |d| {
+                d.keeps(move |_| written)
+                    .content(|body, _, cx| body.titled("A note", cx))
+            });
+            rig.key("tab");
+            rig.press(key);
+            let (left, page) = (rig.dialogs(), rig.page.clone());
+            assert_eq!(left, if written { 2 } else { 0 }, "{key}, {written}");
+            while rig.dialogs() > 0 {
+                rig.cx.update(|window, cx| window.close_dialog(cx));
+                rig.cx.run_until_parked();
+            }
+            assert!(rig.focused(&page));
+        }
+    }
+}
+
+/// The Enter that opened a question, held on, does not answer it; let go and
+/// pressed again, it does.
+#[gpui::test]
+fn a_held_enter_answers_no_question(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    let ran = Rc::new(Cell::new(0));
+    let on = rig.cx.update(|_, cx| cx.new(|_| ()));
+    rig.key("enter");
+    let seen = ran.clone();
+    rig.cx.update(move |window, cx| {
+        let ask = crate::Confirm {
+            id: "q",
+            title: "Close them all?".into(),
+            act: "Close all",
+            alt: Some("Close this one"),
+            ..Default::default()
+        };
+        crate::confirm_either_on(on, ask, window, cx, move |_, _, _, _| {
+            seen.set(seen.get() + 1)
+        });
+    });
+    rig.cx.run_until_parked();
+    rig.key("enter");
+    // Another key let go meanwhile is not the Enter let go.
+    rig.cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("down").expect("a key"),
+    });
+    rig.key("enter");
+    assert_eq!((rig.dialogs(), ran.get()), (1, 0));
+    rig.press("enter");
+    assert_eq!(
+        (rig.dialogs(), ran.get()),
+        (1, 0),
+        "the last repeat, let go"
+    );
+    rig.press("enter");
+    assert_eq!((rig.dialogs(), ran.get()), (0, 1));
 }

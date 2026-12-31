@@ -18,7 +18,7 @@ mod editor;
 mod form;
 mod grid;
 mod pick;
-mod prompt_dialog;
+pub(crate) mod prompt_dialog;
 mod step;
 
 pub(crate) use draft::WorkflowDraft;

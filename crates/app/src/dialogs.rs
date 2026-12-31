@@ -17,11 +17,11 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, relative,
 };
 use onehand_core::base::{Choices, StartFrom};
-use onehand_ui::Dialog;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 
 mod agent;
 mod branch;
@@ -68,32 +68,6 @@ const PREVIEW_MAX_H: gpui::Rems = gpui::rems(12.);
 /// the reading leading, so its mark sits on the first line's centre.
 const FINDING_LINE: gpui::Rems = gpui::rems(0.75 * crate::tokens::LEADING);
 
-/// What Enter does in a dialog of the shell's: from one of its one-line
-/// `fields`, what its primary button does, while that button `takes` a
-/// press; nothing while it refuses or works, nor from anywhere else.
-///
-/// Enter in a one-line field is not the field's: it reaches the dialog's
-/// own confirm, which closes the dialog, and closing one of these clears
-/// what put it on screen. Left to the dialog, a name typed and confirmed
-/// with Enter was thrown away. Only from a field, because the confirm comes
-/// before a focused button's own key: Enter on *Cancel* must not offload a
-/// project. The dialog is never closed from here: the press clears the
-/// shell's state when it is done, and keeps it while its work runs or when
-/// what was typed is refused, which is what says whether the dialog stays.
-pub(crate) fn enter_presses(
-    shell: gpui::WeakEntity<Shell>,
-    takes: bool,
-    fields: Vec<gpui::FocusHandle>,
-    press: impl Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static,
-) -> impl Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static {
-    move |_, window, cx| {
-        if takes && fields.iter().any(|field| field.is_focused(window)) {
-            let _ = shell.update(cx, |shell, cx| press(shell, window, cx));
-        }
-        false
-    }
-}
-
 /// One field of a dialog's form: the UI crate's, as Settings' are.
 use onehand_ui::field;
 
@@ -114,14 +88,7 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let resettable = shell.rename_is_override(cx);
     let empty = input.value(cx).trim().is_empty();
 
-    Dialog::new(cx)
-        .close_button(false)
-        .on_ok(enter_presses(
-            cx.entity().downgrade(),
-            !empty,
-            vec![input.focus_handle(cx)],
-            |shell, _, cx| shell.commit_rename(cx),
-        ))
+    Dialog::new(DialogRole::Question, cx)
         .content(move |content, window, cx: &mut App| {
             let body = field("Title", None, text_input(&input, cx).short(), cx);
             content.form(
@@ -135,7 +102,6 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-rename")
-                    .short()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -144,7 +110,6 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             )
             .primary(
                 crate::controls::action("save-rename")
-                    .short()
                     .primary()
                     .label("Rename")
                     .refuses(empty.then_some("Name it first"))
@@ -159,7 +124,6 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             .when(resettable, |actions| {
                 actions.third(
                     crate::controls::action("reset-title")
-                        .short()
                         .secondary()
                         .label("Use the automatic title")
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -181,17 +145,10 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
 /// the project's alone: its folder stays as it is.
 pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(input) = shell.project_rename_input().cloned() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let empty = input.value(cx).trim().is_empty();
-    Dialog::new(cx)
-        .close_button(false)
-        .on_ok(enter_presses(
-            cx.entity().downgrade(),
-            !empty,
-            vec![input.focus_handle(cx)],
-            |shell, _, cx| shell.commit_project_rename(cx),
-        ))
+    Dialog::new(DialogRole::Question, cx)
         .content(move |content, window, cx: &mut App| {
             let body = field("Name", None, text_input(&input, cx).short(), cx);
             content.form("rename-project-form", "Rename project", body, window, cx)
@@ -199,7 +156,6 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-project-rename")
-                    .short()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -208,7 +164,6 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             )
             .primary(
                 crate::controls::action("save-project-rename")
-                    .short()
                     .primary()
                     .label("Rename")
                     .refuses(empty.then_some("Name it first"))
@@ -230,9 +185,9 @@ pub fn rename_project(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
 ///
 /// Where the run works is the template's to say, and said under its name, so
 /// nobody presses *Run* expecting a checkout and gets a new worktree.
-pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub fn run_workflow(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(launcher) = shell.workflow_launcher() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let entries = crate::workflow::templates(cx);
     let picked = entries.get(launcher.template).cloned();
@@ -293,17 +248,12 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
     let runnable = picked
         .as_ref()
         .and_then(|entry| entry.template.clone().ok());
+    let written = [body.clone(), instructions.clone()];
     let picker_name = picked.map_or_else(|| "Pick a workflow".to_string(), |e| e.name());
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(enter_presses(
-            cx.entity().downgrade(),
-            !busy && blocked(blocking).is_none(),
-            vec![title.focus_handle(cx)],
-            |shell, window, cx| shell.commit_workflow(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
+        // Its Cancel calls a fetch off while one runs, the form staying.
+        .keeps(move |cx| !busy && written.iter().any(|text| !text.value(cx).trim().is_empty()))
         .content(move |content, window, cx: &mut App| {
             // Read here, as it is typed, so the preview follows the brief.
             let shown = runnable.as_ref().map(|template| {
@@ -445,7 +395,6 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-workflow")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     // A fetch is called off; a worktree being made is not.
@@ -458,7 +407,6 @@ pub fn run_workflow(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             )
             .primary({
                 let run = crate::controls::action("run-workflow")
-                    .tall()
                     .primary()
                     .label("Run")
                     .loading(busy);

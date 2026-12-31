@@ -23,7 +23,7 @@ use onehand_ui::Named as _;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::ShortIcon as _;
-use onehand_ui::{action, menu_below, menu_item, menu_refused};
+use onehand_ui::{action, menu_below, menu_item};
 use std::path::Path;
 
 /// How many actions get a button of their own; the rest are in the ⋯ menu,
@@ -568,9 +568,9 @@ fn more_menu(
                         }))
                     }
                     MoreRow::BoardRefused(why) | MoreRow::QueueRefused(why) => {
-                        menu.item(menu_refused(said, why.clone()))
+                        menu.item(menu_item(said).refuses(Some(why.clone())))
                     }
-                    MoreRow::Refused(_, why) => menu.item(menu_refused(said, *why)),
+                    MoreRow::Refused(_, why) => menu.item(menu_item(said).refuses(Some(*why))),
                     MoreRow::Publish(_) => {
                         menu.item(menu_item(said).on_click(move |_, _, cx: &mut App| {
                             view.update(cx, |view, cx| view.publish(number, cx))
