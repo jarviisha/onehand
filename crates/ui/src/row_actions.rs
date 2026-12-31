@@ -87,17 +87,14 @@ pub fn row_menu_items(mut menu: crate::Menu, acts: &[RowAct]) -> crate::Menu {
         if act.danger && i > 0 {
             menu = menu.separator();
         }
-        // A refused one, a removal too, draws as any refused row does, saying
-        // why on a hover, not in the danger ink that says it would remove.
-        if let Some(why) = &act.refused {
-            menu = menu.item(crate::menu_refused(label, why.clone()));
-            continue;
-        }
         let item = match act.danger {
             true => crate::menu_removal(label),
             false => crate::menu_item(label),
         };
-        menu = menu.item(item.on_click(move |event, window, cx| press(event, window, cx)));
+        menu = menu.item(
+            item.refuses(act.refused.clone())
+                .on_click(move |event, window, cx| press(event, window, cx)),
+        );
     }
     menu
 }

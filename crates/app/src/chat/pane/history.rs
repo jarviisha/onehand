@@ -4,11 +4,10 @@
 use super::{ChatPane, ChatPaneEvent, rel_time};
 use crate::chat::conversation::{Conversation, Held, SessionPhase};
 use crate::controls::Named as _;
-use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, div};
+use gpui::{App, Context, IntoElement, SharedString};
 use onehand_core::chat::{Chat, KeptSettings, Permissions};
 use onehand_core::control::drive::ResumeRefused;
 use onehand_ui::Icon;
-use onehand_ui::Paint;
 use std::path::Path;
 
 /// The title and the key of the conversation `chat` is on, before it is left,
@@ -289,17 +288,9 @@ impl ChatPane {
             // Anchored to its own right-hand corner: this button sits at the end
             // of the header, and a menu hanging rightwards from it opens off the
             // edge of the window.
-            .menu(gpui::Anchor::TopRight, move |menu, _, cx| {
-                let muted = cx.palette().muted_foreground;
-                // A project is worked in for months and every conversation had
-                // in it is a row here, so the list is longer than a menu's
-                // height by design. Without this the rows past the bottom are
-                // built and drawn with no way to reach them.
-                let menu = menu.scrollable(true);
+            .menu(gpui::Anchor::TopRight, move |menu, _, _| {
                 let menu = match standing.clone() {
-                    Some(line) => menu.item(crate::controls::menu_still(move |_, _| {
-                        div().text_color(muted).child(line.clone())
-                    })),
+                    Some(line) => menu.heading(line),
                     None => menu,
                 };
                 let menu = rows.iter().enumerate().fold(menu, |menu, (i, row)| {
@@ -308,19 +299,17 @@ impl ChatPane {
                             true => SharedString::from("already open"),
                             false => row.aside.clone(),
                         });
-                    match row.open {
-                        // Already open keeps the arrow with its refusal, so the
-                        // pointer stays a promise a row can keep.
-                        true => menu.item(entry.still()),
-                        false => {
-                            let (start, resume) = (this.clone(), row.resume.clone());
-                            menu.item(entry.acts().on_click(move |_, _, cx: &mut App| {
+                    let (start, resume) = (this.clone(), row.resume.clone());
+                    menu.item(
+                        entry
+                            .row()
+                            .refuses(row.open.then(|| resume_refused(ResumeRefused::AlreadyOpen)))
+                            .on_click(move |_, _, cx: &mut App| {
                                 start.update(cx, |_: &mut Self, cx| {
                                     cx.emit(resume.event());
                                 });
-                            }))
-                        }
-                    }
+                            }),
+                    )
                 });
                 // Said out loud rather than left as a list that simply stops: a
                 // cut nobody is told about reads as archives that were lost.
@@ -417,7 +406,7 @@ pub(super) fn resume_refused(why: ResumeRefused) -> String {
             "This session leads workers; close them or the session first"
         }
         ResumeRefused::AlreadyOpen => "This conversation is already open in a session",
-        ResumeRefused::RunWorks => "A run works in this session: stop it first",
+        ResumeRefused::RunWorks => crate::task::RUN_WORKS,
         ResumeRefused::TurnRunning => "Wait for the turn to end first",
     }
     .to_string()

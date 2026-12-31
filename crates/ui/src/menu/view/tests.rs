@@ -1,7 +1,7 @@
 //! An open menu: laid out as gpui-component's was, its keys, its presses, its
 //! going away and the keyboard given back, and its submenus.
 
-use super::super::{Build, Menu, MenuCx, menu_item, menu_label, menu_still, row_box};
+use super::super::{Build, Menu, MenuCx, MenuRow, menu_item, row_box};
 use super::MenuView;
 use crate::Layout as _;
 use gpui::{
@@ -127,7 +127,7 @@ fn row(name: &'static str, heard: &Heard) -> super::super::MenuRow {
 /// Rows: `a`, a still row, a separator, a heading, `c`.
 fn mixed(menu: Menu, _: &mut Window, _: &mut MenuCx, heard: &Heard) -> Menu {
     menu.item(row("a", heard))
-        .item(menu_still(|_, _| div().child("still")))
+        .item(menu_item("still").refuses(Some("Why")))
         .separator()
         .heading("Heading")
         .item(row("c", heard))
@@ -160,17 +160,23 @@ fn up_from_nothing_goes_to_the_last_row_that_acts(cx: &mut TestAppContext) {
     assert_eq!(rig.selected(), Some(4), "past the first, the last");
 }
 
-/// From nothing, Down goes to the first row whatever it is, as the
-/// gpui-component's did.
+/// The keys stop only on rows that act, from the first press on, and in a
+/// menu where none does they go nowhere.
 #[gpui::test]
-fn down_from_nothing_goes_to_the_first_row_even_a_still_one(cx: &mut TestAppContext) {
-    let mut rig = rig(cx, |menu, _, _, heard| {
-        menu.item(menu_label("Heading")).item(row("a", heard))
+fn the_keys_pass_a_heading_and_a_refusal(cx: &mut TestAppContext) {
+    let mut acting = rig(cx, |menu, _, _, heard| {
+        menu.heading("Heading")
+            .item(menu_item("still").refuses(Some("Why")))
+            .item(row("a", heard))
     });
-    rig.key("down");
-    assert_eq!(rig.selected(), Some(0));
-    rig.key("down");
-    assert_eq!(rig.selected(), Some(1));
+    acting.key("down");
+    assert_eq!(acting.selected(), Some(2));
+    acting.key("down");
+    assert_eq!(acting.selected(), Some(2), "round to the only one");
+    let mut none = rig(cx, |menu, _, _, _| menu.heading("Heading"));
+    none.key("down");
+    none.key("up");
+    assert_eq!(none.selected(), None);
 }
 
 #[gpui::test]
@@ -254,7 +260,8 @@ fn a_press_on_a_still_row_does_nothing(cx: &mut TestAppContext) {
     let mut rig = rig(cx, |menu, _, _, heard| {
         let heard = heard.clone();
         menu.item(
-            menu_still(|_, _| div().debug_selector(|| "still".into()).child("still"))
+            super::super::menu_row(|_, _| div().debug_selector(|| "still".into()).child("still"))
+                .refuses(Some("Why"))
                 .on_click(move |_, _, _| heard.borrow_mut().push("still".into())),
         )
     });
@@ -343,6 +350,36 @@ fn the_pointer_on_a_submenus_row_opens_it_beside(cx: &mut TestAppContext) {
     assert_eq!(rig.heard(), ["x", "closed"]);
 }
 
+/// A menu longer than its window is tall stands inside it, and the keys
+/// reach its last row; a submenu down there opens beside its row, whole.
+#[gpui::test]
+fn a_long_menu_scrolls_inside_its_window(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, |menu, window, cx, heard| {
+        let inner = heard.clone();
+        (0..50usize)
+            .fold(menu, |menu, i| menu.item(menu_item(format!("row {i}"))))
+            .submenu("More", window, cx, move |menu, _, _| {
+                menu.item(row("x", &inner)).item(row("y", &inner))
+            })
+    });
+    let window = size(px(720.), px(480.));
+    rig.cx.simulate_resize(window);
+    rig.cx.run_until_parked();
+    let menu = rig.bounds("menu");
+    assert!(menu.size.height < window.height, "{menu:?}");
+    rig.key("up");
+    assert_eq!(rig.selected(), Some(50));
+    rig.key("right");
+    let (menu, x, y) = (rig.bounds("menu"), rig.bounds("x"), rig.bounds("y"));
+    assert!(
+        x.left() > menu.left() + px(50.),
+        "beside it: {x:?} {menu:?}"
+    );
+    assert!(y.bottom() <= window.height, "inside the window: {y:?}");
+    rig.key("enter");
+    assert_eq!(rig.heard(), ["x", "closed"]);
+}
+
 /// What a menu's rows are, for the layout table.
 #[derive(Clone, Copy)]
 enum Line {
@@ -355,27 +392,24 @@ enum Line {
 }
 
 /// A row's content.
-fn content(name: &'static str) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::Div + 'static {
-    move |window, _| row_box(window).child(div().debug_selector(move || name.into()).child(name))
+fn content(
+    name: &'static str,
+) -> impl Fn(bool, &mut Window, &mut gpui::App) -> gpui::Div + 'static {
+    move |_, window, _| row_box(window).child(div().debug_selector(move || name.into()).child(name))
 }
 
-fn ours(lines: &'static [Line], scrolls: Option<Pixels>) -> Build {
+fn ours(lines: &'static [Line]) -> Build {
     Rc::new(move |menu, window, cx| {
-        let mut menu = match scrolls {
-            Some(h) => menu.scrollable(true).max_h(h),
-            None => menu,
-        };
+        let mut menu = menu;
         for line in lines {
             menu = match *line {
-                Line::Item(n) => menu.item(super::super::MenuRow::drawing(content(n))),
-                Line::Still(n) => menu.item(super::super::MenuRow::drawing(content(n)).still(true)),
-                Line::Checked(n) => {
-                    menu.item(super::super::MenuRow::drawing(content(n)).checked(true))
-                }
+                Line::Item(n) => menu.item(MenuRow::drawing(content(n))),
+                Line::Still(n) => menu.item(MenuRow::drawing(content(n)).refuses(Some("Why"))),
+                Line::Checked(n) => menu.item(MenuRow::drawing(content(n)).checked(true)),
                 Line::Separator => menu.separator(),
                 Line::Heading(n) => menu.heading(n),
                 Line::Submenu(n) => menu.submenu(n, window, cx, |m, _, _| {
-                    m.item(super::super::MenuRow::drawing(content("inner")))
+                    m.item(MenuRow::drawing(content("inner")))
                 }),
             };
         }
@@ -403,16 +437,16 @@ fn drawn(
     cx: &mut TestAppContext,
     rem: f32,
     lines: &'static [Line],
-    scrolls: Option<Pixels>,
+    tall: f32,
     names: &[&'static str],
 ) -> Vec<Bounds<Pixels>> {
     cx.update(crate::init);
     let (_, vcx) = cx.add_window_view(move |window, cx| {
         window.set_rem_size(px(rem));
-        let view: gpui::AnyView = super::build(&ours(lines, scrolls), window, cx).into();
+        let view: gpui::AnyView = super::build(&ours(lines), window, cx).into();
         Measured(view, px(rem))
     });
-    vcx.simulate_resize(size(px(1000.), px(800.)));
+    vcx.simulate_resize(size(px(1000.), px(tall)));
     vcx.run_until_parked();
     let mut drawn = vec![vcx.debug_bounds("menu").expect("the menu")];
     for name in names {
@@ -426,16 +460,16 @@ fn drawn(
 
 /// Each case's menu and named lines as they are laid: x, y, width and height.
 const LAID: &str = "\
-    plain at 16: 0.0,0.0,128.0,90.0 12.0,6.5,24.0,21.0 12.0,34.5,24.0,21.0 12.0,62.5,39.0,21.0
-    marked at 16: 0.0,0.0,128.0,62.0 28.0,6.5,24.0,21.0 28.0,34.5,24.0,21.0
-    parted at 16: 0.0,0.0,128.0,93.0 12.0,29.5,24.0,21.0 12.0,65.5,24.0,21.0
-    nested at 16: 0.0,0.0,128.0,90.0 12.0,6.5,24.0,21.0 12.0,62.5,24.0,21.0
-    scrolling at 16: 0.0,0.0,128.0,100.0 12.0,6.5,24.0,21.0 12.0,34.5,24.0,21.0
-    plain at 24: 0.0,0.0,192.0,112.5 14.0,6.0,36.0,31.5 14.0,40.5,36.0,31.5 14.0,75.0,59.0,31.5
-    marked at 24: 0.0,0.0,192.0,78.0 38.0,6.0,36.0,31.5 38.0,40.5,36.0,31.5
-    parted at 24: 0.0,0.0,192.0,123.5 14.0,40.5,36.0,31.5 14.0,86.0,36.0,31.5
-    nested at 24: 0.0,0.0,192.0,112.5 14.0,6.0,36.0,31.5 14.0,75.0,36.0,31.5
-    scrolling at 24: 0.0,0.0,192.0,100.0 14.0,6.0,36.0,31.5 14.0,40.5,36.0,31.5
+    plain at 16: 0.0,0.0,128.0,92.0 12.0,7.5,24.0,21.0 12.0,35.5,24.0,21.0 12.0,63.5,39.0,21.0
+    marked at 16: 0.0,0.0,128.0,64.0 28.0,7.5,24.0,21.0 28.0,35.5,24.0,21.0
+    parted at 16: 0.0,0.0,128.0,102.0 12.0,35.5,24.0,21.0 12.0,73.5,24.0,21.0
+    nested at 16: 0.0,0.0,128.0,92.0 12.0,7.5,24.0,21.0 12.0,63.5,24.0,21.0
+    scrolling at 16: 0.0,0.0,128.0,100.0 12.0,7.5,24.0,21.0 12.0,35.5,24.0,21.0
+    plain at 24: 0.0,0.0,192.0,138.0 14.0,11.0,36.0,31.5 14.0,53.0,36.0,31.5 14.0,95.0,59.0,31.5
+    marked at 24: 0.0,0.0,192.0,96.0 38.0,11.0,36.0,31.5 38.0,53.0,36.0,31.5
+    parted at 24: 0.0,0.0,192.0,152.0 14.0,53.0,36.0,31.5 14.0,109.0,36.0,31.5
+    nested at 24: 0.0,0.0,192.0,138.0 14.0,11.0,36.0,31.5 14.0,95.0,36.0,31.5
+    scrolling at 24: 0.0,0.0,192.0,100.0 14.0,11.0,36.0,31.5 14.0,53.0,36.0,31.5
 ";
 
 /// `ours` is the frozen case's boxes, each side within half a pixel.
@@ -462,13 +496,13 @@ fn same(case: &str, ours: &[Bounds<Pixels>]) {
                 && near(a.origin.y, *y)
                 && near(a.size.width, *w)
                 && near(a.size.height, *h),
-            "{case}, part {i}: ours {a:?}, frozen {x},{y},{w},{h}"
+            "{case}, part {i}: ours {a:?}, frozen {x},{y},{w},{h}, all {ours:?}"
         );
     }
 }
 
-/// Our menu lays its lines out where gpui-component's did, at the app's rem
-/// and a zoomed panel's: rows, a still row, the mark slot a check opens, a
+/// A menu lays its lines out a row's height apart, at the app's rem and
+/// a zoomed panel's: rows, a still row, the mark slot a check opens, a
 /// separator, a heading, a submenu's row, and a menu that scrolls.
 #[gpui::test]
 fn a_menu_is_laid_out_as_the_table_says(cx: &mut TestAppContext) {
@@ -492,15 +526,15 @@ fn a_menu_is_laid_out_as_the_table_says(cx: &mut TestAppContext) {
         Line::Item("seven"),
     ];
     for rem in [16., 24.] {
-        let a = drawn(cx, rem, PLAIN, None, &["one", "two", "three"]);
+        let a = drawn(cx, rem, PLAIN, 800., &["one", "two", "three"]);
         same(&format!("plain at {rem}"), &a);
-        let a = drawn(cx, rem, MARKED, None, &["one", "two"]);
+        let a = drawn(cx, rem, MARKED, 800., &["one", "two"]);
         same(&format!("marked at {rem}"), &a);
-        let a = drawn(cx, rem, PARTED, None, &["one", "two"]);
+        let a = drawn(cx, rem, PARTED, 800., &["one", "two"]);
         same(&format!("parted at {rem}"), &a);
-        let a = drawn(cx, rem, NESTED, None, &["one", "two"]);
+        let a = drawn(cx, rem, NESTED, 800., &["one", "two"]);
         same(&format!("nested at {rem}"), &a);
-        let a = drawn(cx, rem, LONG, Some(px(100.)), &["one", "two"]);
+        let a = drawn(cx, rem, LONG, 116., &["one", "two"]);
         same(&format!("scrolling at {rem}"), &a);
     }
 }

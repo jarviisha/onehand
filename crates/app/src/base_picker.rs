@@ -139,9 +139,7 @@ pub(crate) fn base_picker(
         })
         .collect();
     let then = Rc::new(then);
-    crate::controls::menu_below((id, "menu"), trigger, move |menu, _, _| {
-        // Longer than a small window is tall.
-        let mut menu = menu.scrollable(true);
+    crate::controls::menu_below((id, "menu"), trigger, move |mut menu, _, _| {
         for (row, label, checked) in &rows {
             let (row, then) = (row.clone(), then.clone());
             menu = menu.item(

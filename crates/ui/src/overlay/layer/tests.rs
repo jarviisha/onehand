@@ -296,9 +296,9 @@ fn enter_answers_an_alert_that_says_so(cx: &mut TestAppContext) {
             })
         });
         rig.cx.run_until_parked();
-        rig.key("enter");
+        rig.press("enter");
         assert_eq!(rig.dialogs(), usize::from(refuses));
-        rig.key("escape");
+        rig.press("escape");
     }
     assert_eq!(ran.get(), 1);
 }
@@ -516,4 +516,63 @@ fn text_in_a_dialog_takes_a_selection(cx: &mut TestAppContext) {
     rig.cx.run_until_parked();
     let picked = rig.cx.update(crate::selection::selected_text);
     assert!(picked.contains("beta"), "selected {picked:?}");
+}
+
+/// The close mark takes Enter and Space as every button does, and asks first
+/// where text would go with it.
+#[gpui::test]
+fn the_close_mark_is_pressed_by_the_keys(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    for key in ["enter", "space"] {
+        for written in [false, true] {
+            rig.open_as(DialogRole::Editor, move |d| {
+                d.keeps(move |_| written)
+                    .content(|body, _, cx| body.titled("A note", cx))
+            });
+            rig.key("tab");
+            rig.press(key);
+            let (left, page) = (rig.dialogs(), rig.page.clone());
+            assert_eq!(left, if written { 2 } else { 0 }, "{key}, {written}");
+            while rig.dialogs() > 0 {
+                rig.cx.update(|window, cx| window.close_dialog(cx));
+                rig.cx.run_until_parked();
+            }
+            assert!(rig.focused(&page));
+        }
+    }
+}
+
+/// The Enter that opened a question, held on, does not answer it; let go and
+/// pressed again, it does.
+#[gpui::test]
+fn a_held_enter_answers_no_question(cx: &mut TestAppContext) {
+    let mut rig = rig(cx);
+    let ran = Rc::new(Cell::new(0));
+    let on = rig.cx.update(|_, cx| cx.new(|_| ()));
+    rig.key("enter");
+    let seen = ran.clone();
+    rig.cx.update(move |window, cx| {
+        let ask = crate::Confirm {
+            id: "q",
+            title: "Close them all?".into(),
+            act: "Close all",
+            alt: Some("Close this one"),
+            ..Default::default()
+        };
+        crate::confirm_either_on(on, ask, window, cx, move |_, _, _, _| {
+            seen.set(seen.get() + 1)
+        });
+    });
+    rig.cx.run_until_parked();
+    rig.key("enter");
+    rig.key("enter");
+    assert_eq!((rig.dialogs(), ran.get()), (1, 0));
+    rig.press("enter");
+    assert_eq!(
+        (rig.dialogs(), ran.get()),
+        (1, 0),
+        "the last repeat, let go"
+    );
+    rig.press("enter");
+    assert_eq!((rig.dialogs(), ran.get()), (0, 1));
 }

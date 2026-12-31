@@ -83,9 +83,6 @@ pub(super) fn add_issue(
     let key = format!("board-add-issue-{}-menu", id.as_str());
     crate::controls::menu_below(key, trigger, move |menu, _, cx| {
         let meta = crate::theme::meta_ink(cx);
-        // Longer than a menu's height: its rows past the bottom are reached
-        // by scrolling.
-        let menu = menu.scrollable(true);
         picks.iter().fold(menu, |menu, pick| match pick {
             Pick::Issue(number, title) => {
                 let (number, title, id) = (*number, title.clone(), id.clone());
@@ -100,18 +97,16 @@ pub(super) fn add_issue(
                         .child(format!("#{number}"))
                 })
                 .heard(format!("#{number} {title}"))
-                .acts();
+                .row();
                 menu.item(row.on_click(move |_, window: &mut Window, cx: &mut App| {
                     crate::board::add(&id, number, window, cx)
                 }))
             }
             Pick::More(_) => {
                 let line = pick.words().unwrap_or_default();
-                menu.separator().item(crate::controls::menu_label(line))
+                menu.separator().heading(line)
             }
-            Pick::Nothing => menu.item(crate::controls::menu_label(
-                pick.words().unwrap_or_default(),
-            )),
+            Pick::Nothing => menu.heading(pick.words().unwrap_or_default()),
         })
     })
     .into_any_element()

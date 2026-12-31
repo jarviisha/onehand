@@ -6,6 +6,7 @@ use gpui::{
     Window, div, rems,
 };
 use onehand_core::chat::{Chat, ConvMeta};
+use onehand_core::control::drive::ResumeRefused;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
@@ -96,7 +97,12 @@ impl ChatPane {
         // its agent, would read as its session closed, and end the run.
         let run = chat.is_some_and(|chat| crate::task::works_in(chat.uid, cx));
         // Leaving the conversation is refused mid-turn too.
-        let stays = busy || run;
+        let stays = match (run, busy) {
+            (true, _) => Some(ResumeRefused::RunWorks),
+            (false, true) => Some(ResumeRefused::TurnRunning),
+            (false, false) => None,
+        }
+        .map(super::history::resume_refused);
         // A conversation the agent has not named yet has no directory to remove:
         // nothing is written until the first turn ends. The menu says so by
         // refusing rather than by hiding the entry, which would make the whole
@@ -283,7 +289,7 @@ impl ChatPane {
                     .aside(aside.clone())
                     .act("Stop");
                     let (session, id) = (session.clone(), id.clone());
-                    menu.item(entry.acts().on_click(move |_, _, cx: &mut App| {
+                    menu.item(entry.row().on_click(move |_, _, cx: &mut App| {
                         session.update(cx, |session, cx| {
                             session.drive(cx, |chat, _| ((), chat.stop_background(&id)))
                         });
@@ -342,7 +348,7 @@ impl ChatPane {
     fn title_control(
         &self,
         title: String,
-        stays: bool,
+        stays: Option<String>,
         run: bool,
         archive: Option<PathBuf>,
         cx: &mut Context<Self>,
@@ -425,7 +431,6 @@ impl ChatPane {
                 ("conversation-menu-popup", key),
                 trigger,
                 move |menu, window, cx| {
-                    let danger = crate::theme::status_ink(cx).danger;
                     let (rename, export, history) = (this.clone(), this.clone(), this.clone());
                     let (restart, remove, end) = (this.clone(), this.clone(), this.clone());
                     let (fresh, prompts) = (this.clone(), this.clone());
@@ -452,13 +457,13 @@ impl ChatPane {
                             crate::saves::set_transcript(view, window, cx)
                         }),
                     )
-                    .item(match prompted {
-                        false => onehand_ui::menu_refused("Go to a prompt…", "No prompt sent yet"),
-                        true => crate::controls::menu_command(
+                    .item(
+                        crate::controls::menu_command(
                             "Go to a prompt…",
                             Box::new(crate::shell::ShowPrompts),
                             "Shell",
                         )
+                        .refuses((!prompted).then_some("No prompt sent yet"))
                         .on_click(move |_, window, cx: &mut App| {
                             // Once the menu has gone, and given the keys back.
                             let prompts = prompts.clone();
@@ -468,7 +473,7 @@ impl ChatPane {
                                 });
                             });
                         }),
-                    })
+                    )
                     .separator()
                     .item(
                         // Named for what it does *to this session*, because the
@@ -482,38 +487,37 @@ impl ChatPane {
                         // exactly as a restart does, and a menu that has to be
                         // opened twice to be believed is a worse warning than an
                         // item that will not go.
-                        idle_only("Resume in this session…", stays).on_click(
-                            move |_, _, cx: &mut App| {
+                        crate::controls::menu_item("Resume in this session…")
+                            .refuses(stays.clone())
+                            .on_click(move |_, _, cx: &mut App| {
                                 history.update(cx, |pane: &mut Self, cx| pane.show_history(cx));
-                            },
-                        ),
+                            }),
                     )
                     .item(
                         // Refused mid-turn for the reason the resume above it
                         // is: leaving the conversation throws the turn away.
-                        idle_only("New conversation", stays).on_click(move |_, _, cx: &mut App| {
-                            fresh.update(cx, |pane: &mut Self, cx| {
-                                pane.new_conversation_on_screen(cx)
-                            });
-                        }),
+                        crate::controls::menu_item("New conversation")
+                            .refuses(stays.clone())
+                            .on_click(move |_, _, cx: &mut App| {
+                                fresh.update(cx, |pane: &mut Self, cx| {
+                                    pane.new_conversation_on_screen(cx)
+                                });
+                            }),
                     )
                     .item(
-                        match run {
-                            // Still, so the pointer promises no press.
-                            true => {
-                                crate::controls::menu_still(|_, _| div().child("Restart the agent"))
-                            }
-                            false => crate::controls::menu_command(
-                                "Restart the agent",
-                                Box::new(crate::shell::RestartSession),
-                                "Shell",
-                            ),
-                        }
+                        crate::controls::menu_command(
+                            "Restart the agent",
+                            Box::new(crate::shell::RestartSession),
+                            "Shell",
+                        )
+                        .refuses(
+                            run.then(|| super::history::resume_refused(ResumeRefused::RunWorks)),
+                        )
                         .on_click(move |_, _, cx: &mut App| {
                             restart.update(cx, |_: &mut Self, cx| cx.emit(ChatPaneEvent::Restart));
                         }),
                     )
-                    // Still for the reason the restart is, and on a host,
+                    // Refused for the reason the restart is, and on a host,
                     // whose agent is the host's to run.
                     .map(
                         |menu| match session.clone().filter(|_| !run && on_host.is_none()) {
@@ -522,9 +526,12 @@ impl ChatPane {
                                     super::switch::agent_rows(menu, &session, cx)
                                 })
                             }
-                            None => menu.item(crate::controls::menu_still(|_, _| {
-                                div().child("Switch agent…")
-                            })),
+                            None => menu.item(crate::controls::menu_item("Switch agent…").refuses(
+                                Some(match run {
+                                    true => super::history::resume_refused(ResumeRefused::RunWorks),
+                                    false => "Its host runs this agent".to_string(),
+                                }),
+                            )),
                         },
                     )
                     .separator()
@@ -533,32 +540,19 @@ impl ChatPane {
                         // Closing the session -- which keeps every word of this on
                         // disk -- is a control of its own at the other end of the
                         // header, so the two are never one press apart.
-                        {
-                            let row = move |_: &mut Window, _: &mut App| {
-                                div().text_color(danger).child("Delete conversation…")
-                            };
-                            // Nothing on disk to remove until the first turn has
-                            // ended, so until then this refuses -- and a refusal
-                            // keeps the arrow, since a pointer over
-                            // it would promise a press that does nothing.
-                            match archive.is_none() {
-                                true => crate::controls::menu_still(row),
-                                false => crate::controls::menu_row(row),
-                            }
-                        }
-                        // An entry that can only report that it has nothing to do is
-                        // one the eye has to learn to skip, so it is refused rather
-                        // than hidden -- the menu keeps its shape between one turn
-                        // and the next.
-                        .still(archive.is_none())
-                        .on_click(move |_, _, cx: &mut App| {
-                            let Some(dir) = archive.clone() else {
-                                return;
-                            };
-                            remove.update(cx, |_: &mut Self, cx| {
-                                cx.emit(ChatPaneEvent::DeleteConversation(dir))
-                            });
-                        }),
+                        onehand_ui::menu_removal("Delete conversation…")
+                            // Nothing on disk to remove until the first turn
+                            // has ended. Refused rather than hidden, so the menu
+                            // keeps its shape between one turn and the next.
+                            .refuses(archive.is_none().then_some("Nothing is saved yet"))
+                            .on_click(move |_, _, cx: &mut App| {
+                                let Some(dir) = archive.clone() else {
+                                    return;
+                                };
+                                remove.update(cx, |_: &mut Self, cx| {
+                                    cx.emit(ChatPaneEvent::DeleteConversation(dir))
+                                });
+                            }),
                     )
                     .when_some(on_host, |menu, host| {
                         let words = gpui::SharedString::from(format!("End on {host}…"));
@@ -671,16 +665,6 @@ fn ran_for(elapsed: std::time::Duration) -> String {
         0 => "now".to_string(),
         m => format!("{m}m"),
     }
-}
-
-/// A menu row that leaves the conversation, refused while it `stays`: still,
-/// so the pointer promises no press, and disabled.
-fn idle_only(label: &'static str, stays: bool) -> onehand_ui::MenuRow {
-    match stays {
-        true => crate::controls::menu_still(move |_, _| div().child(label)),
-        false => crate::controls::menu_item(label),
-    }
-    .still(stays)
 }
 
 #[cfg(test)]

@@ -89,22 +89,31 @@ impl Render for Root {
         // The selection inside the frame: the frame keeps the moves over its
         // content to itself, and a listener painted after it hears them first.
         let selecting = Frame::new(crate::selection::round(page));
-        let Some(heard) = cx.try_global::<KeyUpHook>().map(|hook| hook.0) else {
-            return selecting.into_any_element();
-        };
+        let heard = cx.try_global::<KeyUpHook>().map(|hook| hook.0);
         let view = self.view.clone();
         // Round everything, the layers too, so a key let go in a dialog is
         // heard; `size_full`, or the window shrinks to its content.
         div()
             .size_full()
-            .capture_key_up(move |event: &gpui::KeyUpEvent, _, cx| heard(&view, event, cx))
+            .capture_key_up(move |event: &gpui::KeyUpEvent, window, cx| {
+                Layer::key_went(false, window, cx);
+                if let Some(heard) = heard {
+                    heard(&view, event, cx)
+                }
+            })
             .child(selecting)
-            .into_any_element()
     }
 }
 
 /// The page's keys.
 pub(super) fn bind_keys(cx: &mut App) {
+    // Heard before any binding, which keeps a key from its listeners.
+    cx.intercept_keystrokes(|event, window, cx| {
+        if event.keystroke.key == "enter" {
+            Layer::key_went(true, window, cx)
+        }
+    })
+    .detach();
     cx.bind_keys([
         gpui::KeyBinding::new("tab", Tab, Some(CONTEXT)),
         gpui::KeyBinding::new("shift-tab", TabPrev, Some(CONTEXT)),

@@ -112,15 +112,13 @@ pub(in crate::chat) fn agent_rows(
     let current = session.read(cx).agent().name.clone();
     let (names, left_out) = others(&Shared::global(cx).settings.agents, &current);
     if names.is_empty() {
-        return menu.item(crate::controls::menu_label(
-            "No other agent: add one in Settings ▸ Agents",
-        ));
+        return menu.heading("No other agent: add one in Settings ▸ Agents");
     }
     let menu = names.into_iter().enumerate().fold(menu, |menu, (i, name)| {
         let session = session.clone();
         menu.item(
             onehand_ui::menu_entry(("switch-to", i), name.clone())
-                .acts()
+                .row()
                 .on_click(move |_, _, cx: &mut App| {
                     let name = name.clone();
                     session.update(cx, |_, cx| cx.emit(ChatEvent::SwitchAgent(name)));

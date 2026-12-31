@@ -120,8 +120,8 @@ impl Answers {
     /// works; on a control it is the control's own key, so it goes on to it.
     /// Elsewhere it answers an alert, and does nothing in any other dialog.
     pub(super) fn hear(&self, trap: &FocusHandle, window: &mut Window, cx: &mut App) {
-        // A box of several lines keeps Enter for itself, so what is heard
-        // from a field comes from one line.
+        // A box of several lines taking text keeps Enter for itself, so what
+        // is heard from a field comes from one line.
         let in_field = window
             .context_stack()
             .last()
@@ -132,6 +132,8 @@ impl Answers {
                 cx.propagate();
                 return;
             }
+            // The Enter that opened it, held on, answers nothing.
+            (false, true) if super::layer::Layer::held(window, cx) => None,
             (false, true) if self.enter_answers => self.primary.as_ref(),
             (false, true) => self.dismiss.as_ref(),
             (false, false) => None,
@@ -245,7 +247,7 @@ fn title_row(name: SharedString, cx: &App) -> impl IntoElement {
                 .debug_selector(|| "dialog-close".into())
                 .flex_none()
                 .size(tokens::CONTROL_H)
-                .child(super::dialog_close(
+                .child(super::DialogClose(
                     crate::action("dialog-close")
                         .short_icon()
                         .quiet_icon(false, cx)

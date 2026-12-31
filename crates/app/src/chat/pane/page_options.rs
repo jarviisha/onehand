@@ -230,14 +230,12 @@ fn offers_menu(
 ) -> AnyElement {
     let (pane, at) = (cx.entity().downgrade(), root.to_path_buf());
     super::page_draft::page_menu(SharedString::from(id), trigger, true, move |menu, _, _| {
-        // Longer than a small window is tall, with every group in it.
-        let menu = menu.scrollable(true);
         offers.iter().enumerate().fold(menu, |menu, (i, group)| {
             let menu = match i {
                 0 => menu,
                 _ => menu.separator(),
             };
-            let menu = menu.item(crate::controls::menu_label(group.name.clone()));
+            let menu = menu.heading(group.name.clone());
             group.choices.iter().fold(menu, |menu, (value, label)| {
                 let (pane, at, gid, value) =
                     (pane.clone(), at.clone(), group.id.clone(), value.clone());
@@ -347,7 +345,7 @@ impl ChatPane {
             ),
             false,
             move |mut menu, _, _| {
-                menu = menu.item(crate::controls::menu_label(heading.clone()));
+                menu = menu.heading(heading.clone());
                 for choice in &choices {
                     let (at, pane, choice) = (at.clone(), pane.clone(), *choice);
                     menu = menu.item(

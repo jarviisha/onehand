@@ -17,10 +17,6 @@ const HOVER_FILLS: &[(&str, &str)] = &[
 /// Who may draw a box's corner: parts no box of the UI crate can be.
 const BOX_CORNERS: &[(&str, &str)] = &[
     (
-        "crates/app/src/chat/composer/popup.rs",
-        "a list on a control, whose rows run to its edge",
-    ),
-    (
         "crates/app/src/chat/pane/runs.rs",
         "a record drawn across transcript rows, a part of its edge in each",
     ),

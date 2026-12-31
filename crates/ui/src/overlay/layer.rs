@@ -60,6 +60,8 @@ struct Up {
     build: BuildDialog,
     role: DialogRole,
     alert: bool,
+    /// An Enter pressed before it opened is down still.
+    held: bool,
 }
 
 /// The sheet up.
@@ -78,6 +80,8 @@ pub(crate) struct Layer {
     settling: Option<FocusHandle>,
     /// Enter is running a press: a dialog it closes settles first.
     by_key: bool,
+    /// Enter is down: the last key pressed, and not let go.
+    down: bool,
 }
 
 impl Layer {
@@ -87,6 +91,7 @@ impl Layer {
             sheet: None,
             settling: None,
             by_key: false,
+            down: false,
         }
     }
 
@@ -122,6 +127,25 @@ impl Layer {
         set(false, cx);
     }
 
+    /// A key went down in `window`, or came up: `down` where that was Enter
+    /// pressed.
+    pub(super) fn key_went(down: bool, window: &Window, cx: &mut App) {
+        if let Some(layer) = Self::of(window, cx) {
+            layer.update(cx, |layer, _| {
+                layer.down = down;
+                if !down {
+                    layer.dialogs.iter_mut().for_each(|up| up.held = false);
+                }
+            });
+        }
+    }
+
+    /// Whether the dialog on top opened under an Enter that is down still.
+    pub(super) fn held(window: &Window, cx: &App) -> bool {
+        Self::of(window, cx)
+            .is_some_and(|layer| layer.read(cx).dialogs.last().is_some_and(|up| up.held))
+    }
+
     /// How many dialogs are up, for a dialog asking whether it is on top.
     pub(super) fn dialogs(window: &Window, cx: &App) -> usize {
         Self::of(window, cx).map_or(0, |layer| layer.read(cx).dialogs.len())
@@ -147,6 +171,7 @@ impl Layer {
                 build,
                 role,
                 alert,
+                held: layer.down,
             });
             cx.notify();
         });
@@ -180,9 +205,9 @@ impl Layer {
         window.focus(&focus, cx);
     }
 
-    /// Close the dialog on top, the keyboard back at once or after
-    /// [`SETTLE`] (a dialog opened meanwhile takes it over).
-    pub(super) fn close_dialog(settle: bool, window: &mut Window, cx: &mut App) {
+    /// Close the dialog on top, the keyboard back at once, or, closed by
+    /// Enter, after [`SETTLE`] (a dialog opened meanwhile takes it over).
+    pub(super) fn close_dialog(window: &mut Window, cx: &mut App) {
         let Some(layer) = Self::of(window, cx) else {
             return;
         };
@@ -196,7 +221,7 @@ impl Layer {
         let Some(before) = up.before else {
             return;
         };
-        if !(settle || layer.read(cx).by_key) {
+        if !layer.read(cx).by_key {
             window.focus(&before, cx);
             return;
         }

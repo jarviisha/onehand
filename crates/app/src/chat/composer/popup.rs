@@ -11,7 +11,6 @@ use gpui::{
     StatefulInteractiveElement, Styled, div, rems,
 };
 use onehand_core::completion::TriggerKind;
-use onehand_ui::FloatingSurface as _;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 
@@ -85,39 +84,6 @@ pub(super) fn popup_chrome() -> Rems {
     rems(POPUP_HEADER_H.0 + CONTROL_H.0 + POPUP_INSET_H.0)
 }
 
-/// The inset every popup surface pads its contents by: a popup menu's.
-pub(super) const POPUP_INSET: Rems = rems(0.25);
-
-/// A popup's scrolling list, with its scrollbar on the popup's own right edge.
-///
-/// The frame reaches back through the surface's inset, so the thumb runs down
-/// the popup's edge rather than over the right end of a row. The rows give way
-/// only while there is a thumb, read off last frame's layout.
-pub(crate) fn edge_scrolled(
-    scroll: &gpui::ScrollHandle,
-    list: impl gpui::Styled + gpui::IntoElement,
-) -> gpui::Div {
-    let scrolls = scroll.max_offset().y > gpui::px(0.);
-    div()
-        .relative()
-        .v_flex()
-        .min_h_0()
-        .mr(rems(-POPUP_INSET.0))
-        .child(list.pr(match scrolls {
-            true => THUMB_LANE,
-            false => POPUP_INSET,
-        }))
-        // Only over a list that runs past its box: on one that fits, the
-        // thumb filled the whole track and said nothing but "a bar".
-        .when(scrolls, |list| {
-            list.child(onehand_ui::scrollbar(scroll).always_shown())
-        })
-}
-
-/// How far a scrolling list's rows stand off the popup's edge: the thumb and
-/// the scrollbar's own inset from the border, with a hair of air after it.
-const THUMB_LANE: Rems = rems(0.75);
-
 /// How tall the scrolling box may stand: a whole number of rows, always, and
 /// never more of them than a list shows at once.
 pub(super) fn popup_list_h(room: gpui::Pixels, rem: gpui::Pixels, chrome: Rems) -> gpui::Pixels {
@@ -148,25 +114,6 @@ fn anchor(overlay: &Overlay) -> Anchor {
         Overlay::Options => Anchor::Left(MENU_WIDE_W),
         Overlay::Permissions => Anchor::Right(MENU_LEVELS_W),
     }
-}
-
-/// The surface every popup is drawn on: `onehand_ui`'s floating surface (its
-/// fill, ring edge and compact shadow), so these read as the window's other
-/// menus do, at a container's corner, and the wheel held so the conversation
-/// behind does not move with the list.
-///
-/// **The wheel is claimed on the surface**, so the header and the inset swallow
-/// it too: gpui's handler for a scrolling box never claims the event, and the
-/// transcript underneath would scroll with the list. The inner list still
-/// scrolls, because the deeper listener runs first.
-pub(crate) fn popup_surface(cx: &App) -> gpui::Div {
-    div()
-        .v_flex()
-        .w_full()
-        .floating_surface(cx)
-        .rounded(cx.palette().radius_lg)
-        .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
-        .p(POPUP_INSET)
 }
 
 impl Composer {
@@ -473,12 +420,12 @@ impl Composer {
             // The surface and the scrolling list are two boxes, and the inset
             // between them belongs to the surface: padding inside the box that
             // scrolls would be scrolled away by `scroll_to_item`.
-            popup_surface(cx)
+            onehand_ui::list_popup(cx)
                 // The whole popup is what the panel has to hold, not the list
                 // alone.
                 .max_h(room)
                 .children(title.map(|title| popup_header(title, cx)))
-                .child(edge_scrolled(
+                .child(onehand_ui::popup_list(
                     &self.rows_scroll,
                     div()
                         .id("completion")

@@ -683,6 +683,8 @@ fn the_composers_chips_go_one_by_one_and_none_is_cut(_: &mut TestAppContext) {
         let mark = bounds(cx, "page-group-model-mark").center();
         cx.simulate_click(mark, Modifiers::none());
         cx.run_until_parked();
+        // Off the menu, which may stand over its mark in a short window.
+        cx.simulate_mouse_move(gpui::point(px(1.), px(1.)), None, Modifiers::none());
         cx.simulate_keystrokes("up enter");
         let picks = cx.update(|_, cx| {
             let pane = shell.read(cx).chat_pane().read(cx);

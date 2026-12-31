@@ -273,7 +273,7 @@ impl Render for Toasts {
         div()
             .absolute()
             .inset_0()
-            .when(sheet, |this| this.mr(super::sheet::SHEET_W))
+            .when(sheet, |this| this.right(super::sheet::SHEET_W))
             .child(column)
             .child(left)
             .into_any_element()

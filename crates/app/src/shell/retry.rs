@@ -8,7 +8,6 @@
 use super::Shell;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
-use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Styled as _, Window};
 use onehand_core::git::snapshot::{self, Against};
@@ -205,7 +204,6 @@ impl Shell {
             let with_current = {
                 let (shell, id) = (shell.clone(), id.clone());
                 crate::controls::action("retry-current")
-                    .short()
                     .secondary()
                     .label(Act::RetryCurrent.label())
                     .on_click(move |_, window: &mut Window, cx: &mut App| {

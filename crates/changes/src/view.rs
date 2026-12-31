@@ -582,7 +582,7 @@ impl ChangesView {
                             format!("changes-{comparison:?}"),
                             comparison.name(base.as_deref()),
                         )
-                        .acts()
+                        .row()
                         .checked(comparison == current)
                         .on_click(move |_, _, cx: &mut App| {
                             view.update(cx, |view, cx| view.compare(comparison, cx))

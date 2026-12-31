@@ -133,5 +133,21 @@ fn a_draft_is_offered_with_its_words(cx: &mut TestAppContext) {
             assert!(form.wanted() && form.refuses("").is_some());
         })
     });
+    // A text changed is asked about; as it was filled, it goes at once.
+    use onehand_ui::Overlays as _;
+    let filled = cx.update(|_, cx| shell.read(cx).push_filled());
+    for (text, kept) in [("mine now".into(), true), (filled, false)] {
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| shell.push_body.set_value(text, window, cx))
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        let form = cx.update(|_, cx| shell.read(cx).push_form().is_some());
+        let asked = cx.update(|window, cx| window.has_dialog(cx));
+        assert_eq!((form, asked), (kept, kept));
+        cx.update(|window, cx| window.close_dialog(cx));
+        cx.run_until_parked();
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

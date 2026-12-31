@@ -19,7 +19,7 @@ const PROMPT_EDITOR_LINES: u8 = 22;
 
 /// Open the dialog on `prompt`, the field of step `label`. A shipped
 /// workflow's opens to be read, with *Close* alone.
-pub(super) fn open(
+pub(crate) fn open(
     page: Entity<WorkflowsPage>,
     label: String,
     prompt: onehand_ui::TextArea,

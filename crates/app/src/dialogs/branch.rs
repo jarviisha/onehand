@@ -204,7 +204,6 @@ pub fn new_worktree(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             .when(split, |actions| {
                 actions.third(
                     crate::controls::action("worktree-parent")
-                        .short()
                         .secondary()
                         .label("Put it somewhere else…")
                         .refuses(working)

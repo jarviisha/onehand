@@ -502,3 +502,98 @@ fn start_task_opens_on_its_picker(cx: &mut gpui::TestAppContext) {
     assert_eq!(open(Vec::new(), cx), (true, true), "on the body");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// What *Discard what you wrote?* stands between: with nothing written,
+/// Escape puts the dialog away; with a text, it asks, and answered *Keep* the
+/// dialog is still there.
+#[gpui::test]
+fn every_long_text_is_asked_about_before_it_goes(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::{folder, shell};
+    use onehand_ui::Overlays as _;
+    let dir = folder("long-texts");
+    let (_, shell, cx) = shell(cx, dir.join("tasks"), Vec::new());
+    let up = |cx: &mut gpui::VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.has_dialog(cx))
+    };
+    let escape = |cx: &mut gpui::VisualTestContext| {
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    };
+
+    let page = cx.update(|_, cx| crate::workflows_page::WorkflowsPage::new(cx));
+    let prompt = cx.update(|window, cx| {
+        onehand_ui::TextArea::new(window, cx, |b| b.default_value("Fix it".to_string()))
+    });
+    for typed in [false, true] {
+        for revise in [false, true] {
+            cx.update(|window, cx| match revise {
+                true => {
+                    let approval = onehand_core::task::Approval {
+                        task: "none".into(),
+                        at: onehand_core::workflow::ApprovalAt {
+                            run: "none".into(),
+                            visit: 1,
+                        },
+                    };
+                    crate::task::approval::open_revise(approval, window, cx)
+                }
+                false => crate::workflows_page::prompt_dialog::open(
+                    page.clone(),
+                    "Build".into(),
+                    prompt.clone(),
+                    false,
+                    window,
+                    cx,
+                ),
+            });
+            assert!(up(cx));
+            if typed {
+                cx.simulate_input("more");
+            }
+            escape(cx);
+            assert_eq!(up(cx), typed, "typed {typed}, revise {revise}");
+            escape(cx);
+            assert_eq!(up(cx), typed, "Escape on the question keeps the text");
+            while up(cx) {
+                cx.update(|window, cx| window.close_dialog(cx));
+            }
+        }
+    }
+
+    let root = dir.join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    let at = root.clone();
+    cx.update(|window, cx| shell.update(cx, |shell, cx| shell.open_root(at, window, cx)));
+    cx.run_until_parked();
+    let root = std::fs::canonicalize(root).unwrap();
+    for typed in [false, true] {
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.begin_workflow_on(&root, None, window, cx);
+                let body = shell
+                    .workflow_launcher()
+                    .expect("the launcher")
+                    .body
+                    .clone();
+                body.set_value(if typed { "more" } else { "" }, window, cx);
+            })
+        });
+        cx.run_until_parked();
+        escape(cx);
+        let open = cx.update(|_, cx| shell.read(cx).workflow_launcher().is_some());
+        assert_eq!((open, up(cx)), (typed, typed));
+    }
+    // *Discard* is the question's last word.
+    cx.simulate_keystrokes("tab tab");
+    let space = gpui::Keystroke::parse("space").unwrap();
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: space.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke: space });
+    assert!(!up(cx));
+    assert!(cx.update(|_, cx| shell.read(cx).workflow_launcher().is_none()));
+    let _ = std::fs::remove_dir_all(dir);
+}

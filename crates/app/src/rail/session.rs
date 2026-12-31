@@ -192,20 +192,19 @@ fn session_menu(
         .item(
             // Waiting for its host, the same command asks to restart the
             // host's service, and says so.
-            match (run, host_wait) {
-                // Still, so the pointer promises no press.
-                (true, _) => crate::controls::menu_still(|_, _| div().child("Restart the agent")),
-                (false, true) => crate::controls::menu_command(
+            match host_wait {
+                true => crate::controls::menu_command(
                     "Restart the host service…",
                     Box::new(crate::shell::RestartSession),
                     "Shell",
                 ),
-                (false, false) => crate::controls::menu_command(
+                false => crate::controls::menu_command(
                     "Restart the agent",
                     Box::new(crate::shell::RestartSession),
                     "Shell",
                 ),
             }
+            .refuses(run.then_some(crate::task::RUN_WORKS))
             .on_click(move |_, window, cx: &mut App| {
                 restart
                     .update(cx, |shell: &mut Shell, cx| {

@@ -337,16 +337,17 @@ fn list(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement + use<> {
             .map(|shown| format!("{shown}; type more to narrow")),
         _ => None,
     };
-    let surface = crate::chat::composer::popup_surface(cx)
+    let surface = onehand_ui::list_popup(cx)
         .mt_1()
-        .child(
+        .child(onehand_ui::popup_list(
+            &palette.scroll,
             div()
                 .id("palette-list")
                 .max_h(gpui::rems(ROW_H.0 * PALETTE_ROWS))
                 .overflow_y_scroll()
                 .track_scroll(&palette.scroll)
                 .children(rows),
-        )
+        ))
         .children(note.map(|note| {
             h_flex()
                 .h(ROW_H)

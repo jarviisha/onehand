@@ -73,20 +73,22 @@ fn edit_menu(
         let open = !field.disabled;
         let copyable = field.copyable().is_some();
         let focus = field.focus_handle_ref().clone();
-        let row = |label: &'static str, action: Rc<dyn gpui::Action>, live: bool| {
+        let row = |label: &'static str, action: Rc<dyn gpui::Action>, why: Option<&'static str>| {
             let focus = focus.clone();
             menu_item(label)
-                .still(!live)
+                .refuses(why)
                 .on_click(move |_, window, cx| {
                     window.focus(&focus, cx);
                     focus.dispatch_action(action.as_ref(), window, cx);
                 })
         };
-        menu.item(row("Cut", Rc::new(keys::Cut), open && copyable))
-            .item(row("Copy", Rc::new(keys::Copy), copyable))
-            .item(row("Paste", Rc::new(keys::Paste), open))
+        let locked = (!open).then_some("It takes no change now");
+        let nothing = (!copyable).then_some("Nothing is selected");
+        menu.item(row("Cut", Rc::new(keys::Cut), locked.or(nothing)))
+            .item(row("Copy", Rc::new(keys::Copy), nothing))
+            .item(row("Paste", Rc::new(keys::Paste), locked))
             .separator()
-            .item(row("Select All", Rc::new(keys::SelectAll), true))
+            .item(row("Select All", Rc::new(keys::SelectAll), None))
     }
 }
 

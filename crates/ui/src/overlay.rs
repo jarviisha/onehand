@@ -291,7 +291,7 @@ impl RenderOnce for Dialog {
             Rc::new(move |window, cx| {
                 let closed = closed.clone();
                 dialog::unless_written(&keeps, window, cx, move |window, cx| {
-                    layer::Layer::close_dialog(false, window, cx);
+                    layer::Layer::close_dialog(window, cx);
                     closed(&ClickEvent::default(), window, cx);
                 });
             })
@@ -575,35 +575,18 @@ pub(crate) fn dialog_title() -> gpui::Stateful<gpui::Div> {
 }
 
 /// `control`, closing the dialog it stands in when pressed, as Escape does.
-pub(crate) fn dialog_close(control: impl IntoElement) -> AnyElement {
-    DialogClose(control.into_any_element()).into_any_element()
-}
-
 #[derive(IntoElement)]
-struct DialogClose(AnyElement);
+struct DialogClose(crate::Action);
 
 impl RenderOnce for DialogClose {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let anchor = layer::Anchor::new("dialog-close-anchor", window, cx);
-        div()
-            .id("dialog-close")
-            .size_full()
-            .child(anchor.element())
-            .child(self.0)
-            .on_click(move |_, window, cx| anchor.send(&layer::Cancel, window, cx))
+        div().size_full().child(anchor.element()).child(
+            self.0
+                .on_click(move |_, window, cx| anchor.send(&layer::Cancel, window, cx)),
+        )
     }
 }
-
-/// Hearing the dialog's confirm key on a part inside it.
-pub trait OnDialogConfirm: gpui::InteractiveElement + Sized {
-    /// What the dialog's confirm key, pressed while this part holds the
-    /// keyboard, runs.
-    fn on_dialog_confirm(self, heard: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_action(move |_: &layer::Confirm, window, cx| heard(window, cx))
-    }
-}
-
-impl<E: gpui::InteractiveElement> OnDialogConfirm for E {}
 
 /// What opens over a window.
 pub trait Overlays {
@@ -688,7 +671,7 @@ impl Overlays for Window {
     }
 
     fn close_dialog(&mut self, cx: &mut App) {
-        layer::Layer::close_dialog(false, self, cx);
+        layer::Layer::close_dialog(self, cx);
     }
 
     fn has_dialog(&mut self, cx: &mut App) -> bool {

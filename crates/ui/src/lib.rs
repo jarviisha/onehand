@@ -33,6 +33,7 @@ mod layout;
 mod lead_row;
 mod lines;
 mod list_detail;
+mod list_popup;
 mod menu;
 mod motion;
 mod named_row;
@@ -100,10 +101,10 @@ pub use lines::{cut_line, meta_line, problem_line, waiting_line};
 pub use list_detail::{
     ListDetail, ListWidths, back_link, crumb_link, crumbs, fits_beside, list_detail,
 };
+pub use list_popup::{list_popup, popup_list};
 pub use menu::{
     ContextMenu, Menu, MenuBelow, MenuCx, MenuEntry, MenuRow, Popup, key_hint, menu_below,
-    menu_command, menu_entry, menu_item, menu_label, menu_refused, menu_removal, menu_row,
-    menu_still, popup, split_action,
+    menu_command, menu_entry, menu_item, menu_removal, menu_row, popup, split_action,
 };
 pub use motion::choose_reduce_motion;
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};
@@ -112,9 +113,9 @@ pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};
 pub use onehand_core::git::worktree::removal::Process;
 pub use overlay::{
-    Alert, Dialog, DialogActions, DialogBody, DialogRole, OnDialogConfirm, Overlays, Sheet,
-    TitleBar, Toast, dialog_actions, hear_key_up, init, root_view, title_bar, window_frame,
-    window_options, window_root,
+    Alert, Dialog, DialogActions, DialogBody, DialogRole, Overlays, Sheet, TitleBar, Toast,
+    dialog_actions, hear_key_up, init, root_view, title_bar, window_frame, window_options,
+    window_root,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use overlay::{add_root_window, toasts_shown};

@@ -11,9 +11,8 @@ use onehand_ui::{
     CodeBuffer, ControlSize, Icon, Layout as _, Locked as _, Named as _, Paint as _, Quiet as _,
     Refuses as _, RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice,
     choice_mark, choice_track, code_buffer_view, field, fold_toggle, glyph, labelled_toggle,
-    menu_below, menu_command, menu_item, menu_label, menu_refused, menu_row, menu_still,
-    page_search, path_link, picker, popup, row_more, search_input, segment, split_action, switch,
-    text_area, text_input, toggle, warned_picker,
+    menu_below, menu_command, menu_item, menu_row, page_search, path_link, picker, popup, row_more,
+    search_input, segment, split_action, switch, text_area, text_input, toggle, warned_picker,
 };
 use std::rc::Rc;
 
@@ -306,12 +305,12 @@ fn fields(fields: &Fields, cx: &App) -> AnyElement {
 
 fn menus(cx: &App) -> AnyElement {
     let build = |menu: onehand_ui::Menu, _: &mut Window, _: &mut onehand_ui::MenuCx| {
-        menu.item(menu_label("Sort by"))
+        menu.heading("Sort by")
             .item(menu_item("Name").checked(true))
             .item(menu_item("Last used"))
             .separator()
             .item(menu_item("Open folder").icon(glyph(Icon::Folder)))
-            .item(menu_refused("Remove…", "Not while a session runs"))
+            .item(onehand_ui::menu_removal("Remove…").refuses(Some("Not while a session runs")))
             .separator()
             .item(menu_command(
                 "Open sample",
@@ -326,7 +325,7 @@ fn menus(cx: &App) -> AnyElement {
                     .child(glyph(Icon::Star))
                     .child("Drawn by its caller")
             }))
-            .item(menu_still(|_, _| "Synced 2 minutes ago"))
+            .heading("Synced 2 minutes ago")
     };
     let trigger = action("controls-menu-trigger")
         .short()
@@ -425,7 +424,7 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         ),
         section(
             "menu_below",
-            "What opens from a control: a menu (menu_item, menu_command, menu_row, menu_still), a popup, a split action, a row's ⋯",
+            "What opens from a control: a menu (menu_item, menu_command, menu_row, menu_entry), a popup, a split action, a row's ⋯",
             menus(cx),
             cx,
         ),

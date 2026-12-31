@@ -124,7 +124,6 @@ pub fn rename_session(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
             .when(resettable, |actions| {
                 actions.third(
                     crate::controls::action("reset-title")
-                        .short()
                         .secondary()
                         .label("Use the automatic title")
                         .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {

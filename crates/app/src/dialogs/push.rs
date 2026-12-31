@@ -43,17 +43,11 @@ pub(crate) fn push(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let again = plan.is_none() && !reading;
     let keys = shell.push_focus().clone();
     let weak = cx.entity().downgrade();
-    let drafted = match &standing {
-        Some(Standing::None { body, .. }) if !busy => Some((words.clone(), body.clone())),
-        _ => None,
-    };
+    let (written, filled) = (words.clone(), shell.push_filled());
 
     Dialog::new(DialogRole::Form, cx)
-        .keeps(move |cx| {
-            let changed =
-                |(words, body): &(onehand_ui::TextArea, String)| *words.value(cx) != **body;
-            drafted.as_ref().is_some_and(changed)
-        })
+        // While it works, its button is *Stop*, which loses nothing.
+        .keeps(move |cx| !busy && written.value(cx) != filled)
         .content(move |content, window, cx: &mut App| {
             // What refuses for something to be done about it is said; that
             // nothing is left to send, its own line says.

@@ -1,4 +1,4 @@
-use super::popup::{edge_scrolled, more_slot, popup_header, popup_surface};
+use super::popup::{more_slot, popup_header};
 use super::{Composer, ComposerEvent, Overlay};
 use crate::controls::Named as _;
 use crate::controls::Quiet as _;
@@ -522,14 +522,14 @@ impl Composer {
                     }),
             );
 
-        popup_surface(cx)
+        onehand_ui::list_popup(cx)
             // The count rides in the pinned title rather than in a row of its
             // own, which scrolled away once the list was long enough to need it.
             .child(popup_header(
                 format!("Attachments · {}", self.attachments.len()).into(),
                 cx,
             ))
-            .child(edge_scrolled(&self.attachments_scroll, list))
+            .child(onehand_ui::popup_list(&self.attachments_scroll, list))
             // Under the list, where the rows it stands for would be: it only
             // exists once there are more attachments than the manager draws.
             .when(hidden > 0, |popup| {

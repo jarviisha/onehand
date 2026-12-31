@@ -10,8 +10,12 @@ fn a_menu_removal_is_drawn_in_the_danger_ink(cx: &mut gpui::TestAppContext) {
     use gpui::Styled as _;
     cx.update(crate::init);
     cx.update(|cx| {
-        let mut words = super::removal_words("Delete…".into(), cx);
-        assert_eq!(words.style().text.color, Some(crate::status_ink(cx).danger));
+        let ink = |acts, cx: &App| {
+            let mut words = super::removal_words(&"Delete…".into(), acts, cx);
+            words.style().text.color
+        };
+        assert_eq!(ink(true, cx), Some(crate::status_ink(cx).danger));
+        assert_eq!(ink(false, cx), None, "one that refuses removes nothing");
     });
 }
 
@@ -122,7 +126,7 @@ fn a_long_item_is_cut_inside_its_menu(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn every_worded_row_is_cut_inside_its_menu(cx: &mut TestAppContext) {
-    stays_inside(cx, "label", |menu| menu.item(menu_label(LONG)));
+    stays_inside(cx, "label", |menu| menu.heading(LONG));
     stays_inside(cx, "removal", |menu| menu.removal(LONG, |_, _, _| {}));
     stays_inside(cx, "command", |menu| {
         menu.item(menu_command(LONG, Box::new(gpui::NoAction), "Menu"))
@@ -149,7 +153,9 @@ fn a_long_item_is_cut_inside_a_narrow_window(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_long_refusal_is_cut_inside_its_menu(cx: &mut TestAppContext) {
     for rem in REMS {
-        let cx = drawn(cx, rem, |menu| menu.item(menu_refused(LONG, "Why")));
+        let cx = drawn(cx, rem, |menu| {
+            menu.item(menu_item(LONG).refuses(Some("Why")))
+        });
         let menu = part(cx, "menu");
         inside("a refusal", part(cx, "menu-words"), menu, rem);
     }
@@ -188,7 +194,7 @@ fn an_entrys_name_gives_way_to_its_act(cx: &mut TestAppContext) {
                         .lead(|_, _| div().child("#1024"))
                         .aside("3 minutes ago")
                         .act("Stop")
-                        .acts(),
+                        .row(),
                 )
         });
         let menu = part(cx, "menu");
@@ -245,9 +251,8 @@ fn a_rows_content_ends_clear_of_the_scrollbar(cx: &mut TestAppContext) {
     for rem in REMS {
         for scrolls in [false, true] {
             let cx = drawn(cx, rem, move |menu| {
-                let menu = menu.scrollable(scrolls).max_h(px(120.));
-                (0..20usize).fold(menu, |menu, i| {
-                    menu.item(menu_entry(("entry", i), unbroken()).act("Stop").acts())
+                (0..if scrolls { 60usize } else { 5 }).fold(menu, |menu, i| {
+                    menu.item(menu_entry(("entry", i), unbroken()).act("Stop").row())
                 })
             });
             let menu = part(cx, "menu");
@@ -275,8 +280,8 @@ fn a_rows_content_ends_clear_of_the_scrollbar(cx: &mut TestAppContext) {
         }
         // A refusal keeps the lane too.
         let cx = drawn(cx, rem, |menu| {
-            (0..20usize).fold(menu.scrollable(true).max_h(px(120.)), |menu, _| {
-                menu.item(menu_refused(unbroken(), "Why"))
+            (0..60usize).fold(menu, |menu, _| {
+                menu.item(menu_item(unbroken()).refuses(Some("Why")))
             })
         });
         let menu = part(cx, "menu");
@@ -355,7 +360,7 @@ fn an_entrys_name_is_whole_while_it_fits(cx: &mut TestAppContext) {
         bare.run_until_parked();
         let whole = f32::from(part(bare, "bare").size.width);
         let cx = drawn(cx, rem, |menu| {
-            menu.item(menu_entry("entry", NAME).aside("1 hour").act("Stop").acts())
+            menu.item(menu_entry("entry", NAME).aside("1 hour").act("Stop").row())
         });
         let name = f32::from(part(cx, "menu-words").size.width);
         assert!(

@@ -123,8 +123,8 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
     let note = onehand_ui::TextArea::new(window, cx, |b| {
         b.placeholder("What should be done differently?")
     });
-    note.focus(window, cx);
     let changed = Rc::new(Cell::new(false));
+    let field = note.clone();
     window.open_dialog(onehand_ui::DialogRole::Editor, cx, move |dialog, _, cx| {
         // Built again on every frame, so the refusal follows the typing.
         let empty = note.value(cx).trim().is_empty();
@@ -189,4 +189,7 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
                 ),
             )
     });
+    // After the dialog is up, which took the keyboard for itself and gives it
+    // back to what held it before.
+    field.focus(window, cx);
 }

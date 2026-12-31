@@ -26,6 +26,8 @@ impl Shell {
         };
         self.remember_focus(window, cx);
         let base = crate::projects::start_from(&folder, cx);
+        // What an earlier form left is not this one's.
+        self.push_filled = self.push_body.value(cx);
         let effects = self.push.open(&folder, base);
         self.push_focus.focus(window, cx);
         self.carry_push(effects, window, cx);
@@ -45,6 +47,11 @@ impl Shell {
     /// The fields of the draft: its title and its text.
     pub(crate) fn push_words(&self) -> (&onehand_ui::TextBox, &onehand_ui::TextArea) {
         (&self.push_title, &self.push_body)
+    }
+
+    /// The draft's text as it was filled.
+    pub(crate) fn push_filled(&self) -> gpui::SharedString {
+        self.push_filled.clone()
     }
 
     /// *Open a draft pull request* is ticked, or no longer.
@@ -102,6 +109,8 @@ impl Shell {
                 }),
                 Effect::Fill { title, body } => {
                     self.push_title.set_value(title, window, cx);
+                    self.push_filled = body.into();
+                    let body = self.push_filled.clone();
                     self.push_body.set_value(body, window, cx);
                     continue;
                 }
