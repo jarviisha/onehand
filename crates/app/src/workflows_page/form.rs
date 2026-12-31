@@ -8,7 +8,7 @@ use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::controls::text_input;
-use crate::settings::{about, field, lead_section, section};
+use crate::settings::{about, field, form_box};
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, Styled, Window, div};
 use onehand_core::workflow::Place;
 use onehand_ui::Icon;
@@ -69,7 +69,7 @@ pub(super) fn workflow_column(
     // A pair stands on its controls' line: one field's hint must not push its
     // input below its neighbour's.
     // First in its column in every layout: no rule above it.
-    let about_group = lead_section("About", None, cx).child(
+    let about_group = form_box(Some("About"), None, cx).child(
         div()
             .h_flex()
             .items_end()
@@ -88,7 +88,7 @@ pub(super) fn workflow_column(
                 field("Description", None, input(&draft.description), cx).into_any_element(),
             )),
     );
-    let runs_group = section(Some("How it runs"), None, cx)
+    let runs_group = form_box(Some("How it runs"), None, cx)
         .child(field(
             "Where it works",
             about(
@@ -173,15 +173,13 @@ pub(super) fn steps_column(
     // The steps decide what a run does, so they are the one group on the
     // form standing in a box, its count and *Add step* on its title row,
     // where the fields around it stand plain.
-    let steps_group = crate::page_parts::page_card(
+    let head = onehand_ui::card_title(
         "Steps",
         Some(draft.steps.len()),
         (!shipped).then(|| add_step.into_any_element()),
         cx,
-    )
-    .p_4()
-    .gap_4()
-    .child(steps);
+    );
+    let steps_group = form_box(None, None, cx).child(head).child(steps);
     steps_group.into_any_element()
 }
 

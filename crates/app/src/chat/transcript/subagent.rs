@@ -5,23 +5,15 @@
 //! pressed, the line asks the pane to show that transcript in a float beside
 //! the conversation instead.
 
-use super::metrics::TEXT_SM;
 use super::parts::{WorkingLine, working_text};
 use crate::chat::session::{ChatEvent, ChatSession};
-use gpui::{
-    App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, div,
-};
+use gpui::{App, ElementId, Entity, IntoElement, ParentElement, Styled, div};
 use onehand_core::chat::{ChatItem, Standing, SubagentItem, SubagentState};
-use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::reading_line;
 
 /// The line for one subagent: its mark, its name, what it is doing or how it
 /// ended, and its steps and time at the end.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a subagent's head that folds it, made by hand, which no shared builder draws"
-)]
 pub(super) fn subagent(
     session: &Entity<ChatSession>,
     card: &SubagentItem,
@@ -29,8 +21,6 @@ pub(super) fn subagent(
 ) -> gpui::AnyElement {
     let chat = session.read(cx).chat();
     let key = card.key();
-    let muted = cx.palette().muted_foreground;
-    let lit = cx.palette().foreground;
     // Only a subagent at work shimmers what it is doing. Waiting on the
     // person is said, not shimmered: nothing moves until they answer, and the
     // chip in the composer's row and the float say the same.
@@ -49,28 +39,12 @@ pub(super) fn subagent(
     });
     let ended = (!working).then(|| (card.state_word(standing), standing_ink(standing, cx)));
     let session = session.clone();
-    div()
-        .id(ElementId::Name(format!("subagent-{}", card.id).into()))
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .w_full()
-        .min_w_0()
-        .cursor_pointer()
-        .text_size(TEXT_SM)
-        .text_color(muted)
-        // **Ink, not a plate**, as every line in the transcript answers.
-        .hover(move |line| line.text_color(lit))
+    reading_line(ElementId::Name(format!("subagent-{}", card.id).into()))
+        // A mark of its own: nothing opens here.
+        .mark(onehand_ui::glyph(onehand_ui::Icon::CornerDownRight))
         .on_click(move |_, _, cx: &mut App| {
             session.update(cx, |_, cx| cx.emit(ChatEvent::OpenSubagent(key)));
         })
-        // In the arrow's slot, a mark of its own: nothing opens here.
-        .child(
-            div()
-                .w_3()
-                .flex_none()
-                .child(onehand_ui::glyph(onehand_ui::Icon::CornerDownRight).beside_meta()),
-        )
         .child(
             div()
                 .flex_none()

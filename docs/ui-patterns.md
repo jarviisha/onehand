@@ -442,16 +442,15 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### K-19 A box groups one thing on a page
 
 - When: a group stands on a page ([`K-02`](#k-02-on-a-page-each-group-stands-in-a-box-and-nothing-inside-it-is-boxed-again)).
-- Then: `page_card`, or `list_box` for a box that lists, edged at `radius_lg` with no fill, its
-  title row a fixed height. Boxes pair side by side while the measured column holds two
+- Then: `page_card`, `form_box` for fields, `list_box` for a list, its title row a fixed height. Boxes pair side by side while the measured column holds two
   (`pair`), and stack otherwise ([`L-12`](#l-12-a-split-or-a-stack-reads-its-container-never-the-window)).
 - Checked by: api for the box and its title row; look for where boxes stand.
 
 #### K-20 A box that opens what it shows is pressed on its body
 
 - When: a box in a grid opens the thing it shows.
-- Then: it takes the pointer, raises its edge to the muted ink on hover (no fill), rings on
-  focus and opens on Enter. Its actions stand in its foot and keep their own presses. A row
+- Then: `press_card`: its edge rises on hover (no fill), it rings on focus and opens on Enter
+  and Space. Its actions stand in its foot and keep their own presses. A row
   holds as many as the measured column fits at their least width, up to four, a short last
   row keeping the column's width.
 - Checked by: look.
@@ -463,12 +462,12 @@ For long content, a narrow container, a large zoom or an overfull list.
 - When: a list row is drawn.
 - Then: the builder of its role: `named_row` (opened from its words), `lead_row` (pressed
   whole), `fold_row` (opens what is under it), `pick_row` (picked by its list's keys),
-  `tree_row`; `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)), hovered and chosen by [`T-22`](../DESIGN.md#t-22-hover-is-a-fill-a-neutral-step-from-the-surface-under-it) and [`T-23`](../DESIGN.md#t-23-the-chosen-item-stands-on-the-selected-grey). On a region's bare surface
+  `tree_row`, `nav_row` (a page or an act); `ROW_H` ([`K-08`](#k-08-a-row-is-row_h-and-grows-for-a-second-line)), hovered and chosen by [`T-22`](../DESIGN.md#t-22-hover-is-a-fill-a-neutral-step-from-the-surface-under-it) and [`T-23`](../DESIGN.md#t-23-the-chosen-item-stands-on-the-selected-grey). On a region's bare surface
   its fills stay off the region's edges: by `tokens::ROW_GUTTER` in a dock's tree, the list's
   padding in another dock list, the inset on a list page.
 - Unless: rows in a box, by [`K-25`](#k-25-rows-in-a-box-are-parted-by-hairlines). The few
-  rows no builder fits (the rail's, a table's, the Plugins rows) are listed with their
-  reason in the guard and draw from `row_parts`.
+  rows no builder fits are listed with their reason in the guard and stand on
+  `row_parts::frame`.
 - Checked by: guard `rows_are_drawn_by_their_builders`; test
   `a_project_row_stays_inside_the_rail`; look for the fills.
 
@@ -484,7 +483,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### K-23 A row inside reading content is a line, not a list row
 
 - When: a row stands in reading content (a fold line, an activity row).
-- Then: it is as tall as its text, takes no focus, and answers the pointer by raising its ink,
+- Then: `reading_line`: as tall as its text, it answers the pointer by raising its ink,
   never a fill, which would tile the column. Its actions are the block's (one copy, one show
   more).
 - Checked by: look.
@@ -504,7 +503,7 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### K-25 Rows in a box are parted by hairlines
 
 - When: rows stand inside a box.
-- Then: `list_box` or `ruled` (`list_rows` in a settings group) parts them by hairlines;
+- Then: `list_box` or `ruled` (`list_rows` in Settings) parts them by hairlines;
   `under_title` keeps their words on the title row's edges. A table in a box: a hairline
   under every row, under a head row in meta text on the page's surface, rows square at the
   row inset.

@@ -203,11 +203,10 @@ impl RenderOnce for PickRow {
                     .child(mark)
             }));
         // No tab stop: the list holds the keyboard.
-        crate::row::keyed_row(&name, None, picked, cx)
-            .v_flex()
-            .gap_0p5()
-            .w_full()
-            .py_1p5()
+        crate::row::named_frame(&name, crate::RowKeys::Marked)
+            .chosen(picked)
+            .named(title.clone())
+            .lines()
             .child(
                 div()
                     .h_flex()
@@ -231,9 +230,7 @@ impl RenderOnce for PickRow {
                     ),
             )
             .child(meta)
-            .when_some(picks, |row, press| {
-                row.on_click(move |event, window, cx| press(event, window, cx))
-            })
+            .when_some(picks, crate::RowFrame::opens)
     }
 }
 

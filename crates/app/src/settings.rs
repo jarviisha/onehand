@@ -255,50 +255,10 @@ pub(crate) fn page_head(
 /// The scope tag for a page whose settings reach every window and workspace.
 pub(crate) const APP: &str = "App";
 
-/// A group of settings on a page: a box
-/// with an edge at `radius_lg`, its heading and its line about itself at the
-/// top inside it, then its settings. A group with no title is the page's
-/// first, and its box holds only its settings, the page's head naming them.
-pub(crate) fn section(title: Option<&'static str>, about: Option<SharedString>, cx: &App) -> Div {
-    let group = div()
-        .v_flex()
-        .gap_4()
-        .w_full()
-        .p_4()
-        .rounded(cx.palette().radius_lg)
-        .border_1()
-        .border_color(cx.palette().border);
-    match title {
-        Some(title) => group.child(group_head(title, about, cx)),
-        None => group,
-    }
-}
-
-/// The page's first group when it has a title of its own: the same box.
-pub(crate) fn lead_section(title: &'static str, about: Option<SharedString>, cx: &App) -> Div {
-    section(Some(title), about, cx)
-}
-
-/// A group's heading, and its line about itself under it.
-fn group_head(title: &'static str, about: Option<SharedString>, cx: &App) -> Div {
-    div()
-        .v_flex()
-        .gap_1()
-        .child(
-            div()
-                .text_size(crate::tokens::CHROME_TEXT)
-                .font_semibold()
-                .child(title),
-        )
-        .when_some(about, |head, about| {
-            head.child(
-                div()
-                    .text_xs()
-                    .text_color(cx.palette().muted_foreground)
-                    .child(about),
-            )
-        })
-}
+/// A group of settings on a page, its heading and its line about itself at the
+/// top inside it. A group with no title is the page's first, the page's head
+/// naming its settings.
+pub(crate) use onehand_ui::form_box;
 
 /// One setting, stacked: the UI crate's, where a feature crate's form reaches it
 /// too.
@@ -437,69 +397,33 @@ impl SettingsPage {
     }
 }
 
-/// A row of the Settings page's own list: a step under a list row, as an
-/// editor's settings index stands, since the page beside it carries the weight.
-const NAV_ROW_H: gpui::Rems = gpui::rems(1.625);
-
-/// One row in the nav column.
-///
-/// A div and not the app's button wrapper, for the reason the rail's rows are:
-/// a full-width [`onehand_ui::Action`] centres its own content and
-/// that is not style-refinable from outside, so a column of them reads as a row
-/// of banners rather than as a list. Each leads with its page's mark on the
-/// rail's own icon column, so the column reads as the same kind of list the
-/// rail beside it is.
-///
-/// A page's row in the nav: a tab stop, ringed while the keyboard holds it,
-/// which Enter or Space presses as a click does.
-fn nav_row(
+/// A page's row in the nav, chosen while its page shows.
+fn page_row(
     page: SettingsPage,
     current: SettingsPage,
     handle: &Entity<Shell>,
-    (focus, window, beside): (&FocusHandle, &Window, bool),
-    cx: &App,
-) -> Div {
-    let ring = focus.is_focused(window) && window.last_input_was_keyboard();
+    (focus, beside): (&FocusHandle, bool),
+) -> onehand_ui::NavRow {
     let handle = handle.clone();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a settings page's row in its list, made by hand, which no shared builder draws"
-    )]
-    let row = div()
-        .id(page.label())
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .w_full()
-        .h(NAV_ROW_H)
-        .px_2()
-        .rounded(cx.palette().radius)
-        .cursor_pointer()
-        .relative()
-        .track_focus(focus)
-        .text_size(crate::tokens::CHROME_TEXT);
-
-    // A list row as the rail's page rows are, in their fills and inks: the
-    // chosen fill in its own ink, the rest muted at rest, the mark in one slot
-    // down the column.
-    div().w_full().child(
-        crate::rail::page_fill(row, page == current, cx)
-            .child(onehand_ui::mark_slot(page.icon().beside_chrome()))
-            .child(page.label())
-            .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                let focus = handle.update(cx, |shell, cx| {
-                    shell.show_settings_page(page, cx);
-                    shell.settings_focus()
-                });
-                // Where the nav and the page show one at a time, the row is
-                // about to leave the frame: the keyboard goes with the page
-                // it showed. Beside the page, it stays on the nav.
-                if !beside {
-                    focus.focus(window, cx);
-                }
-            })
-            .children(ring.then(|| crate::rail::key_ring(cx))),
+    onehand_ui::nav_row(
+        page.label(),
+        page.icon(),
+        page.label(),
+        onehand_ui::RowKeys::Own(focus),
     )
+    .chosen(page == current)
+    .on_click(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        let focus = handle.update(cx, |shell, cx| {
+            shell.show_settings_page(page, cx);
+            shell.settings_focus()
+        });
+        // Where the nav and the page show one at a time, the row is about to
+        // leave the frame: the keyboard goes with the page it showed. Beside
+        // the page, it stays on the nav.
+        if !beside {
+            focus.focus(window, cx);
+        }
+    })
 }
 
 /// The width of Settings' nav column: its longest name beside its mark.
@@ -597,14 +521,7 @@ impl gpui::Render for SettingsView {
         };
         let view = cx.entity();
         let measure = onehand_ui::measure_width(self.width.clone(), view.downgrade());
-        settings(
-            &handle,
-            &view,
-            shown,
-            measure,
-            (&self.nav_focus, window),
-            cx,
-        )
+        settings(&handle, &view, shown, measure, &self.nav_focus, cx)
     }
 }
 
@@ -620,7 +537,7 @@ fn settings(
     view: &Entity<SettingsView>,
     shown: Halves,
     measure: impl IntoElement,
-    (nav_focus, window): (&[FocusHandle; SettingsPage::ALL.len()], &Window),
+    nav_focus: &[FocusHandle; SettingsPage::ALL.len()],
     cx: &App,
 ) -> AnyElement {
     let handle = handle.clone();
@@ -631,7 +548,7 @@ fn settings(
         .zip(nav_focus)
         .map(|(page, focus)| {
             let beside = matches!(shown, Halves::Both);
-            nav_row(page, current, &handle, (focus, window, beside), cx).into_any_element()
+            page_row(page, current, &handle, (focus, beside)).into_any_element()
         })
         .collect::<Vec<_>>();
     let page = || match current {

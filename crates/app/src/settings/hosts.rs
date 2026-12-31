@@ -1,7 +1,7 @@
 //! The Hosts page: the machines a person declared, what each is and has, how
 //! it stands, and which projects use it.
 
-use super::{list_row, list_rows, page_head, section};
+use super::{form_box, list_row, list_rows, page_head};
 use crate::controls::text_input;
 use crate::dialogs::{host_choices, host_menu};
 use crate::shell::Shell;
@@ -320,14 +320,13 @@ fn add_section(handle: &Entity<Shell>, declared: &[HostSpec], cx: &App) -> AnyEl
     let (choices, more) = host_choices(fresh, Vec::new(), &[]);
     let refusal = add_refusal(&draft.name.value(cx), declared);
     let (pick, add) = (handle.clone(), handle.clone());
-    section(
+    form_box(
         Some("Add a host"),
         Some(SharedString::from(
             "An alias from your SSH config, or user@machine",
         )),
         cx,
     )
-    .gap_2()
     .child(
         div()
             .h_flex()
@@ -383,8 +382,7 @@ pub(super) fn hosts_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             host_row(handle, idx, spec, *is_declared, users, cx)
         })
         .collect::<Vec<_>>();
-    let list = section(None, None, cx)
-        .gap_3()
+    let list = form_box(None, None, cx)
         .when(!rows.is_empty(), |list| list.child(list_rows(rows, cx)))
         .children(onehand_ui::cut_line(&onehand_ui::Cut::more(more), cx))
         .when(all.is_empty(), |list| {

@@ -1,4 +1,4 @@
-use super::metrics::{DETAIL_OPEN_H, HAIR_GAP, LINE_H, PART_GAP, STACK_GAP, THUMB_H, THUMB_W};
+use super::metrics::{DETAIL_OPEN_H, LINE_H, PART_GAP, STACK_GAP};
 use super::parts::Object;
 use super::parts::RowMark;
 use super::strip::activity_identity;
@@ -10,7 +10,6 @@ use onehand_core::chat::activity;
 /// Every named step, at the app's own rem size.
 fn steps() -> Vec<(&'static str, f32)> {
     vec![
-        ("HAIR_GAP", HAIR_GAP.0),
         ("TIGHT_GAP", TIGHT_GAP.0),
         ("STACK_GAP", STACK_GAP.0),
         ("PART_GAP", PART_GAP.0),
@@ -20,8 +19,8 @@ fn steps() -> Vec<(&'static str, f32)> {
         ("TEXT_SM", TEXT_SM.0),
         ("CONTROL_H", CONTROL_H.0),
         ("LINE_H", LINE_H.0),
-        ("THUMB_W", THUMB_W.0),
-        ("THUMB_H", THUMB_H.0),
+        ("THUMB_W", onehand_ui::THUMB_W.0),
+        ("THUMB_H", onehand_ui::THUMB_H.0),
         ("DETAIL_OPEN_H", DETAIL_OPEN_H.0),
     ]
 }
@@ -58,7 +57,6 @@ fn every_step_is_on_the_scale() {
 #[test]
 fn the_gaps_nest_and_so_do_the_corners() {
     let ladder = [
-        ("HAIR_GAP", HAIR_GAP.0),
         ("TIGHT_GAP", TIGHT_GAP.0),
         ("STACK_GAP", STACK_GAP.0),
         ("PART_GAP", PART_GAP.0),

@@ -14,8 +14,8 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
+use onehand_ui::RowKeys;
 use onehand_ui::Short as _;
-use onehand_ui::row_parts::surface as row_surface;
 use onehand_ui::{action, meta_ink, status_ink};
 
 /// How many labels a row draws before it counts the rest.
@@ -174,10 +174,6 @@ pub(super) fn issue_row(
     };
     let chosen = place.choice.as_ref().map(|(chosen, _)| *chosen);
     let changed = issue.changed();
-    let age_ink = match place.picked {
-        true => onehand_ui::chosen_ink(cx),
-        false => meta_ink(cx),
-    };
     let updated = div()
         .id(("issues-page-updated", i))
         .flex_none()
@@ -189,7 +185,7 @@ pub(super) fn issue_row(
         // is is read down the column as the titles are.
         .font_medium()
         .text_xs()
-        .text_color(age_ink)
+        .when(!place.picked, |age| age.text_color(meta_ink(cx)))
         .tooltip(onehand_ui::tip(move |window, cx| {
             onehand_ui::Tip::new(moment(changed)).build(window, cx)
         }))
@@ -283,9 +279,9 @@ pub(super) fn issue_row(
         .when(place.columns, |line| line.child(labels).child(project))
         .child(updated);
 
-    row_surface(place.picked, cx)
-        .id(("issues-page-row", i))
-        .v_flex()
+    onehand_ui::row_parts::frame(("issues-page-row", i), RowKeys::Marked)
+        .chosen(place.picked)
+        .table_line()
         .when(row.outside, |column| {
             column.child(
                 div()

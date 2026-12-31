@@ -7,7 +7,7 @@
 //! the recorded worktrees are drawn as they are recorded, with a line saying
 //! so, never an empty group.
 
-use super::section;
+use super::form_box;
 use crate::controls::Refuses as _;
 use crate::controls::Short as _;
 use crate::projects::{WORKTREES_SHOWN, worktrees_cut};
@@ -164,7 +164,7 @@ pub(super) fn worktrees_section(
     let is_repo = root.runs_here() && shell.workspace_window().git_of(root).is_some();
     let (split, at) = (handle.clone(), root.path.clone());
     Some(
-        section(Some("Worktrees"), None, cx)
+        form_box(Some("Worktrees"), None, cx)
             .children(note.map(|note| onehand_ui::meta_line(note, cx)))
             .children((!rows.is_empty()).then(|| list_rows(rows, cx)))
             .children(onehand_ui::cut_line(&more, cx))

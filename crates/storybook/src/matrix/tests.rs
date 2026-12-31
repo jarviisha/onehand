@@ -211,7 +211,7 @@ fn the_bar_stays_while_the_grid_scrolls(cx: &mut TestAppContext) {
 /// the key and the part's name for a row: the marks the builders give their
 /// pieces, and the storybook's own on a tree row's name and an issue's tabs,
 /// whose builders give none.
-const MARKS: [&str; 12] = [
+const MARKS: [&str; 14] = [
     "",
     "-title",
     "-line-0",
@@ -221,6 +221,8 @@ const MARKS: [&str; 12] = [
     "-part-0",
     "-detail",
     "-name",
+    "-label",
+    "-count-0",
     "-tab-0",
     "-tab-1",
     "-tab-2",

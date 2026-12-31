@@ -12,7 +12,7 @@ use crate::controls::Short as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement, Rems, SharedString, StatefulInteractiveElement as _, Styled, Window, div, rems,
+    ParentElement, Rems, SharedString, Styled, Window, div, rems,
 };
 use onehand_core::workflow::{self as core, StepKind};
 use onehand_ui::Icon;
@@ -136,10 +136,6 @@ pub(super) fn head(
 /// One workflow's card, the `i`th the page shows: pressed on its body it
 /// opens the workflow; its foot holds *Run…* and its ⋯. It never takes a
 /// fill: hover raises its edge, and the keyboard's focus rings it.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a workflow card that opens, made by hand, which no shared builder draws"
-)]
 fn card(
     handle: &Entity<WorkflowsPage>,
     i: usize,
@@ -148,7 +144,6 @@ fn card(
     choices: &[(PathBuf, SharedString)],
     cx: &App,
 ) -> AnyElement {
-    let (ring, raised) = (cx.palette().ring, cx.palette().muted_foreground);
     let muted = cx.palette().muted_foreground;
     let key = pick::pick_of(entry);
     let acts = pick::card_acts(entry);
@@ -249,18 +244,11 @@ fn card(
                     .when(acts.delete, |foot| foot.child(actions_slot(more))),
             ),
     };
-    onehand_ui::card_box(cx)
-        .id(("workflow-card", i))
-        .flex_1()
-        .min_h_full()
-        .when_some(focus, |card, focus| card.track_focus(focus))
-        .focus_visible(|card| card.border_color(ring))
+    onehand_ui::press_card(("workflow-card", i), focus)
         .when_some(key, |card, key| {
-            card.cursor_pointer()
-                .hover(|card| card.border_color(raised))
-                .on_click(click(handle, move |page, window, cx| {
-                    page.pick(key.clone(), window, cx)
-                }))
+            card.on_click(click(handle, move |page, window, cx| {
+                page.pick(key.clone(), window, cx)
+            }))
         })
         .child(body)
         .into_any_element()

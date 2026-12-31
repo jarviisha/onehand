@@ -6,7 +6,7 @@ use super::SchedulesPage;
 use super::draft::{DAYS, ScheduleDraft, WhenKind};
 use super::form::edit;
 use crate::controls::text_input;
-use crate::settings::{about, field, section};
+use crate::settings::{about, field, form_box};
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
 };
@@ -185,7 +185,7 @@ pub(super) fn when_section(
         cx,
     );
 
-    section(Some("When"), None, cx)
+    form_box(Some("When"), None, cx)
         .child(kinds)
         .child(fields)
         .child(said)

@@ -107,7 +107,7 @@ pub fn meta_ink(cx: &App) -> Hsla {
 ///
 /// `pub` for the reason [`status_hue`] is: the app's contrast test asserts this
 /// derivation from a resolved ramp.
-pub fn middle_ink(full: Hsla, meta: Hsla) -> Hsla {
+pub(crate) fn middle_ink(full: Hsla, meta: Hsla) -> Hsla {
     full.mix_oklab(meta, 0.5)
 }
 
@@ -125,13 +125,13 @@ pub fn faint_rule(cx: &App) -> Hsla {
 /// step so a hovered row beside it is told from it by its fill as well as by
 /// the chosen row's weight. Solid, as a row's fade and the controls laid over
 /// a row are painted in its fill and have to cover what is under them.
-pub fn chosen_fill(cx: &App) -> Hsla {
+pub(crate) fn chosen_fill(cx: &App) -> Hsla {
     cx.palette().selected
 }
 
 /// The ink of the chosen item's name, on [`chosen_fill`]: the content ink. A quieter ink beside it is [`middle_ink`]
 /// under this one.
-pub fn chosen_ink(cx: &App) -> Hsla {
+pub(crate) fn chosen_ink(cx: &App) -> Hsla {
     cx.palette().foreground
 }
 

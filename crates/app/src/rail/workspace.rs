@@ -1,17 +1,11 @@
-use super::row::{MAX_LABEL, ellipsize, keeps_press, menu_button, on_hover, row_control};
+use super::row::{MAX_LABEL, ellipsize, menu_button, row_control};
 use crate::shell::Shell;
 use crate::state::WorkspaceWindow;
-use crate::tokens::ROW_H;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{
-    App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
-};
+use gpui::{App, ClickEvent, Context, FocusHandle, IntoElement, SharedString, WeakEntity, Window};
 use onehand_ui::ContextMenu as _;
 use onehand_ui::Icon;
-use onehand_ui::Layout;
-use onehand_ui::Paint;
-use onehand_ui::mark_slot;
+use onehand_ui::Refuses as _;
 use std::path::PathBuf;
 
 /// The parent path of a workspace folder, shortened from the *front*.
@@ -119,16 +113,11 @@ pub(super) fn new_session_hint(root: Option<&str>, agent: Option<&str>) -> Share
 /// stop: Enter on it starts the session as a press does, the window turning
 /// Enter on a focused row into its click. With
 /// no project only *Add project…* helps: the row refuses, and its hint says so.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a rail row made by hand, which no shared builder draws"
-)]
 pub(super) fn new_session_row(
     shell: &Shell,
     window_state: &WorkspaceWindow,
     target: Option<usize>,
     focus: &FocusHandle,
-    window: &Window,
     cx: &mut Context<Shell>,
 ) -> impl IntoElement + use<> {
     let agents: Vec<SharedString> = shell
@@ -173,65 +162,36 @@ pub(super) fn new_session_row(
         cx.entity().downgrade(),
     ));
     let (caret_build, context_build) = (build.clone(), build);
-    let group = SharedString::from("new-session");
-    let ring = (focus.is_focused(window) && window.last_input_was_keyboard())
-        .then(|| super::row::key_ring(cx));
-    let hover = super::row::hover_fill(cx);
     let key = crate::keymap::first_key(crate::keymap::NEW_SESSION, cx);
-    div()
-        .id("new-session")
-        .group(group.clone())
-        .track_focus(focus)
-        .relative()
-        .h_flex()
-        .items_center()
-        .h(ROW_H)
-        .px_2()
-        .gap_2()
-        .rounded(cx.palette().radius)
-        .text_color(cx.palette().foreground)
-        .font_semibold()
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::Tip::new(hint.clone())
-                .action(&crate::shell::NewSession, None)
-                .build(window, cx)
-        }))
-        .when_some(target, |row, root| {
-            row.cursor_pointer()
-                .hover(move |row| row.bg(hover))
-                .on_click(
-                    cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| {
-                        shell.new_session_beside(root, window, cx);
-                    }),
-                )
-        })
-        .child(mark_slot(onehand_ui::glyph(Icon::Plus).beside_chrome()))
-        .child(div().flex_1().min_w_0().truncate().child("New session"))
-        .children(key.map(|key| {
-            div()
-                .flex_none()
-                .font_normal()
-                .text_xs()
-                .text_color(cx.palette().muted_foreground)
-                .child(onehand_ui::key_cap(key).bare())
-        }))
-        .child(
-            on_hover(
-                &group,
-                false,
-                keeps_press(
-                    "new-session-target-name",
-                    menu_button(
-                        row_control("new-session-target", Icon::ChevronDown, cx),
-                        "Start a session in another project, or with another agent",
-                        move |menu, window, cx| caret_build(menu, window, cx),
-                    ),
-                ),
-            )
-            .focus(focus),
-        )
-        .children(ring)
-        .context_menu(move |menu, window, cx| context_build(menu, window, cx))
+    let refused = target.is_none().then(|| hint.clone());
+    onehand_ui::nav_row(
+        "new-session",
+        Icon::Plus,
+        "New session",
+        onehand_ui::RowKeys::Own(focus),
+    )
+    .on_window()
+    .leads()
+    .tooltip(onehand_ui::tip(move |window, cx| {
+        onehand_ui::Tip::new(hint.clone())
+            .action(&crate::shell::NewSession, None)
+            .build(window, cx)
+    }))
+    .on_click(
+        cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| {
+            if let Some(root) = target {
+                shell.new_session_beside(root, window, cx);
+            }
+        }),
+    )
+    .refuses(refused)
+    .shortcut(key.map(|key| onehand_ui::key_cap(key).bare()))
+    .more(menu_button(
+        row_control("new-session-target", Icon::ChevronDown, cx),
+        "Start a session in another project, or with another agent",
+        move |menu, window, cx| caret_build(menu, window, cx),
+    ))
+    .context_menu(move |menu, window, cx| context_build(menu, window, cx))
 }
 
 /// Where a new session can go: which project, or which worktree of the

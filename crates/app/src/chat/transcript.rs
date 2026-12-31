@@ -131,7 +131,6 @@ pub(in crate::chat) use strip::turn_summary;
 pub use strip::{Held, activity_group, block, cluster, section_group};
 use tool::tool;
 use user::user;
-pub(in crate::chat) use user::{opens, plate};
 
 /// Render one transcript item.
 ///
@@ -327,39 +326,43 @@ fn notice(
         true => (cx.palette().muted_foreground, cx.palette().muted_foreground),
         false => (crate::theme::status_ink(cx).danger, cx.palette().foreground),
     };
-    parts::floating_card(false, cx)
-        .h_flex()
-        .items_start()
-        .gap_2()
-        .px_3()
-        .py_2()
-        .text_size(TEXT_SM)
+    onehand_ui::record_box(cx)
         .child(
-            // Held to the first line's height, so words that wrap keep the
-            // mark beside their start.
             div()
-                .h(metrics::LINE_SM)
-                .flex_none()
                 .h_flex()
-                .items_center()
-                .text_color(tone)
-                .child(onehand_ui::glyph(Icon::TriangleAlert).beside_meta()),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .v_flex()
-                .gap_1()
-                .when(failed, |column| {
-                    column.child(div().text_color(tone).font_semibold().child("Turn failed"))
-                })
-                // In a box that may shrink: bare text in a flex row measures
-                // its whole line as its least width, so an adapter's long
-                // error ran out past the column.
-                .child(div().min_w_0().text_color(words).child(text.to_string()))
-                .children(restart.map(|key| restart_line(key).text_color(words)))
-                .children(detail),
+                .items_start()
+                .gap_2()
+                .px_3()
+                .py_2()
+                .text_size(TEXT_SM)
+                .child(
+                    // Held to the first line's height, so words that wrap keep the
+                    // mark beside their start.
+                    div()
+                        .h(metrics::LINE_SM)
+                        .flex_none()
+                        .h_flex()
+                        .items_center()
+                        .text_color(tone)
+                        .child(onehand_ui::glyph(Icon::TriangleAlert).beside_meta()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .v_flex()
+                        .gap_1()
+                        .when(failed, |column| {
+                            column
+                                .child(div().text_color(tone).font_semibold().child("Turn failed"))
+                        })
+                        // In a box that may shrink: bare text in a flex row measures
+                        // its whole line as its least width, so an adapter's long
+                        // error ran out past the column.
+                        .child(div().min_w_0().text_color(words).child(text.to_string()))
+                        .children(restart.map(|key| restart_line(key).text_color(words)))
+                        .children(detail),
+                ),
         )
         .into_any_element()
 }
@@ -393,31 +396,34 @@ fn cut_short(
                 session.update(cx, |session, cx| session.continue_after_limit(cx));
             })
     });
-    parts::floating_card(false, cx)
-        .h_flex()
-        .items_start()
-        .gap_2()
-        .px_3()
-        .py_2()
-        .text_size(TEXT_SM)
+    onehand_ui::record_box(cx)
         .child(
             div()
-                .h(metrics::LINE_SM)
-                .flex_none()
                 .h_flex()
-                .items_center()
-                .text_color(cx.palette().muted_foreground)
-                .child(onehand_ui::glyph(Icon::Info).beside_meta()),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .v_flex()
-                .gap_1()
-                .child(div().text_color(head).font_semibold().child(cut.title()))
-                .child(div().min_w_0().text_color(words).child(text.to_string()))
-                .children(button.map(|button| div().h_flex().pt_1().child(button))),
+                .items_start()
+                .gap_2()
+                .px_3()
+                .py_2()
+                .text_size(TEXT_SM)
+                .child(
+                    div()
+                        .h(metrics::LINE_SM)
+                        .flex_none()
+                        .h_flex()
+                        .items_center()
+                        .text_color(cx.palette().muted_foreground)
+                        .child(onehand_ui::glyph(Icon::Info).beside_meta()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .v_flex()
+                        .gap_1()
+                        .child(div().text_color(head).font_semibold().child(cut.title()))
+                        .child(div().min_w_0().text_color(words).child(text.to_string()))
+                        .children(button.map(|button| div().h_flex().pt_1().child(button))),
+                ),
         )
         .into_any_element()
 }

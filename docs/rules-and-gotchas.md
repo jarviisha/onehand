@@ -31,7 +31,7 @@ when changing the area:
 | Rule | Still needs review |
 | --- | --- |
 | A shared part stays closed to a style | `Styled` written by a macro; a closed type handing out its `Div`; a button's children; a box that scales, fades or clips a part; `crates/ui` itself |
-| A button is not restyled on an event | A button held in a variable or from a helper; a `div` drawn like one |
+| A button, a row or a box is not restyled on an event | One held in a variable or from a helper; a `div` drawn like one |
 | A space is on the scale | A space reaching the call through a variable, a field or a function, or as a sum of steps |
 | Exhaustive handling of our events | Partial `if let`, wildcard match arms, aliases and other enum declarations |
 | Code does not cite documents | Block comments, runtime strings and citations outside those patterns |
@@ -43,7 +43,7 @@ when changing the area:
 | An atomic write is written in one place | A rename spelled another way, or reached through another API |
 | A scrolling box is not a flex column | A flex set through a helper, a variable or `.map`, or on a line that also opens a nested element |
 | A colour is made in the palette (lint) | `transparent_black` and `transparent_white` are free, since they draw nothing; a colour made by a gpui helper the list does not name |
-| The pointer comes from the shared builders (lint) | Where no statement holds the call (it stands in the function's returned chain or in a closure inside it), the `expect` is on the whole function: `add_project`, `new_session_row`, `schedule_row`, `about_section`, `outside_section`, `telegram_section`, `fold_line`, `opens`, `subagent`, `activity_row`, `card` and `installed_row` |
+| A row or a box is drawn by the UI crate | A style reached through a variable or a helper; a box of a hairline and the small corner; what is drawn inside one; another grey on a hover, a ring by hand, a second box in a listed file; `crates/ui` itself |
 | The toolkit stays out (lock and source guard) | A fork re-published under another crate name; a toolkit file copied in without its name |
 | A colour is written in the palette alone | A three-digit hex; a hex code inside a longer string; a colour built from numbers some other way. A pattern or a rest on `Hsla {` (`Hsla { h, .. }`, `..ink`) is flagged and takes a rewrite |
 | A size is written once, in a constant | A call written over several lines, a helper of another name (`*_px(`), a size computed from numbers, a bare `f32`, the spacing and type steps; a `=` inside a const's type (`Foo<Item = Rems>`) is taken for the start of its value, and a `;` inside a string over several lines ends the const early |
@@ -52,7 +52,7 @@ when changing the area:
 | Words on screen take no dash | A string continued from the line before; core's words, which reach the screen through the app; a dash written as an escape; the quotes read wrong after a `'"'` character or a raw string ending in a backslash on the same line |
 | A cap's words are made in one place | A cap phrased another way (*N more* alone); a string built from parts |
 | A line standing for content is the UI crate's | A copy under another name |
-| A row is drawn by its builder | A row put together from `div`s without the parts |
+| A row is drawn by its builder | A row put together from `div`s with no pointer or hover of its own |
 | An app module is private, a library warns on `unreachable_pub` | A `pub` item reached through a `pub use` re-export |
 | Words the glossary avoids stay off screen | The glossary's common words (task, job, chat, status), left to review; core's words that reach the screen through the app |
 | A drive reads no clock and touches no disk | Files not named `drive.rs`; a clock or a file reached through a helper; `host/route/drive.rs`, listed with its reason |

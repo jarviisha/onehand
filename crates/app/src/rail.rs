@@ -41,7 +41,6 @@ mod search;
 mod session;
 mod workspace;
 pub(crate) use model::needs_attention;
-pub(crate) use row::{key_ring, page_fill};
 pub(crate) use search::workspace_control;
 pub(crate) use session::{session_label, status_icon, word_ink};
 pub(crate) use workspace::ellipsize_front;
@@ -89,6 +88,9 @@ pub(crate) struct RailState {
     /// The page rows' focus, Tasks to Schedules: a tab stop each, Enter
     /// or Space opening its page.
     page_focus: [FocusHandle; pages::PAGES],
+    /// The two *Add project* rows' focus, the folder here and the one on a
+    /// host: a tab stop each, after the list.
+    add_focus: [FocusHandle; 2],
     /// Says every session's age again while the rail shows.
     _tick: Task<()>,
 }
@@ -117,6 +119,7 @@ impl RailState {
             focus: cx.focus_handle().tab_stop(true),
             new_focus: cx.focus_handle().tab_stop(true),
             page_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
+            add_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             _tick,
         }
     }
@@ -136,14 +139,14 @@ impl RailState {
         self.uncapped.clear();
     }
 
-    /// Whether the caret is in the rail: its list, *New session* or a page's
-    /// row.
+    /// Whether the caret is in the rail: its list, *New session*, a page's
+    /// row or a way to add a project.
     /// Whoever takes the rail off screen has to move it first, or the window
     /// is left pointing at an element no frame draws and no shortcut reaches.
     pub(crate) fn holds_focus(&self, window: &Window, cx: &App) -> bool {
         self.focus.contains_focused(window, cx)
             || self.new_focus.contains_focused(window, cx)
-            || self.page_focus.iter().any(|f| f.is_focused(window))
+            || (self.page_focus.iter().chain(&self.add_focus)).any(|f| f.is_focused(window))
     }
 }
 
@@ -304,8 +307,8 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                 cx,
             ),
             Row::NoMatch => note("No sessions match", false, cx),
-            Row::AddProject => add_project(false, cx),
-            Row::AddHostProject => add_project(true, cx),
+            Row::AddProject => add_project(false, &state.add_focus[0], cx),
+            Row::AddHostProject => add_project(true, &state.add_focus[1], cx),
         });
     }
 
@@ -328,11 +331,10 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                     window_state,
                     target,
                     &state.new_focus,
-                    window,
                     cx,
                 )),
         )
-        .child(pages::pages(shell, &state.page_focus, window, cx))
+        .child(pages::pages(shell, &state.page_focus, cx))
         .child(search::sessions_header(state, list.waiting, cx))
         .child(
             div()
@@ -340,20 +342,34 @@ pub fn rail(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> impl Int
                 .track_focus(&state.focus)
                 .key_context("Rail")
                 .on_action(cx.listener(|shell: &mut Shell, _: &RailOpen, window, cx| {
-                    shell.rail_open_cursor(window, cx);
+                    match shell.rail_on_add(window) {
+                        // Enter there presses that row.
+                        true => cx.propagate(),
+                        false => shell.rail_open_cursor(window, cx),
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailUp, _, cx| {
-                    shell.rail_move(false, cx);
+                .on_action(cx.listener(|shell: &mut Shell, _: &RailUp, window, cx| {
+                    if !shell.rail_on_add(window) {
+                        shell.rail_move(false, cx);
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailDown, _, cx| {
-                    shell.rail_move(true, cx);
+                .on_action(cx.listener(|shell: &mut Shell, _: &RailDown, window, cx| {
+                    if !shell.rail_on_add(window) {
+                        shell.rail_move(true, cx);
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailFold, _, cx| {
-                    shell.rail_fold_cursor(true, cx);
+                .on_action(cx.listener(|shell: &mut Shell, _: &RailFold, window, cx| {
+                    if !shell.rail_on_add(window) {
+                        shell.rail_fold_cursor(true, cx);
+                    }
                 }))
-                .on_action(cx.listener(|shell: &mut Shell, _: &RailUnfold, _, cx| {
-                    shell.rail_fold_cursor(false, cx);
-                }))
+                .on_action(
+                    cx.listener(|shell: &mut Shell, _: &RailUnfold, window, cx| {
+                        if !shell.rail_on_add(window) {
+                            shell.rail_fold_cursor(false, cx);
+                        }
+                    }),
+                )
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
@@ -411,12 +427,7 @@ fn more(group: Option<PathBuf>, hidden: usize, cx: &mut Context<Shell>) -> AnyEl
 
 /// The list's last two rows: the way to grow it, with a folder here or, with
 /// `on_host`, with one on a host. Set apart from the list above by the first.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the rail's add-a-project row, made by hand, which no shared builder draws"
-)]
-fn add_project(on_host: bool, cx: &mut Context<Shell>) -> AnyElement {
-    let hover = row::hover_fill(cx);
+fn add_project(on_host: bool, focus: &FocusHandle, cx: &mut Context<Shell>) -> AnyElement {
     let (id, label, tip) = match on_host {
         false => (
             "rail-add-project",
@@ -429,18 +440,9 @@ fn add_project(on_host: bool, cx: &mut Context<Shell>) -> AnyElement {
             "Add a project whose folder is on a host",
         ),
     };
-    div()
-        .id(id)
-        .h_flex()
-        .items_center()
-        .h(ROW_H)
-        .when(!on_host, |row| row.mt_3())
-        .px_2()
-        .gap_2()
-        .rounded(cx.palette().radius)
-        .cursor_pointer()
-        .hover(move |d| d.bg(hover))
-        .text_color(cx.palette().muted_foreground)
+    let row = onehand_ui::nav_row(id, Icon::Plus, label, onehand_ui::RowKeys::Own(focus))
+        .on_window()
+        .quiet()
         .tooltip(onehand_ui::tip(move |window, cx| {
             onehand_ui::Tip::new(tip).build(window, cx)
         }))
@@ -449,9 +451,10 @@ fn add_project(on_host: bool, cx: &mut Context<Shell>) -> AnyElement {
                 false => shell.add_root(cx),
                 true => shell.begin_host_project(window, cx),
             }),
-        )
-        .child(mark_slot(onehand_ui::glyph(Icon::Plus).beside_chrome()))
-        .child(label)
+        );
+    div()
+        .when(!on_host, |held| held.mt_3())
+        .child(row)
         .into_any_element()
 }
 
@@ -570,6 +573,12 @@ impl Shell {
                 | Row::AddHostProject => None,
             })
             .collect()
+    }
+
+    /// Whether the keyboard is on a way to add a project, where the list's
+    /// cursor is not drawn, so no key moves or folds it.
+    fn rail_on_add(&self, window: &Window) -> bool {
+        (self.rail_state().add_focus.iter()).any(|focus| focus.is_focused(window))
     }
 
     fn rail_open_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {

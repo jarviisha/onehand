@@ -24,7 +24,7 @@ pub fn page_card(
     count: Option<usize>,
     control: Option<AnyElement>,
     cx: &App,
-) -> Div {
+) -> crate::Boxed {
     crate::card_box(cx).child(card_title(title, count, control, cx))
 }
 
@@ -121,12 +121,10 @@ pub fn ruled(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
 }
 
 /// What lists under a title, on the title's own text axis: drawn out each
-/// side by a row's inset and the border it keeps clear for its focus ring, so
-/// the rows' words start where the title does and their fills stand off it.
-/// What clips its children goes inside it.
+/// side by a row's inset, so the rows' words start where the title does and
+/// their fills stand off it. What clips its children goes inside it.
 pub fn under_title(rows: impl IntoElement) -> Div {
-    let layer = || div().v_flex().min_h_0();
-    layer().mx_neg_2().child(layer().mx_neg_px().child(rows))
+    div().v_flex().min_h_0().mx_neg_2().child(rows)
 }
 
 /// A box on a page listing things, titled `title`. Its parts mark
@@ -248,17 +246,14 @@ impl RenderOnce for ListBox {
         // are drawn out to the title's; on the page itself, where their fills
         // hold the column's edge, the title and lines go in to theirs.
         let on_axis = |part: Div| match unboxed {
-            true => part
-                .px_2()
-                .border_x_1()
-                .border_color(gpui::transparent_black()),
+            true => part.px_2(),
             false => part,
         };
         let frame = |title: SharedString, control| {
             let title = on_axis(card_title(title, count, control, cx));
             match unboxed {
                 true => div().v_flex().gap_2().min_w_0(),
-                false => crate::card_box(cx),
+                false => crate::card_box(cx).into_element(),
             }
             .child(title)
         };

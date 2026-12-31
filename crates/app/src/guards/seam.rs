@@ -119,7 +119,19 @@ fn no_source_names_the_toolkit() {
 const ROW_BUILDERS: &[(&str, &str)] = &[
     (
         "crates/app/src/rail/row.rs",
-        "the rail's kit: its rows drag, fade where they are cut and stand chosen",
+        "the rail's kit: the slot its rows' controls stand in",
+    ),
+    (
+        "crates/app/src/rail/project.rs",
+        "a project's row: its fold, its facts and its actions laid over them, dragged",
+    ),
+    (
+        "crates/app/src/rail/session.rs",
+        "a session's two lines, faded where they are cut, its actions over the second, dragged",
+    ),
+    (
+        "crates/app/src/workflows_page/step.rs",
+        "a step's line on its timeline, its facts and its problem in it",
     ),
     (
         "crates/claude-plugins/src/view/rows.rs",
@@ -145,9 +157,9 @@ fn draws_from_parts(text: &str) -> bool {
 
 #[test]
 fn a_row_drawn_from_its_parts_is_seen_under_an_alias() {
-    assert!(draws_from_parts("use onehand_ui::row_parts::surface as s;"));
+    assert!(draws_from_parts("use onehand_ui::row_parts::frame as s;"));
     assert!(draws_from_parts(
-        "use onehand_ui::row_parts as p;\np::surface(id)"
+        "use onehand_ui::row_parts as p;\np::frame(id)"
     ));
     assert!(draws_from_parts("use onehand_ui::{lead_row, row_parts};"));
     assert!(draws_from_parts(

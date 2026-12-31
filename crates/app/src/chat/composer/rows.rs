@@ -2,7 +2,7 @@ use super::presentation::Row;
 use gpui::{App, ParentElement, Rems, SharedString, Styled, div, rems};
 use onehand_ui::Layout;
 use onehand_ui::Paint;
-use onehand_ui::{PickerRow, mark_slot, middle_ink, picker_row};
+use onehand_ui::{PickerRow, mark_slot, picker_row};
 
 /// The leading column every popup row's name stands in.
 ///
@@ -231,10 +231,7 @@ pub(super) fn choice_row(id: usize, row: Row, highlighted: bool, cx: &App) -> Pi
 /// name there too.
 fn detail_ink(highlighted: bool, cx: &App) -> gpui::Hsla {
     match highlighted {
-        true => middle_ink(
-            cx.palette().selected_foreground,
-            cx.palette().muted_foreground,
-        ),
+        true => onehand_ui::row_muted(highlighted, cx),
         false => crate::theme::meta_ink(cx),
     }
 }

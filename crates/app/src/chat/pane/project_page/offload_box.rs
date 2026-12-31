@@ -9,7 +9,7 @@ use crate::controls::{Refuses as _, Short as _};
 use crate::offload::{BranchState, Moving, Offload};
 use crate::page_parts::page_card;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, Context, Div, IntoElement as _, ParentElement as _, Styled as _, div};
+use gpui::{App, Context, IntoElement as _, ParentElement as _, Styled as _, div};
 use onehand_core::host::offload::Changes;
 use onehand_core::host::wire::Holder;
 use onehand_core::workspace::HostName;
@@ -82,7 +82,7 @@ struct BranchBox {
 
 /// The box *On <host>* for a project offloaded on `branch`: no key, so
 /// only what its branch has to merge and the way to send this folder up.
-fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
+fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> onehand_ui::Boxed {
     let BranchBox {
         host,
         branch,
@@ -133,7 +133,7 @@ fn branch_box(path: &Path, on: BranchBox, cx: &mut Context<ChatPane>) -> Div {
 
 /// The box *On <host>*, for the offloaded project at `path`, and the box
 /// *Bringing the code back stopped* under it while that stands.
-pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div> {
+pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<gpui::AnyElement> {
     // Asked on every path, so a reading line that showed is known to have
     // ended when the box goes or shows a branch instead.
     let key = gpui::SharedString::from(format!(
@@ -153,7 +153,7 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
             moving: o.moving,
             failed: o.failed.clone(),
         };
-        return Some(branch_box(path, on, cx));
+        return Some(branch_box(path, on, cx).into_any_element());
     }
     let muted = cx.palette().muted_foreground;
     let line = |text: String, cx: &App| {
@@ -247,7 +247,8 @@ pub(super) fn offload_box(path: &Path, cx: &mut Context<ChatPane>) -> Option<Div
                     .into_any_element(),
             )
     });
-    Some(div().v_flex().gap_4().child(on).children(stopped_box))
+    let boxes = div().v_flex().gap_4().child(on).children(stopped_box);
+    Some(boxes.into_any_element())
 }
 
 #[cfg(test)]

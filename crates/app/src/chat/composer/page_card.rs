@@ -13,7 +13,6 @@ use gpui::{
 use onehand_core::attachment::AttachmentSource;
 use onehand_ui::Layout;
 use onehand_ui::Locked as _;
-use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
 
 impl Composer {
@@ -76,126 +75,104 @@ impl Composer {
         // Above the `+`, as the card's pickers beside it open, and its
         // tooltip below it, so neither stands over the other.
         .anchor(gpui::Anchor::BottomLeft);
-        let lift = crate::theme::composer_lift(cx);
-        let drop_ring = cx.palette().ring;
         let anchors = self.anchors.clone();
-        div()
-            .debug_selector(|| "page-card".into())
-            .relative()
-            .v_flex()
-            .gap_1()
-            .w_full()
-            .p_1p5()
-            // Where the card is, which the page's `@` and `/` list hangs from.
-            .child(
-                gpui::canvas(
-                    move |bounds, _, _| {
-                        let mut anchors = anchors.borrow_mut();
-                        anchors.retain(|(o, _)| *o != super::Overlay::Completion);
-                        anchors.push((super::Overlay::Completion, bounds));
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full(),
+        // A file dragged onto what is being written goes with it, as on a
+        // session's card.
+        let stage = (!locked).then(|| {
+            cx.listener(
+                |composer: &mut Self, dropped: &gpui::ExternalPaths, _, cx| {
+                    composer.stage(dropped.paths().to_vec(), AttachmentSource::Picker, cx);
+                },
             )
-            .bg(crate::theme::raised(cx))
-            .border_1()
-            .border_color(cx.palette().border_strong)
-            .shadow(lift.clone())
-            .rounded(cx.palette().radius_lg)
-            // A file dragged onto what is being written goes with it, as on a
-            // session's card, ringed while it is held over the card.
-            .when(!locked, |card| {
-                card.on_drop(cx.listener(
-                    |composer: &mut Self, dropped: &gpui::ExternalPaths, _, cx| {
-                        composer.stage(dropped.paths().to_vec(), AttachmentSource::Picker, cx);
+        });
+        let surface = onehand_ui::input_surface(cx);
+        match stage {
+            Some(stage) => surface.takes_files(stage, cx),
+            None => surface,
+        }
+        .debug_selector(|| "page-card".into())
+        // Where the card is, which the page's `@` and `/` list hangs from.
+        .child(
+            gpui::canvas(
+                move |bounds, _, _| {
+                    let mut anchors = anchors.borrow_mut();
+                    anchors.retain(|(o, _)| *o != super::Overlay::Completion);
+                    anchors.push((super::Overlay::Completion, bounds));
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+        .child(
+            div()
+                .id("page-composer-field")
+                .min_h_10()
+                .cursor_text()
+                .text_size(crate::chat::transcript::TEXT)
+                .line_height(relative(crate::tokens::LEADING))
+                .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
+                    composer.state.focus(window, cx);
+                }))
+                // The `@` and `/` lists take the arrows and Tab while one
+                // is open, as on a session's card.
+                .when(self.overlay_open(), |field| {
+                    field.key_context("ChatComposer")
+                })
+                .on_action(cx.listener(
+                    move |composer: &mut Self, _: &crate::shell::CompletionNext, _, cx| {
+                        composer.step(1, &step_down, cx);
                     },
                 ))
-                .drag_over::<gpui::ExternalPaths>(move |card, _, _, _| {
-                    let mut shadows = lift.clone();
-                    shadows.push(gpui::BoxShadow {
-                        color: drop_ring,
-                        offset: gpui::point(gpui::px(0.), gpui::px(0.)),
-                        blur_radius: gpui::px(0.),
-                        spread_radius: gpui::px(super::card::DROP_RING_PX),
-                        inset: false,
-                    });
-                    card.shadow(shadows)
-                })
-            })
-            .child(
-                div()
-                    .id("page-composer-field")
-                    .min_h_10()
-                    .cursor_text()
-                    .text_size(crate::chat::transcript::TEXT)
-                    .line_height(relative(crate::tokens::LEADING))
-                    .on_click(cx.listener(|composer: &mut Self, _, window, cx| {
-                        composer.state.focus(window, cx);
-                    }))
-                    // The `@` and `/` lists take the arrows and Tab while one
-                    // is open, as on a session's card.
-                    .when(self.overlay_open(), |field| {
-                        field.key_context("ChatComposer")
-                    })
-                    .on_action(cx.listener(
-                        move |composer: &mut Self, _: &crate::shell::CompletionNext, _, cx| {
-                            composer.step(1, &step_down, cx);
-                        },
-                    ))
-                    .on_action(cx.listener(
-                        move |composer: &mut Self, _: &crate::shell::CompletionPrev, _, cx| {
-                            composer.step(-1, &step_up, cx);
-                        },
-                    ))
-                    .on_action(cx.listener(
-                        move |composer: &mut Self,
-                              _: &crate::shell::CompletionAccept,
-                              window,
-                              cx| {
-                            composer.commit(&take_row, window, cx);
-                        },
-                    ))
-                    .child(
-                        text_area(&self.state, cx)
-                            .unframed()
-                            .locked(locked)
-                            .on_paste({
-                                let composer = cx.entity().downgrade();
-                                move |item, window, cx| {
-                                    let handle = window.window_handle();
-                                    composer
-                                        .update(cx, |composer, cx| {
-                                            composer.attach_pasted(item, handle, cx)
-                                        })
-                                        .unwrap_or(false)
-                                }
-                            }),
-                    ),
-            )
-            .child(
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_2()
-                    .w_full()
-                    .child(
-                        div()
-                            .h_flex()
-                            .items_center()
-                            .gap_2()
-                            .flex_1()
-                            .min_w_0()
-                            .when(!locked, |row| row.child(add))
-                            .child(agent),
-                    )
-                    .child(
-                        div()
-                            .debug_selector(|| "page-send".into())
-                            .flex_none()
-                            .child(send),
-                    ),
-            )
+                .on_action(cx.listener(
+                    move |composer: &mut Self, _: &crate::shell::CompletionPrev, _, cx| {
+                        composer.step(-1, &step_up, cx);
+                    },
+                ))
+                .on_action(cx.listener(
+                    move |composer: &mut Self, _: &crate::shell::CompletionAccept, window, cx| {
+                        composer.commit(&take_row, window, cx);
+                    },
+                ))
+                .child(
+                    text_area(&self.state, cx)
+                        .unframed()
+                        .locked(locked)
+                        .on_paste({
+                            let composer = cx.entity().downgrade();
+                            move |item, window, cx| {
+                                let handle = window.window_handle();
+                                composer
+                                    .update(cx, |composer, cx| {
+                                        composer.attach_pasted(item, handle, cx)
+                                    })
+                                    .unwrap_or(false)
+                            }
+                        }),
+                ),
+        )
+        .child(
+            div()
+                .h_flex()
+                .items_center()
+                .gap_2()
+                .w_full()
+                .child(
+                    div()
+                        .h_flex()
+                        .items_center()
+                        .gap_2()
+                        .flex_1()
+                        .min_w_0()
+                        .when(!locked, |row| row.child(add))
+                        .child(agent),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "page-send".into())
+                        .flex_none()
+                        .child(send),
+                ),
+        )
     }
 }

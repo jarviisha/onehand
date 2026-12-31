@@ -44,9 +44,6 @@ pub(in crate::chat) const PART_GAP: Rems = rems(0.5);
 /// Between two rows that are read as one list, and between a line and the
 /// caption belonging to it.
 pub(in crate::chat) const TIGHT_GAP: Rems = rems(0.25);
-/// A caption sitting directly over the thing it captions, where anything wider
-/// would read as two lines rather than one two-line thing.
-pub(super) const HAIR_GAP: Rems = rems(0.125);
 /// The air between two small stacked things — an attachment and its neighbour,
 /// a bubble and the row of controls under it.
 pub(super) const STACK_GAP: Rems = rems(0.375);
@@ -89,16 +86,6 @@ pub(in crate::chat) const CONTENT_COLUMN: Rems = rems(44.);
 /// The widest a prompt's bubble grows, so a long one wraps well short of the
 /// agent's left edge and the two sides stay told apart.
 pub(super) const BUBBLE_MAX: Rems = rems(28.);
-/// An attached file's plate beside a prompt.
-///
-/// **A fixed plate, not a bounded picture.** A preview is here to be
-/// recognised — it answers "which screenshot did I send" and nothing more, and
-/// the file itself is one click away in whatever opens it. Bounded only in
-/// height, a row of them came out a different width each and the row read as
-/// ragged rather than as a set; at one size they are a strip of cards, and a
-/// file with no picture takes the same plate with its name in it.
-pub(super) const THUMB_W: Rems = rems(5.75);
-pub(super) const THUMB_H: Rems = rems(3.875);
 /// How much of the row a user prompt may take before it wraps.
 ///
 /// The prompt is the one block that shrinks to what was typed: a one-line

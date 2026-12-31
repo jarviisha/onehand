@@ -10,9 +10,9 @@
 
 use crate::Layout as _;
 use crate::Paint as _;
-use crate::row::{GIVES_FIRST, NAME_LEAST, keyed_row};
+use crate::row::{GIVES_FIRST, NAME_LEAST, named_frame};
 use crate::row_actions::{more_slot, with_menu};
-use crate::{Press, Quiet as _, Refuses as _, RowAct, Short as _, tokens};
+use crate::{Press, Quiet as _, Refuses as _, RowAct, RowFrame, RowKeys, Short as _, tokens};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -195,6 +195,7 @@ impl RenderOnce for NamedRow {
             LineInk::Warning => crate::status_ink(cx).warning,
         };
         let group = named_row_group(&name);
+        let said_name = title.clone();
         // Said whole on a hover, the name first, then each line, which the
         // row cuts where it is narrow as it cuts the name.
         let said: Vec<SharedString> = std::iter::once(title.clone())
@@ -298,28 +299,19 @@ impl RenderOnce for NamedRow {
         });
         let menu = acts.as_ref().map(|(_, acts)| acts.clone());
         let slot = acts.map(|acts| more_slot(&name, group.clone(), held, &focus, acts, cx));
-        let surface = keyed_row(&name, Some(&focus), false, cx)
+        let surface = named_frame(&name, RowKeys::Own(&focus))
             .group(group)
-            .rounded_none()
+            .named(said_name)
             // The words open it on a click; this is the keys' way, the row
             // being what holds them.
-            .when_some(opens, |row, open| {
-                row.on_click(move |event, window, cx| {
-                    if event.is_keyboard() {
-                        open(event, window, cx);
-                    }
-                })
-            })
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .py_1p5()
+            .when_some(opens, RowFrame::opens_by_key)
+            .shaped(|row| row.py_1p5())
             .child(words)
             .children(first)
             .children(rest)
             .children(slot)
             .children(control.map(|control| div().flex_none().cursor_pointer().child(control)));
-        let surface = (lands.into_iter().chain(drag)).fold(surface, |row, drag| drag(row));
+        let surface = (lands.into_iter().chain(drag)).fold(surface, |row, drag| row.shaped(drag));
         with_menu(surface, menu)
     }
 }

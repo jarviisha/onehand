@@ -26,7 +26,7 @@ pub(crate) fn head(key: &str, title: &str, case: Case, cx: &App) -> Option<AnyEl
         Case::Plain => act,
         Case::Refusing => act.refuses(Some("Not while it runs")),
         Case::AtWork => act.loading(true),
-        Case::Picked | Case::Acts | Case::Closes => return None,
+        Case::Picked | Case::Acts | Case::Closes | Case::Refused => return None,
     };
     let line = meta_line("2 hours ago", cx);
     Some(

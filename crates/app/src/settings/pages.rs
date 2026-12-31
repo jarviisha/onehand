@@ -1,4 +1,4 @@
-use super::{APP, about, field, list_row, list_rows, page_head, section};
+use super::{APP, about, field, form_box, list_row, list_rows, page_head};
 use crate::controls::Short as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
@@ -76,7 +76,7 @@ pub(super) fn appearance_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             cx,
         ))
         .child(
-            section(None, None, cx)
+            form_box(None, None, cx)
                 .child(field(
                     "Theme",
                     about("Following the system keeps up with it as it changes"),
@@ -122,7 +122,7 @@ pub(super) fn workspace_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let storage = SharedString::from(shell.storage_dir().display().to_string());
     let new = handle.clone();
 
-    let general = section(None, None, cx)
+    let general = form_box(None, None, cx)
         .child(field(
             "Name",
             about("Written at the top of the rail"),
@@ -139,7 +139,7 @@ pub(super) fn workspace_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
                 .child(storage),
             cx,
         ));
-    let others = section(
+    let others = form_box(
         Some("Other workspaces"),
         Some(
             "Each opens in a window of its own; one already on screen is brought forward \
@@ -225,32 +225,29 @@ pub(super) fn connections_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
             cx,
         ))
         .child(
-            section(None, None, cx)
-                .gap_3()
-                .child(list_rows(rows, cx))
-                .child(
-                    div()
-                        .h_flex()
-                        .items_center()
-                        .gap_2()
-                        .pt_2()
-                        .child(
-                            crate::controls::action("connections-recheck")
-                                .short()
-                                .secondary()
-                                .loading(checking)
-                                .label("Check again")
-                                .on_click(|_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                                    crate::accounts::check(cx);
-                                }),
-                        )
-                        .children(checked.map(|when| {
-                            div()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(format!("Last checked {when}"))
-                        })),
-                ),
+            form_box(None, None, cx).child(list_rows(rows, cx)).child(
+                div()
+                    .h_flex()
+                    .items_center()
+                    .gap_2()
+                    .pt_2()
+                    .child(
+                        crate::controls::action("connections-recheck")
+                            .short()
+                            .secondary()
+                            .loading(checking)
+                            .label("Check again")
+                            .on_click(|_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                                crate::accounts::check(cx);
+                            }),
+                    )
+                    .children(checked.map(|when| {
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(format!("Last checked {when}"))
+                    })),
+            ),
         )
         .child(outside_section(cx))
         .child(super::telegram::telegram_section(handle, cx))
@@ -265,7 +262,7 @@ pub(super) fn connections_page(handle: &Entity<Shell>, cx: &App) -> AnyElement {
 /// turning it on is the moment that is decided.
 fn outside_section(cx: &App) -> AnyElement {
     let socket = onehand_core::instance::socket_path(&onehand_core::config::config_dir());
-    section(
+    form_box(
         Some("Outside control"),
         Some(SharedString::from(
             "A program you run (a script, a scheduled job) may use onehand's tools over its \
@@ -307,7 +304,7 @@ fn outside_section(cx: &App) -> AnyElement {
 /// its projects, and their issues, stay kept.
 fn delete_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let delete = handle.clone();
-    section(
+    form_box(
         Some("Delete workspace"),
         Some("The window closes and onehand forgets this workspace".into()),
         cx,

@@ -172,107 +172,65 @@ impl ActivityRow {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "an activity row that opens, made by hand, which no shared builder draws"
-)]
 pub(in crate::chat::transcript) fn activity_row(
     row: ActivityRow,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> gpui::AnyElement {
-    let interactive = row.fold.is_some();
-    let id = row.id.clone();
-    // **The layout and the ink sit on the row itself, not on a box inside it.**
-    // A hover styles the element whose hitbox the pointer is over, and text
-    // colour cascades *down* -- so a wrapper that hovers over a child which has
-    // already set its own colour changes nothing. Everything that should lift
-    // therefore inherits, and the one thing that should not says so.
-    fn dress<E>(row_div: E, row: ActivityRow, cx: &App) -> E
-    where
-        E: Styled + ParentElement,
-    {
-        let muted = cx.palette().muted_foreground;
-        let line = row_div
-            .h_flex()
-            .items_center()
-            .gap_2()
-            .w_full()
-            .min_w_0()
-            .text_size(TEXT_SM)
-            .text_color(muted)
-            .child(chevron_slot(row.fold))
-            .child(RowMark::draw(row.kind, cx));
-        let line = match row.mark {
-            // What runs: its verb and what it is done to as one line, a
-            // band of brighter ink crossing both.
-            RowMark::Running => {
-                let words = WorkingLine::words(&row.verb);
-                let words = match row.object {
-                    Some(object) => {
-                        let whole = format!("{}{}", object.dir.unwrap_or_default(), object.name);
-                        match object.words {
-                            true => words.and(whole),
-                            false => words.mono(whole),
-                        }
+    let muted = cx.palette().muted_foreground;
+    // Nothing to open, so nothing to press.
+    let line = reading_line(row.id.clone())
+        .when_some(row.fold, |line, open| line.folds(open).on_click(on_click))
+        .child(RowMark::draw(row.kind, cx));
+    let line = match row.mark {
+        // What runs: its verb and what it is done to as one line, a
+        // band of brighter ink crossing both.
+        RowMark::Running => {
+            let words = WorkingLine::words(&row.verb);
+            let words = match row.object {
+                Some(object) => {
+                    let whole = format!("{}{}", object.dir.unwrap_or_default(), object.name);
+                    match object.words {
+                        true => words.and(whole),
+                        false => words.mono(whole),
                     }
-                    None => words,
-                };
-                let id = gpui::ElementId::NamedChild(
-                    std::sync::Arc::new(row.id.clone()),
-                    "working".into(),
-                );
-                line.child(working_text(id, words, cx))
-            }
-            RowMark::Done
-            | RowMark::Recovered
-            | RowMark::Failed
-            | RowMark::Refused
-            | RowMark::Stopped => line
-                .child(div().flex_none().whitespace_nowrap().child(row.verb))
-                .children(row.object.map(|object| {
-                    div()
-                        .min_w_0()
-                        .h_flex()
-                        .items_center()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .when(!object.words, |o| {
-                            o.font_family(cx.palette().mono_font_family.clone())
-                        })
-                        .text_color(match (row.struck, object.words) {
-                            (true, _) => muted,
-                            (false, true) => crate::theme::meta_ink(cx),
-                            (false, false) => cx.palette().foreground,
-                        })
-                        .when(row.struck, |o| o.line_through())
-                        .children(object.dir.map(|dir| {
-                            div()
-                                .flex_none()
-                                .text_color(crate::theme::meta_ink(cx))
-                                .child(dir)
-                        }))
-                        .child(div().min_w_0().truncate().child(object.name))
-                })),
-        };
-        line.children(row.meta)
-    }
-
-    match interactive {
-        // **Ink, and no plate**: a fill behind a row is the row answering as a
-        // surface, and these are lines of a list rather than things on it.
-        true => {
-            let lit = cx.palette().foreground;
-            div()
-                .id(id)
-                .cursor_pointer()
-                .hover(move |row| row.text_color(lit))
-                .on_click(on_click)
-                .map(|row_div| dress(row_div, row, cx))
-                .into_any_element()
+                }
+                None => words,
+            };
+            let id =
+                gpui::ElementId::NamedChild(std::sync::Arc::new(row.id.clone()), "working".into());
+            line.child(working_text(id, words, cx))
         }
-        // Nothing to open, so nothing to press: a pointer on a row that does
-        // not answer is a promise the row cannot keep.
-        false => dress(div(), row, cx).into_any_element(),
-    }
+        RowMark::Done
+        | RowMark::Recovered
+        | RowMark::Failed
+        | RowMark::Refused
+        | RowMark::Stopped => line
+            .child(div().flex_none().whitespace_nowrap().child(row.verb))
+            .children(row.object.map(|object| {
+                div()
+                    .min_w_0()
+                    .h_flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .when(!object.words, |o| {
+                        o.font_family(cx.palette().mono_font_family.clone())
+                    })
+                    .text_color(match (row.struck, object.words) {
+                        (true, _) => muted,
+                        (false, true) => crate::theme::meta_ink(cx),
+                        (false, false) => cx.palette().foreground,
+                    })
+                    .when(row.struck, |o| o.line_through())
+                    .children(object.dir.map(|dir| {
+                        div()
+                            .flex_none()
+                            .text_color(crate::theme::meta_ink(cx))
+                            .child(dir)
+                    }))
+                    .child(div().min_w_0().truncate().child(object.name))
+            })),
+    };
+    line.children(row.meta).into_any_element()
 }

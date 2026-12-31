@@ -12,7 +12,7 @@ use crate::controls::Named as _;
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
 use crate::controls::text_input;
-use crate::settings::{about, field, section};
+use crate::settings::{about, field, form_box};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
@@ -158,7 +158,7 @@ pub(super) fn agent_settings(
         .map(|ask| crate::agent_check::button(i, &ask, cx));
 
     let refused = shipped.then_some(SHIPPED);
-    let mut body = section(Some("Agent settings"), Some(said), cx)
+    let mut body = form_box(Some("Agent settings"), Some(said), cx)
         .children(check.map(|check| div().h_flex().child(check)))
         .child(field(
             "Permissions",

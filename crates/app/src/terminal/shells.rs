@@ -176,12 +176,7 @@ impl TerminalPanel {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let theme = cx.palette();
-        let (secondary, ring, info, muted) = (
-            theme.secondary,
-            theme.ring,
-            theme.info,
-            theme.muted_foreground,
-        );
+        let (info, muted) = (theme.info, theme.muted_foreground);
         let mut list = div()
             .id("terminal-shell-list")
             .track_scroll(&self.tab_scroll)
@@ -204,68 +199,61 @@ impl TerminalPanel {
                     },
                 ),
             );
+            // The list stacks its rows as a plain box, so they can be scrolled
+            // to, and a plain box merges the margins two rows meet at into the
+            // larger one: a box of its own round each row keeps both, and the
+            // tree's pitch with them.
             list = list.child(
-                onehand_ui::tree_row(("terminal-shell", i), 0, row.chosen, cx)
-                    // The list stacks its rows as a plain box, so they can be
-                    // scrolled to, and a plain box merges the margins two rows
-                    // meet at into the larger one: the margin under a row
-                    // carries both, keeping the tree's pitch.
-                    .mb(gpui::rems(
-                        onehand_ui::tokens::TREE_ROW_ABOVE.0 + onehand_ui::tokens::TREE_ROW_BELOW.0,
-                    ))
-                    .group(group.clone())
-                    .track_focus(&handle)
-                    .border_1()
-                    .border_color(gpui::transparent_black())
-                    .focus_visible(move |el| el.border_color(ring))
-                    // Chosen, the row is on the open tab's fill rather than
-                    // the tree's, and a chosen row takes no hover fill.
-                    .when(row.chosen, |el| el.bg(secondary))
-                    .tooltip(onehand_ui::tip(move |window, cx| {
-                        onehand_ui::Tip::new(name.clone()).build(window, cx)
-                    }))
-                    // The caret goes to the grid picked: typing is what a shell
-                    // is picked for, and the grid it leaves is no longer drawn,
-                    // so focus left there would point at no node in the frame.
-                    .on_click(cx.listener(move |panel: &mut Self, _, window, cx| {
-                        panel.select_tab(i, cx);
-                        panel.focus_active(window, cx);
-                    }))
-                    .key_context("ShellRow")
-                    .on_action(
-                        cx.listener(move |panel: &mut Self, _: &ShellRowUp, window, cx| {
-                            panel.focus_row(i.checked_sub(1), window, cx)
-                        }),
-                    )
-                    .on_action(cx.listener(
-                        move |panel: &mut Self, _: &ShellRowDown, window, cx| {
-                            panel.focus_row(Some(i + 1), window, cx)
-                        },
-                    ))
-                    .on_action(cx.listener(
-                        move |panel: &mut Self, _: &CloseShellRow, window, cx| {
-                            panel.close_tab(i, window, cx)
-                        },
-                    ))
-                    .child(onehand_ui::mark_slot(
-                        onehand_ui::glyph(Icon::SquareTerminal)
-                            .beside_chrome()
-                            .when(!row.chosen, |icon| icon.text_color(muted)),
-                    ))
-                    .child(div().flex_1().min_w_0().truncate().child(row.name))
-                    .when(row.live, |el| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .size(crate::chat::pane::LIVE_DOT)
-                                .rounded_full()
-                                .bg(info),
-                        )
-                    })
-                    // Inside the row, so `stop_propagation` is what keeps the
-                    // press that closes a shell from also picking the one it
-                    // closed.
-                    .child(onehand_ui::tree_close(group, &handle, close)),
+                div().v_flex().child(
+                    onehand_ui::tree_row(("terminal-shell", i), 0, row.chosen)
+                        .group(group.clone())
+                        .holds(&handle)
+                        .tooltip(onehand_ui::tip(move |window, cx| {
+                            onehand_ui::Tip::new(name.clone()).build(window, cx)
+                        }))
+                        // The caret goes to the grid picked: typing is what a shell
+                        // is picked for, and the grid it leaves is no longer drawn,
+                        // so focus left there would point at no node in the frame.
+                        .on_click(cx.listener(move |panel: &mut Self, _, window, cx| {
+                            panel.select_tab(i, cx);
+                            panel.focus_active(window, cx);
+                        }))
+                        .key_context("ShellRow")
+                        .on_action(cx.listener(
+                            move |panel: &mut Self, _: &ShellRowUp, window, cx| {
+                                panel.focus_row(i.checked_sub(1), window, cx)
+                            },
+                        ))
+                        .on_action(cx.listener(
+                            move |panel: &mut Self, _: &ShellRowDown, window, cx| {
+                                panel.focus_row(Some(i + 1), window, cx)
+                            },
+                        ))
+                        .on_action(cx.listener(
+                            move |panel: &mut Self, _: &CloseShellRow, window, cx| {
+                                panel.close_tab(i, window, cx)
+                            },
+                        ))
+                        .child(onehand_ui::mark_slot(
+                            onehand_ui::glyph(Icon::SquareTerminal)
+                                .beside_chrome()
+                                .when(!row.chosen, |icon| icon.text_color(muted)),
+                        ))
+                        .child(div().flex_1().min_w_0().truncate().child(row.name))
+                        .when(row.live, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .size(crate::chat::pane::LIVE_DOT)
+                                    .rounded_full()
+                                    .bg(info),
+                            )
+                        })
+                        // Inside the row, so `stop_propagation` is what keeps the
+                        // press that closes a shell from also picking the one it
+                        // closed.
+                        .child(onehand_ui::tree_close(group, &handle, close)),
+                ),
             );
         }
         // A list that silently stops is one the user thinks they have seen

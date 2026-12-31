@@ -241,6 +241,8 @@ pub struct Composer {
     opened_rows: Option<(usize, usize)>,
     /// Files staged with 📎, sent with the next prompt.
     pub attachments: Vec<StagedAttachment>,
+    /// The staged plates' places in the Tab order, by file.
+    plate_focus: Vec<(onehand_core::attachment::AttachmentId, gpui::FocusHandle)>,
     /// The popup's scroll, so the highlight can be kept on screen.
     rows_scroll: gpui::ScrollHandle,
     /// The attachment manager's scroll, for its scrollbar.
@@ -303,6 +305,7 @@ impl Composer {
             selected: 0,
             opened_rows: None,
             attachments: Vec::new(),
+            plate_focus: Vec::new(),
             rows_scroll: gpui::ScrollHandle::new(),
             attachments_scroll: gpui::ScrollHandle::new(),
             tray_scroll: gpui::ScrollHandle::new(),

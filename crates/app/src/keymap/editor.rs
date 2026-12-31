@@ -104,7 +104,7 @@ fn typed_keys(value: &str) -> Vec<String> {
 
 impl Render for Editor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        use crate::settings::{APP, field, lead_section, list_row, list_rows, page_head, section};
+        use crate::settings::{APP, field, form_box, list_row, list_rows, page_head};
 
         let overrides = Shared::global(cx).keymap.clone();
         let muted = cx.palette().muted_foreground;
@@ -132,7 +132,7 @@ impl Render for Editor {
                         .child(command.label),
                 )
                 .child(
-                    section(None, None, cx)
+                    form_box(None, None, cx)
                         .child(field(
                             "Keys",
                             Some(
@@ -257,8 +257,8 @@ impl Render for Editor {
                     .and_then(|error| problem(error.clone(), cx)),
             )
             .child(
-                lead_section(
-                    "Window",
+                form_box(
+                    Some("Window"),
                     Some("Anywhere in the window, the terminal included".into()),
                     cx,
                 )
@@ -267,10 +267,10 @@ impl Render for Editor {
             .children(groups.into_iter().map(|(scope, rows)| {
                 let about = (scope == super::RAIL_SCOPE)
                     .then(|| "While the rail's list has the keyboard".into());
-                section(Some(scope), about, cx).child(list_rows(rows, cx))
+                form_box(Some(scope), about, cx).child(list_rows(rows, cx))
             }))
             .child(
-                section(
+                form_box(
                     Some("Terminal"),
                     Some(
                         "Fixed, because a program running in the terminal has a claim on them"

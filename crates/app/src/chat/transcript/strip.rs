@@ -1,17 +1,17 @@
 use super::fold_key;
 use super::metrics::{
     CLUSTER_INSET, CLUSTER_INSET_END, CLUSTER_INSET_END_NARROW, CLUSTER_INSET_NARROW, COUNTS_W,
-    FOLD_INDENT, TEXT_SM, TIGHT_GAP,
+    FOLD_INDENT, TEXT_SM,
 };
 use super::parts::{
-    ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, chevron, detail_box,
-    detail_well, fold_box, fold_line, show_more, working_text,
+    ActivityRow, DetailBox, Object, RowMark, WorkingLine, activity_row, detail_box, detail_well,
+    fold_box, show_more, working_text,
 };
 use crate::chat::session::ChatSession;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Entity, InteractiveElement, IntoElement, ParentElement, Rems, SharedString,
-    StatefulInteractiveElement, Styled, StyledText, Window, div, rems,
+    Styled, StyledText, Window, div, rems,
 };
 use onehand_core::chat::ChatItem;
 use onehand_core::chat::activity;
@@ -19,6 +19,7 @@ use onehand_core::diff::Row as DiffRow;
 use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
+use onehand_ui::reading_line;
 
 // ── activity strip ──────────────────────────────────────────────────────────
 
@@ -88,7 +89,6 @@ pub fn block(
     id: gpui::ElementId,
     focus: &gpui::FocusHandle,
     held: Option<Held>,
-    cx: &App,
 ) -> gpui::AnyElement {
     let body = held.map(|held| held.under(&id).debug_selector(|| "block-box".into()));
     let name = gpui::ElementId::NamedChild(std::sync::Arc::new(id.clone()), "words".into());
@@ -96,33 +96,13 @@ pub fn block(
         true => onehand_ui::cut_name(name, words).into_any_element(),
         false => div().min_w_0().truncate().child(words).into_any_element(),
     };
-    let line = pressed_by_key(fold_line(id, open, cx), focus, cx)
+    let line = reading_line(id)
+        .folds(open)
+        .holds(focus)
         .debug_selector(|| "block-line".into())
         .on_click(on_click)
         .child(words);
     fold_box().child(line).children(body).into_any_element()
-}
-
-/// `line`, taking Tab as `focus`; Enter and Space press it, as they press any
-/// control.
-fn pressed_by_key(
-    line: gpui::Stateful<gpui::Div>,
-    focus: &gpui::FocusHandle,
-    cx: &App,
-) -> gpui::Stateful<gpui::Div> {
-    let ring = cx.palette().ring;
-    line.track_focus(focus)
-        // The ring stands clear of the words, which stay where they are.
-        .mx(rems(-TIGHT_GAP.0))
-        .px(TIGHT_GAP)
-        .rounded(cx.palette().radius)
-        .focus_visible(move |line| {
-            line.shadow(vec![
-                gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring)
-                    .spread_radius(crate::tokens::BARE_RING_W)
-                    .inset(),
-            ])
-        })
 }
 
 /// An opened cluster's rows, and how they are held in the conversation.
@@ -168,7 +148,9 @@ fn cluster_line(
     // Beside the step in hand, what settled keeps its place and the running
     // words give way.
     let beside = words.in_hand.is_some() && !words.settled.is_empty();
-    pressed_by_key(fold_line(id, open, cx), focus, cx)
+    reading_line(id)
+        .folds(open)
+        .holds(focus)
         .debug_selector(|| "cluster-line".into())
         .on_click(move |event, window, cx| on_click(event, window, cx))
         .children(
@@ -267,7 +249,8 @@ pub(in crate::chat) fn turn_summary(
     // how two elements come to share one piece of retained state.
     let key = fold_key(anchor);
 
-    let head = fold_line(("turn-summary", key), open, cx)
+    let head = reading_line(("turn-summary", key))
+        .folds(open)
         .on_click(move |event, window, cx| on_toggle(event, window, cx))
         .child(
             div()
@@ -364,7 +347,6 @@ fn file_row(
     let shown = onehand_core::chat::activity::display_path(&root, &file.path);
     // The folder is context for the name, so it is a step quieter than it.
     let folder = shown.rfind('/').map_or(0, |at| at + 1);
-    let lit = cx.palette().foreground;
     let name_ink = match gone {
         true => cx.palette().muted_foreground,
         false => cx.palette().foreground,
@@ -379,76 +361,61 @@ fn file_row(
     ]);
     let row_key = turn_file_key(anchor, &file.path);
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a file row that opens the file, made by hand, which no shared builder draws"
-    )]
-    let row = div()
-        .id(gpui::ElementId::NamedInteger(
-            SharedString::from(format!("turn-file-{}", file.path)),
-            fold_key(anchor) as u64,
-        ))
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .w_full()
-        .min_w_0()
-        .cursor_pointer()
-        .text_size(TEXT_SM)
-        .text_color(cx.palette().muted_foreground)
-        // **Ink, not a plate**, as every other row in the transcript answers.
-        .hover(move |row| row.text_color(lit))
-        .on_click({
-            let session = session.clone();
-            let path = file.path.clone();
-            let body = plan.body.clone();
-            move |_, _, cx: &mut App| {
-                session.update(cx, |session, cx| {
-                    session.toggle_file(anchor, &path, &body);
-                    cx.notify();
-                });
-            }
+    let row = reading_line(gpui::ElementId::NamedInteger(
+        SharedString::from(format!("turn-file-{}", file.path)),
+        fold_key(anchor) as u64,
+    ))
+    .folds(open)
+    .on_click({
+        let session = session.clone();
+        let path = file.path.clone();
+        let body = plan.body.clone();
+        move |_, _, cx: &mut App| {
+            session.update(cx, |session, cx| {
+                session.toggle_file(anchor, &path, &body);
+                cx.notify();
+            });
+        }
+    })
+    .when(alone, |row| {
+        row.child(div().flex_none().child(file.verdict.verb()))
+    })
+    // **Giving way at its start**, so a deep path keeps the name it ends
+    // on: the folder is what is the same from file to file.
+    .child(
+        div()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis_start()
+            .font_family(cx.palette().mono_font_family.clone())
+            .when(gone, |path| path.line_through())
+            .child(path),
+    )
+    .when(!alone, |row| {
+        row.children(
+            file.verdict
+                .note()
+                .map(|note| div().flex_none().child(note)),
+        )
+        .child(div().flex_1())
+        // Only a changed file has a share worth a bar: a new file is
+        // all new and a deleted one all gone.
+        .when(file.verdict == FileVerdict::Modified, |row| {
+            row.child(ratio_bar(file, cx))
         })
-        .child(chevron(open))
-        .when(alone, |row| {
-            row.child(div().flex_none().child(file.verdict.verb()))
-        })
-        // **Giving way at its start**, so a deep path keeps the name it ends
-        // on: the folder is what is the same from file to file.
         .child(
             div()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis_start()
-                .font_family(cx.palette().mono_font_family.clone())
-                .when(gone, |path| path.line_through())
-                .child(path),
+                .flex_none()
+                .w(COUNTS_W)
+                .h_flex()
+                .justify_end()
+                .children(onehand_ui::line_counts(file.added, file.removed, cx)),
         )
-        .when(!alone, |row| {
-            row.children(
-                file.verdict
-                    .note()
-                    .map(|note| div().flex_none().child(note)),
-            )
-            .child(div().flex_1())
-            // Only a changed file has a share worth a bar: a new file is
-            // all new and a deleted one all gone.
-            .when(file.verdict == FileVerdict::Modified, |row| {
-                row.child(ratio_bar(file, cx))
-            })
-            .child(
-                div()
-                    .flex_none()
-                    .w(COUNTS_W)
-                    .h_flex()
-                    .justify_end()
-                    .children(onehand_ui::line_counts(file.added, file.removed, cx)),
-            )
-        })
-        .when(alone, |row| {
-            row.children(onehand_ui::line_counts(file.added, file.removed, cx))
-        });
+    })
+    .when(alone, |row| {
+        row.children(onehand_ui::line_counts(file.added, file.removed, cx))
+    });
 
     if !open {
         return row.into_any_element();

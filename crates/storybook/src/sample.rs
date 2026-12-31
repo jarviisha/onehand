@@ -47,6 +47,9 @@ pub(crate) const ROW_LABEL_W: Rems = rems(5.5);
 /// Markdown list may be dragged to, where tree rows stand.
 pub(crate) const NARROW: Rems = rems(8.75);
 
+/// The narrowest column a nav row stands in: Settings' list of pages.
+pub(crate) const NAV_NARROWEST: Rems = rems(13.5);
+
 /// A board's column, the narrowest place a named row stands: `COLUMN_W` in
 /// `crates/app/src/board_page/column.rs`.
 pub(crate) const BOARD_COLUMN: Rems = rems(17.);

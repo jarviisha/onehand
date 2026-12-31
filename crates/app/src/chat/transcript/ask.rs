@@ -462,11 +462,14 @@ impl AskForm<'_> {
     /// Separate from the boxes above because it answers a different question:
     /// those say what the form looks like, this says what a keystroke landing
     /// anywhere on it means.
-    fn keys(&self, body: gpui::Div, focus: gpui::FocusHandle) -> gpui::Stateful<gpui::Div> {
+    fn keys(&self, body: onehand_ui::Boxed, focus: gpui::FocusHandle) -> gpui::Stateful<gpui::Div> {
         let (idx, active) = (self.idx, self.active);
         let session = self.session.clone();
         let card = focus.clone();
-        body.id(("ask-card", idx))
+        div()
+            .id(("ask-card", idx))
+            .w_full()
+            .child(body)
             .key_context("QuestionCard")
             .track_focus(&focus)
             // **The free-text box takes every key while it has the caret**:
@@ -608,7 +611,7 @@ pub(in crate::chat) fn skip_pinned(
 /// four separable regions in one function is one where a change to any of them
 /// is read against the other three.
 fn ask_form(
-    card: gpui::Div,
+    card: onehand_ui::Boxed,
     session: &Entity<ChatSession>,
     a: &AskItem,
     target: TranscriptItemId,

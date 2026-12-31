@@ -2,7 +2,7 @@
 //! is doing, where its token comes from, the chats it allows and the ones it
 //! ignored. What each means is the bridge's drive's; this draws it.
 
-use super::{list_row, list_rows, section};
+use super::{form_box, list_row, list_rows};
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
@@ -54,14 +54,13 @@ pub(super) fn telegram_section(handle: &Entity<Shell>, cx: &App) -> AnyElement {
     let drive = &crate::state::Shared::global(cx).remote.drive;
     let on = drive.on();
     let switch = handle.clone();
-    section(
+    form_box(
         Some("Telegram"),
         Some(SharedString::from(
             "A bot that tells you when an agent needs you, and takes your answer back",
         )),
         cx,
     )
-    .gap_3()
     .child(div().h_flex().child(onehand_ui::labelled_toggle(
         "telegram-on",
         on,

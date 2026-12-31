@@ -909,6 +909,17 @@ mod strain {
             assert_inside(named.tail, named.row, "a project's tail");
         }
         assert_one_height(&rows.iter().map(|r| r.row).collect::<Vec<_>>(), "the rows");
+        // The rows the app names itself are never cut, so they fit whole.
+        for (key, label) in [
+            ("new-session", "new-session-label"),
+            ("rail-schedules", "rail-schedules-label"),
+            ("rail-add-project", "rail-add-project-label"),
+            ("rail-add-host-project", "rail-add-host-project-label"),
+        ] {
+            let row = bounds(cx, key);
+            assert_inside(row, rail, key);
+            assert_inside(bounds(cx, label), row, label);
+        }
     }
 
     /// The Tasks row holds both its counts, three figures each, on one line
@@ -1026,6 +1037,40 @@ fn tab_walks_the_page_rows_then_the_list(cx: &mut gpui::TestAppContext) {
         reached,
         (0..=pages.len()).collect::<Vec<_>>(),
         "Tab reaches each page's row in order, then the list"
+    );
+    // Then the ways to grow the list, each pressed by Enter as itself: the
+    // list they stand in leaves the key to them.
+    let add = cx.update(|_, cx| shell.read(cx).rail_state().add_focus.clone());
+    for (i, focus) in add.iter().enumerate() {
+        let on = (0..40).any(|_| {
+            cx.simulate_keystrokes("tab");
+            draw(cx);
+            cx.update(|window, _| focus.is_focused(window))
+        });
+        assert!(on, "Tab reaches way {i} to add a project");
+    }
+    // The list's own keys change nothing its cursor is not drawn for.
+    let cursor = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|_, cx| shell.read(cx).rail_state().cursor.clone())
+    };
+    let before = cursor(cx);
+    for _ in 0..2 {
+        cx.dispatch_action(super::RailFold);
+        cx.dispatch_action(super::RailUp);
+        cx.dispatch_action(super::RailDown);
+        cx.dispatch_action(super::RailDown);
+        cx.dispatch_action(super::RailUnfold);
+        draw(cx);
+        assert!(cursor(cx) == before);
+    }
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").expect("a key"),
+    });
+    draw(cx);
+    assert!(
+        !cx.update(|window, _| add[1].is_focused(window)),
+        "Enter on it opens the form that adds a project on a host"
     );
     // With a page on screen there is no session or project showing; the
     // list still rings a row it draws, so the keys can see where they are.

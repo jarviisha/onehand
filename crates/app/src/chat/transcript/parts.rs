@@ -21,6 +21,7 @@ use onehand_ui::Icon;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 use onehand_ui::ShortIcon as _;
+use onehand_ui::reading_line;
 
 /// Height the body of a blocking card may occupy before it scrolls inside
 /// itself.
@@ -260,30 +261,6 @@ pub(super) fn detail_well(body: impl IntoElement) -> gpui::Div {
     div().w_full().min_w_0().pl(FOLD_INDENT).pt_1().child(body)
 }
 
-/// A disclosure's arrow: one shape that turns as its block opens, so opening
-/// moves nothing beside it.
-pub(super) fn chevron(open: bool) -> onehand_ui::Glyph {
-    onehand_ui::glyph(Icon::ChevronRight)
-        .beside_meta()
-        .turned(gpui::radians(match open {
-            true => std::f32::consts::FRAC_PI_2,
-            false => 0.,
-        }))
-}
-
-/// The arrow's column, kept whether or not a row has anything to open, so a
-/// list of rows keeps one left edge for its glyphs.
-pub(super) fn chevron_slot(fold: Option<bool>) -> gpui::Div {
-    div().w_3().flex_none().children(fold.map(chevron))
-}
-
-/// The line every folding block opens from: its arrow first, then what the
-/// block says about itself, in the quiet ink and lit to full ink under the
-/// pointer. The caller adds the words and what a press does.
-///
-/// The arrow stands in its column whatever the block is doing, so the words
-/// neither sit further out than a settled line's nor move when the work
-/// settles; what runs is told by the words themselves.
 /// What a block that folds is drawn in: its fold line first and what it holds
 /// under it, with no edge, no fill and no rule beside it. Every block that
 /// opens (a cluster, a thought, a plan, a subagent, a turn's changes) takes
@@ -292,31 +269,6 @@ pub(super) fn chevron_slot(fold: Option<bool>) -> gpui::Div {
 /// work apart from the prose around it.
 pub(super) fn fold_box() -> gpui::Div {
     div().v_flex().gap_1().w_full().min_w_0()
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a fold line made by hand, which no shared builder draws"
-)]
-pub(super) fn fold_line(
-    id: impl Into<gpui::ElementId>,
-    open: bool,
-    cx: &App,
-) -> gpui::Stateful<gpui::Div> {
-    let lit = cx.palette().foreground;
-    div()
-        .id(id)
-        .h_flex()
-        .items_center()
-        .gap_2()
-        .min_w_0()
-        .cursor_pointer()
-        .text_size(TEXT_SM)
-        .text_color(cx.palette().muted_foreground)
-        .hover(move |line| line.text_color(lit))
-        // The arrow whatever the block is doing: what runs is told by its
-        // words, so nothing in this slot changes as it settles.
-        .child(div().w_3().flex_none().child(chevron(open)))
 }
 
 /// A detail that has outgrown its box, scrolling inside it and nowhere else.
@@ -493,53 +445,20 @@ pub(super) fn plain_box(cx: &App) -> gpui::Div {
 
 // ── permission — blocking; the agent parks until answered ───────────────────
 
-/// The surface every card and strip that floats over the composer is built on.
+/// The box both cards that ask share, a permission's and a question's, so one
+/// parked above the other reads as the same kind of interruption twice: a head,
+/// a body and a foot, each inset by [`CARD_PAD`]. While it is pinned it rests
+/// on the composer, its foot [`TUCK`] under it; drawn back in the history it is
+/// a block of the column like any other.
 ///
-/// **One function for both parked cards**, a permission and a question, so a
-/// permission parked above a question reads as the same kind of interruption
-/// twice. They rest on the composer, foot tucked under it, at the composer's
-/// corner: one window drawing the two at two corners is a difference nobody
-/// chose.
-///
-/// **Neutral, whatever it asks.** A hairline edge at the theme's corner, the
-/// one its own lines are drawn in, and no wash: on the composer's fill the edge
-/// is all that parts the card from the page, and the control grey a field takes
-/// drew it heavier than the composer laid over it. A tinted card over a flat
-/// transcript was the loudest box on screen even for a question nobody was in
-/// a hurry about, so the tone lives in its mark and title (see [`card_head`])
-/// and the surface stays one shape for every kind of waiting.
-///
-/// **The composer's own surface, and lifted only while it is pinned.** A card
-/// waiting on an answer stands on [`crate::theme::raised`] with the composer's
-/// own lift, as everything stacked on the composer does: the app's heavier
-/// shadow under a card the composer is laid over read as the card standing
-/// above it. One drawn back in the history is a block of the column like any
-/// other, on the page's own fill.
-pub(in crate::chat) fn floating_card(pinned: bool, cx: &App) -> gpui::Div {
-    // Opaque, and not the reading surface: the transcript runs underneath
-    // these and text showing through a box that is asking a question is the
-    // one place in the app that cannot afford it.
-    let fill = match pinned {
-        true => crate::theme::raised(cx),
-        false => cx.palette().background,
-    };
-    div()
-        .w_full()
-        .rounded(cx.palette().radius_lg)
-        .border_1()
-        .border_color(cx.palette().border)
-        .bg(fill)
-        .when(pinned, |card| card.shadow(crate::theme::composer_lift(cx)))
-}
-
-/// The shell both pinned cards share: the floating surface holding a head, a
-/// body and a foot, each inset by [`CARD_PAD`], with no rule between them. A
-/// pinned one keeps [`TUCK`] more at its foot, the part the composer covers.
-pub(super) fn pinned_card(pinned: bool, cx: &App) -> gpui::Div {
-    floating_card(pinned, cx)
-        .v_flex()
-        .overflow_hidden()
-        .when(pinned, |card| card.pb(TUCK))
+/// Neutral, whatever it asks: a tinted card over a flat transcript was the
+/// loudest box on screen even for a question nobody was in a hurry about, so
+/// the tone lives in its mark and title (see [`card_head`]).
+pub(super) fn pinned_card(pinned: bool, cx: &App) -> onehand_ui::Boxed {
+    match pinned {
+        true => onehand_ui::waiting_box(TUCK, cx),
+        false => onehand_ui::record_box(cx),
+    }
 }
 
 /// A pinned card's body, between its head and its foot. The caller sets the

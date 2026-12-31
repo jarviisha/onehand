@@ -13,7 +13,7 @@
 
 mod actions;
 mod board;
-mod draft;
+pub(crate) mod draft;
 mod editor;
 mod form;
 mod grid;
@@ -129,6 +129,12 @@ impl WorkflowsPage {
             self.selected = selected;
             cx.notify();
         }
+    }
+
+    /// What the keys reach the row of step `at` by.
+    #[cfg(test)]
+    pub(crate) fn step_keys(&self, at: usize) -> Option<FocusHandle> {
+        Some(self.draft.as_ref()?.steps.get(at)?.focus.clone())
     }
 
     /// Whether a workflow is being written with changes not saved.

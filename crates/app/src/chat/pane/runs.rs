@@ -544,7 +544,6 @@ impl ChatPane {
             ("block", transcript::fold_key(anchor)).into(),
             &read.block_focus(anchor, cx),
             held,
-            cx,
         );
         self.scrolled_by_key(body, scroll, window)
     }

@@ -262,6 +262,9 @@ mod seam;
 mod shape;
 
 #[cfg(test)]
+mod surfaces;
+
+#[cfg(test)]
 mod visual;
 
 #[cfg(test)]

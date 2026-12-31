@@ -1,17 +1,11 @@
 //! The rail's pages, Tasks through Schedules, under *New session*: rows
 //! that each open a page, filled while it shows. Settings is the title bar's.
 
-use super::page_fill;
 use crate::shell::Shell;
-use crate::tokens::ROW_H;
-use gpui::{
-    ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div,
-};
+use gpui::{ClickEvent, Context, FocusHandle, IntoElement, ParentElement, Styled, Window, div};
 use onehand_ui::Icon;
 use onehand_ui::Layout;
-use onehand_ui::Paint;
-use onehand_ui::{count_badge, mark_slot};
+use onehand_ui::{RowKeys, nav_row};
 
 /// How many page rows the rail draws, each with a focus of its own.
 pub(super) const PAGES: usize = 4;
@@ -21,11 +15,9 @@ pub(super) const PAGES: usize = 4;
 pub(super) fn pages(
     shell: &Shell,
     focus: &[FocusHandle; PAGES],
-    window: &Window,
     cx: &mut Context<Shell>,
 ) -> impl IntoElement + use<> {
     let [tasks_focus, issues, workflows, schedules] = focus;
-    let ring = |focus: &FocusHandle| focus.is_focused(window) && window.last_input_was_keyboard();
     let (attention, to_review) = crate::task::needing(&shell.page_roots(), cx);
     // Two counts, never in one ink: what is wrong, then what is ready.
     let tasks = (attention_pill(attention).map(|n| (n, true)).into_iter())
@@ -38,7 +30,7 @@ pub(super) fn pages(
         .pb_3()
         .gap_0p5()
         .child(page_row(
-            (tasks_focus, ring(tasks_focus), "rail-tasks", "Tasks"),
+            (tasks_focus, "rail-tasks", "Tasks"),
             onehand_ui::glyph(Icon::Inbox),
             shell.tasks_shown(cx),
             tasks,
@@ -50,7 +42,7 @@ pub(super) fn pages(
             |shell, window, cx| shell.show_tasks(None, window, cx),
         ))
         .child(page_row(
-            (issues, ring(issues), "rail-issues", "Issues"),
+            (issues, "rail-issues", "Issues"),
             onehand_ui::glyph(onehand_ui::Icon::CircleDot),
             shell.issues_shown(cx),
             Vec::new(),
@@ -62,7 +54,7 @@ pub(super) fn pages(
             |shell, window, cx| shell.show_issues(window, cx),
         ))
         .child(page_row(
-            (workflows, ring(workflows), "rail-workflows", "Workflows"),
+            (workflows, "rail-workflows", "Workflows"),
             onehand_ui::glyph(Icon::Play),
             shell.workflows_shown(cx),
             Vec::new(),
@@ -71,7 +63,7 @@ pub(super) fn pages(
             |shell, window, cx| shell.show_workflows(window, cx),
         ))
         .child(page_row(
-            (schedules, ring(schedules), "rail-schedules", "Schedules"),
+            (schedules, "rail-schedules", "Schedules"),
             onehand_ui::glyph(Icon::Calendar),
             shell.schedules_shown(cx),
             Vec::new(),
@@ -84,11 +76,9 @@ pub(super) fn pages(
         ))
 }
 
-/// A page's row, on the selected fill in full ink while its page shows: a
-/// tab stop, ringed while the keyboard holds it, which Enter or Space opens
-/// as a click does.
+/// A page's row, chosen while its page shows, with what is counted there.
 fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
-    (focus, ring, id, label): (&FocusHandle, bool, &'static str, &'static str),
+    (focus, id, label): (&FocusHandle, &'static str, &'static str),
     icon: onehand_ui::Glyph,
     on: bool,
     counts: Vec<(String, bool)>,
@@ -96,22 +86,9 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
     cx: &mut Context<Shell>,
     go: F,
 ) -> impl IntoElement + use<F> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a rail row made by hand, which no shared builder draws"
-    )]
-    let row = div()
-        .id(id)
-        .h_flex()
-        .items_center()
-        .h(ROW_H)
-        .px_2()
-        .gap_2()
-        .rounded(cx.palette().radius)
-        .cursor_pointer()
-        .relative()
-        .track_focus(focus);
-    page_fill(row, on, cx)
+    let row = nav_row(id, icon, label, RowKeys::Own(focus))
+        .chosen(on)
+        .on_window()
         .tooltip(onehand_ui::tip(move |window, cx| {
             let tip = onehand_ui::Tip::new(tip);
             match key {
@@ -122,27 +99,8 @@ fn page_row<F: Fn(&mut Shell, &mut Window, &mut Context<Shell>) + 'static>(
         }))
         .on_click(
             cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| go(shell, window, cx)),
-        )
-        .child(mark_slot(icon.beside_chrome()))
-        .debug_selector(move || id.to_string())
-        .child(
-            div()
-                .debug_selector(move || format!("{id}-label"))
-                .flex_1()
-                .child(label),
-        )
-        .child(
-            div()
-                .h_flex()
-                .flex_none()
-                .gap_1()
-                .children((counts.into_iter()).enumerate().map(|(i, (said, needed))| {
-                    div()
-                        .debug_selector(move || format!("{id}-count-{i}"))
-                        .child(count_badge(said, needed))
-                })),
-        )
-        .children(ring.then(|| super::row::key_ring(cx)))
+        );
+    (counts.into_iter()).fold(row, |row, (said, needed)| row.count(said, needed))
 }
 
 /// What the Tasks row's pill reads for `n` tasks needing a person: nothing

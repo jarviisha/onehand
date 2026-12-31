@@ -18,7 +18,7 @@ use onehand_ui::Paint;
 use onehand_ui::Quiet as _;
 use onehand_ui::Short as _;
 use onehand_ui::tokens::{CODE_TEXT, LEADING, LEADING_TIGHT, PAGE_PROSE};
-use onehand_ui::{action, card_box, middle_ink, status_ink, tab_chip};
+use onehand_ui::{action, card_box, status_ink, tab_chip};
 use priority::{priority, priority_icon, priority_name};
 use std::path::Path;
 
@@ -252,10 +252,7 @@ pub(super) fn issue_view(
                 .children(count.map(|count| {
                     div()
                         .text_xs()
-                        .text_color(match chosen {
-                            true => middle_ink(onehand_ui::chosen_ink(cx), muted),
-                            false => muted,
-                        })
+                        .text_color(onehand_ui::row_muted(chosen, cx))
                         .child(count.to_string())
                 }))
                 .on_click(move |_, _, cx| {
@@ -514,45 +511,48 @@ fn conflict_view(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> Option<Any
     // A box like every other on a page, its hairline the box's own: the
     // warning is in its words, which name what needs the person.
     Some(
-        card_box(cx)
+        div()
             .flex_none()
             .mx_4()
             .mt_3()
             .child(
-                div()
-                    .text_size(onehand_ui::tokens::CHROME_TEXT)
-                    .text_color(ink)
-                    .child(format!("Changed here and on {forge} since the last sync")),
-            )
-            .children(
-                lines
-                    .into_iter()
-                    .map(|line| div().text_size(onehand_ui::tokens::CHROME_TEXT).child(line)),
-            )
-            .child(
-                div()
-                    .h_flex()
-                    .gap_2()
-                    .justify_end()
+                card_box(cx)
                     .child(
-                        action("issue-keep-mine")
-                            .short()
-                            .quiet(cx)
-                            .label("Keep mine")
-                            .tooltip(format!("Send what it says here to {forge}"))
-                            .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                                view.resolve(number, true, cx)
-                            })),
+                        div()
+                            .text_size(onehand_ui::tokens::CHROME_TEXT)
+                            .text_color(ink)
+                            .child(format!("Changed here and on {forge} since the last sync")),
+                    )
+                    .children(
+                        lines.into_iter().map(|line| {
+                            div().text_size(onehand_ui::tokens::CHROME_TEXT).child(line)
+                        }),
                     )
                     .child(
-                        action("issue-take-theirs")
-                            .short()
-                            .quiet(cx)
-                            .label(format!("Take {forge}'s"))
-                            .tooltip("Replace what it says here with the other side")
-                            .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
-                                view.resolve(number, false, cx)
-                            })),
+                        div()
+                            .h_flex()
+                            .gap_2()
+                            .justify_end()
+                            .child(
+                                action("issue-keep-mine")
+                                    .short()
+                                    .quiet(cx)
+                                    .label("Keep mine")
+                                    .tooltip(format!("Send what it says here to {forge}"))
+                                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                                        view.resolve(number, true, cx)
+                                    })),
+                            )
+                            .child(
+                                action("issue-take-theirs")
+                                    .short()
+                                    .quiet(cx)
+                                    .label(format!("Take {forge}'s"))
+                                    .tooltip("Replace what it says here with the other side")
+                                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                                        view.resolve(number, false, cx)
+                                    })),
+                            ),
                     ),
             )
             .into_any_element(),
