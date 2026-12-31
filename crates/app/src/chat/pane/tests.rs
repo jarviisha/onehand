@@ -723,3 +723,21 @@ fn a_hosts_switch_reads_as_permissions() {
     assert_eq!(host_permissions(Some(false)), Some(Permissions::Manual));
     assert_eq!(host_permissions(Some(true)), Some(Permissions::Bypass));
 }
+
+/// With no project the pane holds one line, and it stands in the middle.
+#[gpui::test]
+fn the_line_of_an_empty_workspace_stands_in_the_middle(cx: &mut gpui::TestAppContext) {
+    use crate::shell::rig::{folder, nowhere, shell_on};
+    let dir = folder("empty-pane");
+    let mut ws = onehand_core::workspace::Workspace::seeded("/tmp");
+    ws.roots.clear();
+    let (_, _, cx) = shell_on(cx, dir.join("tasks"), vec![nowhere()], ws);
+    cx.run_until_parked();
+    let line = cx.debug_bounds("hint").expect("the line").center().y;
+    let tall = cx.update(|window, _| window.bounds().size.height);
+    assert!(
+        line > tall * 0.4 && line < tall * 0.6,
+        "it stands at {line:?} of {tall:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

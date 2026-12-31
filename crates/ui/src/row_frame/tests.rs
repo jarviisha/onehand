@@ -218,6 +218,36 @@ fn each_state_has_its_look(cx: &mut TestAppContext) {
     });
 }
 
+/// A screen reader hears an option of a list as chosen, and a place, which has
+/// no list round it, as a button held down while it shows.
+#[gpui::test]
+fn a_screen_reader_hears_a_place_apart_from_an_option(cx: &mut TestAppContext) {
+    use gpui::{Element as _, Role, accesskit};
+    let window = cx.add_empty_window();
+    window.update(|_, _| {
+        for on in [true, false] {
+            let node = |place: bool| {
+                let row =
+                    super::heard(div().id("row"), Some("Tasks".into()), Some(on), place, true)
+                        .into_element();
+                let mut node = accesskit::Node::new(row.a11y_role().expect("a role"));
+                row.write_a11y_info(&mut node);
+                node
+            };
+            let held = match on {
+                true => accesskit::Toggled::True,
+                false => accesskit::Toggled::False,
+            };
+            let (place, option) = (node(true), node(false));
+            assert_eq!(place.role(), Role::Button);
+            assert_eq!((place.toggled(), place.is_selected()), (Some(held), None));
+            assert_eq!(place.label(), Some("Tasks"));
+            assert_eq!(option.role(), Role::ListBoxOption);
+            assert_eq!((option.toggled(), option.is_selected()), (None, Some(on)));
+        }
+    });
+}
+
 struct Held;
 
 impl Render for Held {

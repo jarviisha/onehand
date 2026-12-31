@@ -20,6 +20,7 @@ use gpui::{
 use onehand_core::chat::Link;
 use onehand_core::issues::standing::{Doing, Live, Standing};
 use onehand_ui::BoxEvent;
+use onehand_ui::Layout as _;
 use onehand_ui::OnFieldEscape as _;
 use std::collections::HashMap;
 
@@ -773,8 +774,10 @@ impl Render for ChatPane {
         let line_h = runs::key_line(window) * zoom.factor();
         self.track_turn(window, cx);
         let body = self.body(window, cx);
+        // A column, so what the body says alone is centred down it.
         let pane = div()
             .size_full()
+            .v_flex()
             .track_focus(&self.focus_handle)
             .key_context("Chat")
             // Past what scrolls by itself, and with the keyboard on nothing

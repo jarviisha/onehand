@@ -345,6 +345,8 @@ minor bump may break any of them.
 - Tab also stops at the rail's two *Add project* rows, a workflow's steps and the attached files
   that open, each with the focus ring; Enter opens them. Taking a file off by key leaves the keys in the
   prompt.
+- With no project, or no agent, what the pane says stands in its middle, not against its top edge; a
+  screen reader hears the page that shows as the one held down.
 - A code block or a table read whole in its dialog scrolls again where it is taller than the dialog.
 - The Workbench has *Changes*, after Editor: every file of the checkout that differs from its last
   commit, from where its work left the project's base branch, or from where it stood when the
