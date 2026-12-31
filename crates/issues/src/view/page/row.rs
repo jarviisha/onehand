@@ -115,9 +115,7 @@ pub(super) fn issue_row(
         .id(("issues-page-state", i))
         .role(gpui::accesskit::Role::Image)
         .aria_label(said_state)
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::Tip::new(said_state).build(window, cx)
-        }))
+        .tooltip(onehand_ui::tip(said_state))
         .child(onehand_ui::glyph(glyph).beside_chrome().text_color(hue));
     // The title is what the row is, so it takes weight, as the age does; the
     // reference, the note and the project are context, in the regular weight
@@ -134,9 +132,7 @@ pub(super) fn issue_row(
             .flex_none()
             .role(gpui::accesskit::Role::Image)
             .aria_label(said_name.clone())
-            .tooltip(onehand_ui::tip(move |window, cx| {
-                onehand_ui::Tip::new(said_name.clone()).build(window, cx)
-            }))
+            .tooltip(onehand_ui::tip(said_name))
             .child(
                 onehand_ui::glyph(priority_icon(&said))
                     .beside_meta()
@@ -164,9 +160,7 @@ pub(super) fn issue_row(
                     .id(("issues-page-said", i))
                     .debug_selector(move || format!("issues-page-said-{i}"))
                     .text_color(muted)
-                    .tooltip(onehand_ui::tip(move |window, cx| {
-                        onehand_ui::Tip::new(said.clone()).build(window, cx)
-                    }))
+                    .tooltip(onehand_ui::tip(said))
                     .child(why),
             )
         }
@@ -186,9 +180,7 @@ pub(super) fn issue_row(
         .font_medium()
         .text_xs()
         .when(!place.picked, |age| age.text_color(meta_ink(cx)))
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::Tip::new(moment(changed)).build(window, cx)
-        }))
+        .tooltip(onehand_ui::tip(moment(changed)))
         .child(onehand_core::age(onehand_core::issues::now(), changed));
 
     let more = issue.labels().len().saturating_sub(ROW_LABELS);
@@ -223,9 +215,7 @@ pub(super) fn issue_row(
                     .flex_none()
                     .text_xs()
                     .text_color(muted)
-                    .tooltip(onehand_ui::tip(move |window, cx| {
-                        onehand_ui::Tip::new(hidden.clone()).build(window, cx)
-                    }))
+                    .tooltip(onehand_ui::tip(hidden))
                     .child(format!("+{more}")),
             )
         });

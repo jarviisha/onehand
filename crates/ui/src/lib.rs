@@ -167,5 +167,6 @@ pub use tabs::{
     unmeasured,
 };
 pub use toggle::{Locked, Toggle, labelled_toggle, toggle};
-pub use tooltip::{Tip, lines_tip, put_tooltips_away, tip, tooltip_guard, wrapping_tip};
+pub(crate) use tooltip::{Tip, held_tip};
+pub use tooltip::{keyed_tip, lines_tip, path_tip, put_tooltips_away, tip, tooltip_guard};
 pub use whole::{FitRow, fit_row};

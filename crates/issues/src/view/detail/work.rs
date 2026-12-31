@@ -51,9 +51,7 @@ pub(crate) fn work_mark(
         .flex_none()
         .role(gpui::accesskit::Role::Image)
         .aria_label(said)
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::Tip::new(said).build(window, cx)
-        }))
+        .tooltip(onehand_ui::tip(said))
         .child(onehand_ui::glyph(icon).beside_meta().text_color(ink))
         .into_any_element()
 }

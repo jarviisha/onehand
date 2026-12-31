@@ -37,7 +37,7 @@ pub fn cut_name(id: impl Into<ElementId>, name: impl Into<SharedString>) -> Stat
         .min_w_0()
         .truncate()
         .child(name.clone())
-        .tooltip(crate::wrapping_tip(name))
+        .tooltip(crate::tip(name))
 }
 
 /// A tree's row, as Files and Markdown draw theirs: a row at

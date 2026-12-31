@@ -208,9 +208,7 @@ impl TerminalPanel {
                     onehand_ui::tree_row(("terminal-shell", i), 0, row.chosen)
                         .group(group.clone())
                         .holds(&handle)
-                        .tooltip(onehand_ui::tip(move |window, cx| {
-                            onehand_ui::Tip::new(name.clone()).build(window, cx)
-                        }))
+                        .tooltip(onehand_ui::tip(name))
                         // The caret goes to the grid picked: typing is what a shell
                         // is picked for, and the grid it leaves is no longer drawn,
                         // so focus left there would point at no node in the frame.

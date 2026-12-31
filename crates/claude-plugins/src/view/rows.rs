@@ -109,11 +109,7 @@ impl PluginsView {
                 .font_family(cx.palette().mono_font_family.clone())
                 .text_color(onehand_ui::meta_ink(cx))
                 .child(shown)
-                .when_some(full, |v, full| {
-                    v.tooltip(onehand_ui::tip(move |window, cx| {
-                        onehand_ui::Tip::new(full.clone()).build(window, cx)
-                    }))
-                })
+                .when_some(full, |v, full| v.tooltip(onehand_ui::tip(full)))
         });
         let update = plugin.update.clone().map(|update| {
             // To the scope whose copy is behind, which is not always the

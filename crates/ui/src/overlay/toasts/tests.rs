@@ -1,8 +1,9 @@
 use super::{ENTER, EXIT, STAND, TICK};
 use crate::overlay::{Overlays as _, add_root_window, init, toasts_shown};
 use gpui::{
-    AppContext as _, Bounds, Context, IntoElement, Modifiers, MouseButton, ParentElement as _,
-    Pixels, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, px, size,
+    AppContext as _, Bounds, Context, InteractiveElement as _, IntoElement, Modifiers, MouseButton,
+    ParentElement as _, Pixels, Render, Styled as _, TestAppContext, VisualTestContext, Window,
+    div, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -276,22 +277,123 @@ fn the_curve_is_css_ease() {
     }
 }
 
-/// As the library had it, Tab never lands in a toast: its buttons take the
-/// pointer only.
+/// A page with one field-like stop, holding the keyboard.
+struct Desk(gpui::FocusHandle);
+
+impl Render for Desk {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            div()
+                .id("desk")
+                .track_focus(&self.0)
+                .key_context("Desk")
+                .size_4(),
+        )
+    }
+}
+
+fn desk(cx: &mut TestAppContext) -> (Rig<'_>, gpui::FocusHandle) {
+    cx.update(init);
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let stop = cx.update(|cx| cx.focus_handle().tab_stop(true));
+    let held = stop.clone();
+    let window = add_root_window(cx, move |_, cx| cx.new(|_| Desk(held)));
+    let cx = VisualTestContext::from_window(window, cx).into_mut();
+    cx.simulate_resize(size(px(1000.), px(800.)));
+    let on = stop.clone();
+    cx.update(|window, cx| window.focus(&on, cx));
+    cx.run_until_parked();
+    (Rig { cx }, stop)
+}
+
+impl Rig<'_> {
+    fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
+    /// Enter pressed and let go, as a button needs it.
+    fn enter(&mut self) {
+        let keystroke = gpui::Keystroke::parse("enter").expect("a key");
+        self.cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        self.cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        self.cx.run_until_parked();
+    }
+
+    fn on(&mut self, stop: &gpui::FocusHandle) -> bool {
+        self.cx.update(|window, _| stop.is_focused(window))
+    }
+}
+
+/// Tab passes a toast that leaves by itself, which has nothing to answer.
 #[gpui::test]
-fn the_keyboard_never_lands_in_a_toast(cx: &mut TestAppContext) {
-    let mut rig = rig(cx);
+fn tab_passes_a_toast_with_no_way_out(cx: &mut TestAppContext) {
+    let (mut rig, stop) = desk(cx);
+    rig.push(crate::toast::info("Copied"));
+    rig.keys("tab");
+    assert!(rig.on(&stop));
+}
+
+/// Tab reaches the way out, and the keyboard is back on the page by the time
+/// its press runs, so what that opens goes back there too.
+#[gpui::test]
+fn tab_reaches_a_way_out_and_its_press_gives_the_keyboard_back(cx: &mut TestAppContext) {
+    let (mut rig, stop) = desk(cx);
+    let back = Rc::new(Cell::new(None));
+    let (seen, page) = (back.clone(), stop.clone());
+    rig.push(crate::toast::failed_then(
+        "Saving",
+        "no room",
+        "Try again",
+        move |window, _| seen.set(Some(page.is_focused(window))),
+    ));
+    rig.keys("tab");
+    assert!(!rig.on(&stop), "in the toast");
+    rig.enter();
+    assert_eq!(back.get(), Some(true));
+    rig.wait(EXIT);
+    assert_eq!(rig.shown(), 0);
+    assert!(rig.on(&stop));
+}
+
+/// The close mark is the next stop, drawn with no pointer near, and gives the
+/// keyboard back without the way out's press; the same failure again, taking
+/// the toast's place under the keyboard, gives it back as well.
+#[gpui::test]
+fn a_toast_that_goes_gives_the_keyboard_back(cx: &mut TestAppContext) {
+    let (mut rig, stop) = desk(cx);
     let presses = Rc::new(Cell::new(0));
     rig.push(way_out("Saving", &presses));
-    let card = rig.bounds("toast-1").expect("drawn");
-    rig.hover(card.center());
-    assert!(
-        rig.bounds("toast-close-1").is_some(),
-        "the close mark shows"
-    );
-    let landed = rig.cx.update(|window, cx| {
-        window.focus_next(cx);
-        window.focused(cx)
-    });
-    assert!(landed.is_none(), "Tab found a stop");
+    assert!(rig.bounds("toast-close-1").is_some());
+    rig.keys("tab tab");
+    rig.enter();
+    assert_eq!(presses.get(), 0);
+    assert!(rig.on(&stop), "closed");
+    rig.wait(EXIT);
+    assert_eq!(rig.shown(), 0);
+
+    rig.push(way_out("Saving", &presses));
+    rig.keys("tab");
+    assert!(!rig.on(&stop));
+    rig.push(way_out("Saving", &presses));
+    assert!(rig.on(&stop), "replaced");
+}
+
+/// The keyboard in the column holds every toast, as the pointer does.
+#[gpui::test]
+fn the_keyboard_in_the_column_holds_its_toasts(cx: &mut TestAppContext) {
+    let (mut rig, stop) = desk(cx);
+    let presses = Rc::new(Cell::new(0));
+    rig.push(way_out("Saving", &presses));
+    rig.push(crate::toast::info("Copied"));
+    rig.keys("tab");
+    rig.wait(ENTER + STAND * 2);
+    assert_eq!(rig.shown(), 2, "held");
+    rig.cx.update(|window, cx| window.focus(&stop, cx));
+    rig.wait(STAND + EXIT);
+    assert_eq!(rig.shown(), 1, "gone once the keyboard left");
 }

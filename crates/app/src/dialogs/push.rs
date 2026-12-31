@@ -268,7 +268,7 @@ fn goes(plan: &Plan, cx: &App) -> gpui::Div {
                     .child(commit.short.clone()),
             )
             .child(div().min_w_0().truncate().child(commit.subject.clone()))
-            .tooltip(onehand_ui::wrapping_tip(commit.subject.clone()))
+            .tooltip(onehand_ui::tip(commit.subject.clone()))
     });
     let cut = onehand_ui::Cut::more(plan.count - plan.count.min(COMMITS_SHOWN))
         .of(onehand_ui::Noun::new("commit", "commits"));

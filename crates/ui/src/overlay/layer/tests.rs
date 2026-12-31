@@ -565,6 +565,10 @@ fn a_held_enter_answers_no_question(cx: &mut TestAppContext) {
     });
     rig.cx.run_until_parked();
     rig.key("enter");
+    // Another key let go meanwhile is not the Enter let go.
+    rig.cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("down").expect("a key"),
+    });
     rig.key("enter");
     assert_eq!((rig.dialogs(), ran.get()), (1, 0));
     rig.press("enter");

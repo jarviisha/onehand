@@ -167,11 +167,7 @@ pub(super) fn new_session_row(
     )
     .on_window()
     .leads()
-    .tooltip(onehand_ui::tip(move |window, cx| {
-        onehand_ui::Tip::new(hint.clone())
-            .action(&crate::shell::NewSession, None)
-            .build(window, cx)
-    }))
+    .tooltip(onehand_ui::keyed_tip(hint, Some(&crate::shell::NewSession)))
     .on_click(
         cx.listener(move |shell: &mut Shell, _: &ClickEvent, window, cx| {
             if let Some(root) = target {

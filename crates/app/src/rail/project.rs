@@ -10,7 +10,7 @@ use crate::shell::Shell;
 use crate::state::WorkspaceWindow;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, InteractiveElement, IntoElement,
+    AnyElement, AppContext as _, ClickEvent, Context, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, div, rems,
 };
 use onehand_ui::ContextMenu as _;
@@ -24,20 +24,14 @@ use menu::project_menu;
 
 /// What a project row says on hover: the whole of everything the row cuts.
 ///
-/// The full name first, then the branch, the counts in words, and the root's
-/// path (`host:path` for a folder on a host) -- the last because the label is a
-/// folder name and two projects can share one.
-pub(super) fn project_hint(
-    label: &str,
-    git: Option<&GitLine>,
-    path: &SharedString,
-) -> Vec<SharedString> {
+/// The full name first, then the branch and the counts in words. The root's
+/// path stands under them, since two projects can share a folder's name.
+pub(super) fn project_hint(label: &str, git: Option<&GitLine>) -> Vec<SharedString> {
     let mut hint = vec![SharedString::from(label.to_string())];
     if let Some(git) = git {
         hint.push(SharedString::from(format!("Branch: {}", git.branch)));
         hint.extend(git.parts().into_iter().map(|(_, _, words)| words));
     }
-    hint.push(path.clone());
     hint
 }
 
@@ -131,9 +125,7 @@ fn git_part(
         .gap_1()
         .role(gpui::accesskit::Role::Image)
         .aria_label(words.clone())
-        .tooltip(covered_tip(row, move |window, cx| {
-            onehand_ui::Tip::new(words.clone()).build(window, cx)
-        }))
+        .tooltip(covered_tip(row, onehand_ui::tip(words)))
         .child(mark)
         .child(n.to_string())
 }
@@ -248,7 +240,7 @@ pub(super) fn project_row(
                 ahead,
             )))
         });
-    let mut hint = project_hint(&root.label, git.as_ref(), &path);
+    let mut hint = project_hint(&root.label, git.as_ref());
     if pinned {
         hint.insert(1, "Pinned to the top".into());
     }
@@ -307,25 +299,7 @@ pub(super) fn project_row(
             .debug_selector(move || format!("rail-project-name-{root_idx}"))
             .min_w(super::row::NAME_MIN_W)
             .font_medium()
-            .tooltip(covered_tip(&key, move |window, cx| {
-                let hint = hint.clone();
-                // The path, last, is machine text and stands in its face.
-                onehand_ui::Tip::element(move |_, cx: &mut App| {
-                    let (path, words) = hint
-                        .split_last()
-                        .map_or((None, &[][..]), |(p, w)| (Some(p), w));
-                    div()
-                        .v_flex()
-                        .gap_0p5()
-                        .children(words.iter().cloned())
-                        .children(path.map(|path| {
-                            div()
-                                .font_family(cx.palette().mono_font_family.clone())
-                                .child(path.clone())
-                        }))
-                })
-                .build(window, cx)
-            })),
+            .tooltip(covered_tip(&key, onehand_ui::path_tip(hint, path.clone()))),
         )
         .child(
             // Shrinks, by its host and its branch alone: everything else on it
@@ -349,9 +323,7 @@ pub(super) fn project_row(
                             .min_w_0()
                             .max_w(MAX_BRANCH_W)
                             .truncate()
-                            .tooltip(covered_tip(&key, move |window, cx| {
-                                onehand_ui::Tip::new(place.clone()).build(window, cx)
-                            }))
+                            .tooltip(covered_tip(&key, onehand_ui::tip(place)))
                             .child(host),
                     )
                 })
@@ -363,9 +335,7 @@ pub(super) fn project_row(
                             .flex_none()
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
-                            .tooltip(covered_tip(&key, move |window, cx| {
-                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
-                            }))
+                            .tooltip(covered_tip(&key, onehand_ui::tip(tip)))
                             .child(
                                 onehand_ui::glyph(onehand_ui::Icon::Unplug)
                                     .beside_meta()
@@ -384,9 +354,7 @@ pub(super) fn project_row(
                             .flex_none()
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
-                            .tooltip(covered_tip(&key, move |window, cx| {
-                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
-                            }))
+                            .tooltip(covered_tip(&key, onehand_ui::tip(tip)))
                             .child(
                                 onehand_ui::glyph(onehand_ui::Icon::Lock)
                                     .beside_meta()
@@ -401,9 +369,7 @@ pub(super) fn project_row(
                             .flex_none()
                             .role(gpui::accesskit::Role::Image)
                             .aria_label(tip.clone())
-                            .tooltip(covered_tip(&key, move |window, cx| {
-                                onehand_ui::Tip::new(tip.clone()).build(window, cx)
-                            }))
+                            .tooltip(covered_tip(&key, onehand_ui::tip(tip)))
                             .child(
                                 onehand_ui::glyph(onehand_ui::Icon::GitMerge)
                                     .beside_meta()
@@ -419,9 +385,10 @@ pub(super) fn project_row(
                             .min_w_0()
                             .max_w(MAX_BRANCH_W)
                             .truncate()
-                            .tooltip(covered_tip(&key, move |window, cx| {
-                                onehand_ui::Tip::new(format!("Branch: {branch}")).build(window, cx)
-                            }))
+                            .tooltip(covered_tip(
+                                &key,
+                                onehand_ui::tip(format!("Branch: {branch}")),
+                            ))
                             .font_family(cx.palette().mono_font_family.clone())
                             .text_size(crate::tokens::CODE_TEXT)
                             .child(git.branch.clone()),

@@ -443,9 +443,7 @@ fn add_project(on_host: bool, focus: &FocusHandle, cx: &mut Context<Shell>) -> A
     let row = onehand_ui::nav_row(id, Icon::Plus, label, onehand_ui::RowKeys::Own(focus))
         .on_window()
         .quiet()
-        .tooltip(onehand_ui::tip(move |window, cx| {
-            onehand_ui::Tip::new(tip).build(window, cx)
-        }))
+        .tooltip(onehand_ui::tip(tip))
         .on_click(
             cx.listener(move |shell: &mut Shell, _, window, cx| match on_host {
                 false => shell.add_root(cx),

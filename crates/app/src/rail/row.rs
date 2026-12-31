@@ -100,7 +100,7 @@ pub(super) fn covering(actions: Stateful<Div>, group: &SharedString) -> Stateful
     })
 }
 
-/// A tooltip built by `tip` for something row `group`'s hover actions lie
+/// `tip` for something row `group`'s hover actions lie
 /// over, drawn as nothing while the pointer is on those actions.
 ///
 /// Under them the pointer is on both the covered text and an action, each
@@ -111,11 +111,11 @@ pub(super) fn covered_tip(
     tip: impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static,
 ) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static {
     let group = group.clone();
-    onehand_ui::tip(move |window, cx| {
+    move |window, cx| {
         let tip = tip(window, cx);
         let group = group.clone();
         gpui::AppContext::new(cx, |_| CoveredTip { group, tip }).into()
-    })
+    }
 }
 
 struct CoveredTip {

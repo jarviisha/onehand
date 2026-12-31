@@ -185,9 +185,7 @@ impl RenderOnce for PickRow {
                         slot.id(gpui::ElementId::NamedInteger(name.clone(), i as u64))
                             .min_w_0()
                             .truncate()
-                            .tooltip(crate::tip(move |window, cx| {
-                                crate::Tip::new(whole.clone()).build(window, cx)
-                            }))
+                            .tooltip(crate::tip(whole))
                             .child(said)
                             .into_any_element()
                     }

@@ -136,11 +136,7 @@ impl gpui::RenderOnce for Toggle {
             .border_color(palette.transparent)
             .p_px()
             .bg(fill)
-            .when_some(self.tip, |track, words| {
-                track.tooltip(crate::tip(move |window, cx| {
-                    crate::Tip::new(words.clone()).build(window, cx)
-                }))
-            })
+            .when_some(self.tip, |track, words| track.tooltip(crate::tip(words)))
             .child(thumb);
         let switch = heard(self.id, on, self.name)
             .h_flex()

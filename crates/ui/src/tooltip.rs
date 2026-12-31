@@ -4,9 +4,8 @@ use gpui::{
     AnyView, App, AppContext as _, IntoElement, ParentElement as _, Render, Styled as _, Window,
 };
 
-/// A tooltip's words, and the key bound to what it names: built inside
-/// [`crate::tip`].
-pub struct Tip {
+/// A tooltip's words, and the key bound to what it names.
+pub(crate) struct Tip {
     words: Words,
     action: Option<Bound>,
     /// Put away while it still stands: gpui takes a tooltip down only once
@@ -28,7 +27,7 @@ type Draw = Box<dyn Fn(&mut Window, &mut App) -> gpui::AnyElement>;
 
 impl Tip {
     /// A tooltip saying `words`, wrapping past [`WRAPPING_TIP_W`].
-    pub fn new(words: impl Into<gpui::SharedString>) -> Self {
+    pub(crate) fn new(words: impl Into<gpui::SharedString>) -> Self {
         Self {
             words: Words::Plain(words.into()),
             action: None,
@@ -37,7 +36,9 @@ impl Tip {
     }
 
     /// A tooltip drawn by `render`.
-    pub fn element<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+    pub(crate) fn element<E: IntoElement>(
+        render: impl Fn(&mut Window, &mut App) -> E + 'static,
+    ) -> Self {
         Self {
             words: Words::Drawn(Box::new(move |window, cx| {
                 render(window, cx).into_any_element()
@@ -48,14 +49,14 @@ impl Tip {
     }
 
     /// With the key bound to `action` in `context` after its words.
-    pub fn action(mut self, action: &dyn gpui::Action, context: Option<&str>) -> Self {
+    pub(crate) fn action(mut self, action: &dyn gpui::Action, context: Option<&str>) -> Self {
         self.action = Some((action.boxed_clone(), context.map(gpui::SharedString::new)));
         self
     }
 
     /// The tooltip, as its window draws it, kept where [`put_tooltips_away`]
     /// reaches it.
-    pub fn build(self, _: &mut Window, cx: &mut App) -> AnyView {
+    pub(crate) fn build(self, _: &mut Window, cx: &mut App) -> AnyView {
         let tip = cx.new(|_| self);
         let tips = &mut cx.default_global::<Overlays>().tips;
         tips.retain(|t| t.upgrade().is_some());
@@ -67,13 +68,8 @@ impl Tip {
 impl Render for Tip {
     /// A floating box beside the pointer, held a margin off it: its words,
     /// then the key in the muted ink.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a tooltip's words a step over chrome, as gpui-component 0.8.0 lettered them"
-    )]
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
-        use crate::Layout as _;
-        use crate::Paint as _;
+        use crate::{FloatingSurface as _, Layout as _, Paint as _};
         use gpui::prelude::FluentBuilder as _;
         use gpui::{InteractiveElement as _, StatefulInteractiveElement as _, div};
         if self.away {
@@ -99,16 +95,13 @@ impl Render for Tip {
                     .h_flex()
                     .font_family(p.font_family.clone())
                     .m_3()
-                    .bg(p.popover)
-                    .text_color(p.popover_foreground)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_md()
+                    .floating_surface(cx)
+                    // The size of a control, so a control's corner.
                     .rounded(p.radius)
                     .justify_between()
                     .py_0p5()
                     .px_2()
-                    .text_sm()
+                    .text_size(crate::tokens::CHROME_TEXT)
                     .gap_3()
                     .child(div().child(words))
                     .when_some(key, |tip, key| {
@@ -242,7 +235,7 @@ pub fn tooltip_guard(
 /// of the pointer. Its builder is the one thing of it this side can reach, so
 /// while the press rests it builds nothing; gpui counts that as shown, and
 /// asks again only once the pointer has left the control and come back.
-pub fn tip(
+pub(crate) fn held_tip(
     build: impl Fn(&mut Window, &mut App) -> AnyView + 'static,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |window, cx| {
@@ -264,12 +257,29 @@ pub fn tip(
 const WRAPPING_TIP_W: gpui::Rems = gpui::rems(24.);
 
 /// A tooltip saying `words`, wrapping past [`WRAPPING_TIP_W`] (at the
-/// window's own scale, not a page's zoom), kept away as [`tip`] keeps one.
-pub fn wrapping_tip(
+/// window's own scale, not a page's zoom), kept away as
+/// [`held_tip`] keeps one.
+pub fn tip(
     words: impl Into<gpui::SharedString>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let words = words.into();
-    tip(move |window, cx| Tip::new(words.clone()).build(window, cx))
+    held_tip(move |window, cx| Tip::new(words.clone()).build(window, cx))
+}
+
+/// [`tip`], with the key bound to `action`, where it has one, after the words.
+pub fn keyed_tip(
+    words: impl Into<gpui::SharedString>,
+    action: Option<&dyn gpui::Action>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (words, action) = (words.into(), action.map(|action| action.boxed_clone()));
+    held_tip(move |window, cx| {
+        let tip = Tip::new(words.clone());
+        match &action {
+            Some(action) => tip.action(action.as_ref(), None),
+            None => tip,
+        }
+        .build(window, cx)
+    })
 }
 
 /// What a tooltip kept away draws.
@@ -282,21 +292,38 @@ impl Render for Nothing {
 }
 
 /// A tooltip saying `lines`, one under another, each wrapping as
-/// [`wrapping_tip`]'s words do: a name whole, then the facts beside it that a
+/// [`tip`]'s words do: a name whole, then the facts beside it that a
 /// row cut. Lines rather than words joined by a newline, which the text
 /// shaper is never handed.
 pub fn lines_tip(
     lines: Vec<gpui::SharedString>,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    tip(move |window, cx| {
-        let lines = lines.clone();
-        Tip::element(move |_, _| {
+    column_tip(lines, None)
+}
+
+/// [`lines_tip`], and under them the whole of `path` in the machine's face.
+pub fn path_tip(
+    lines: Vec<gpui::SharedString>,
+    path: impl Into<gpui::SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    column_tip(lines, Some(path.into()))
+}
+
+fn column_tip(
+    lines: Vec<gpui::SharedString>,
+    path: Option<gpui::SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    held_tip(move |window, cx| {
+        let (lines, path) = (lines.clone(), path.clone());
+        Tip::element(move |_, cx| {
+            let mono = crate::Paint::palette(cx).mono_font_family.clone();
             gpui::div()
                 .max_w(WRAPPING_TIP_W)
                 .flex()
                 .flex_col()
                 .gap_0p5()
                 .children(lines.iter().cloned())
+                .children((path.clone()).map(|path| gpui::div().font_family(mono).child(path)))
         })
         .build(window, cx)
     })

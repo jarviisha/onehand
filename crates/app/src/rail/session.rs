@@ -112,12 +112,10 @@ pub(super) fn status_mark(
         .id(id)
         .role(gpui::accesskit::Role::Image)
         .aria_label(label.clone());
-    let tip = move |window: &mut Window, cx: &mut App| {
-        onehand_ui::Tip::new(label.clone()).build(window, cx)
-    };
+    let tip = onehand_ui::tip(label);
     match covered_by {
         Some(row) => mark.tooltip(covered_tip(row, tip)),
-        None => mark.tooltip(onehand_ui::tip(tip)),
+        None => mark.tooltip(tip),
     }
 }
 
@@ -337,11 +335,8 @@ pub(super) fn session_row(
                 .gap_2()
                 .child(status_mark(("status", uid).into(), signal, label, None, cx))
                 .child(
-                    faded(("title", uid), title, group.clone(), rest, hovered).tooltip(
-                        onehand_ui::tip(move |window, cx| {
-                            onehand_ui::Tip::new(tip.clone()).build(window, cx)
-                        }),
-                    ),
+                    faded(("title", uid), title, group.clone(), rest, hovered)
+                        .tooltip(onehand_ui::tip(tip)),
                 )
                 .child(on_hover(
                     &group,
@@ -381,9 +376,7 @@ pub(super) fn session_row(
                         hovered,
                     )
                     .text_color(meta_ink)
-                    .tooltip(covered_tip(&group, move |window, cx| {
-                        onehand_ui::Tip::new(meta_tip.clone()).build(window, cx)
-                    })),
+                    .tooltip(covered_tip(&group, onehand_ui::tip(meta_tip))),
                 )
                 .child(actions(
                     item,

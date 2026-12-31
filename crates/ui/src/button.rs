@@ -691,7 +691,7 @@ impl RenderOnce for Action {
                 _ => root,
             })
             .when_some(tooltip, |root, (words, key)| {
-                root.tooltip(crate::tip(move |window, cx| {
+                root.tooltip(crate::held_tip(move |window, cx| {
                     let tip = crate::Tip::new(words.clone());
                     match &key {
                         Some((action, context)) => {

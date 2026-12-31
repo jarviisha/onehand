@@ -643,9 +643,7 @@ impl IssuesView {
                     .text_color(ink)
                     .child(line),
             )
-            .tooltip(onehand_ui::tip(move |window, cx| {
-                onehand_ui::Tip::new(detail.clone()).build(window, cx)
-            }));
+            .tooltip(onehand_ui::tip(detail));
         let footer = div()
             .h_flex()
             .items_center()

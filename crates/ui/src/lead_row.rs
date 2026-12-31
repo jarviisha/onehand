@@ -164,7 +164,7 @@ impl RenderOnce for LeadRow {
             .child(title)
             .children(facts)
             .children(slot)
-            .tooltip(crate::wrapping_tip(hover_words(tip, &title_words)))
+            .tooltip(crate::tip(hover_words(tip, &title_words)))
             .when_some(opens, |row, open| row.opens(open));
         with_menu(surface, menu)
     }

@@ -144,9 +144,7 @@ impl RenderOnce for Plate {
             // A fill of its own, so a bare plate reads as a thing and not a
             // hole in what it rests on.
             .bg(p.secondary)
-            .when_some(self.tip, |plate, tip| {
-                plate.tooltip(crate::wrapping_tip(tip))
-            })
+            .when_some(self.tip, |plate, tip| plate.tooltip(crate::tip(tip)))
             .when_some(self.focus, |plate, focus| plate.track_focus(&focus))
             .when_some(self.press, |plate, press| {
                 plate

@@ -311,8 +311,8 @@ pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 's
 }
 
 /// The box a row's content stands in: one line at the chrome size, as the
-/// rows and controls around the menu are, never wider than [`MENU_ROW_MAX`], and free to shrink below
-/// its content, which it clips.
+/// rows and controls around the menu are, never wider than [`MENU_ROW_MAX`],
+/// and free to shrink below its content, which it clips.
 ///
 /// **The bound is on the row, not only on the menu.** The menu wraps each
 /// row in boxes that grow to whatever their content asks, and a line of words

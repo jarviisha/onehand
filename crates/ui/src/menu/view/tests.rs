@@ -19,6 +19,8 @@ type Heard = Rc<RefCell<Vec<String>>>;
 struct Page {
     focus: FocusHandle,
     menu: Option<gpui::AnyView>,
+    /// Where the menu stands from the window's left.
+    left: Pixels,
 }
 
 impl Render for Page {
@@ -28,7 +30,7 @@ impl Render for Page {
                 .debug_selector(|| "menu".into())
                 .absolute()
                 .top(px(10.))
-                .left(px(10.))
+                .left(self.left)
                 .children(self.menu.clone()),
         )
     }
@@ -37,6 +39,7 @@ impl Render for Page {
 struct Rig<'a> {
     cx: &'a mut VisualTestContext,
     page: FocusHandle,
+    view: Entity<Page>,
     menu: Entity<MenuView>,
     heard: Heard,
 }
@@ -54,6 +57,7 @@ fn rig(
         |_, _| Page {
             focus: page,
             menu: None,
+            left: px(10.),
         }
     });
     cx.simulate_resize(size(px(1600.), px(900.)));
@@ -79,6 +83,7 @@ fn rig(
     Rig {
         cx,
         page,
+        view,
         menu,
         heard,
     }
@@ -268,6 +273,9 @@ fn a_press_on_a_still_row_does_nothing(cx: &mut TestAppContext) {
     let at = rig.bounds("still").center();
     rig.click(at);
     assert!(rig.heard().is_empty());
+    // Nor does Enter, with the pointer resting on it.
+    rig.key("enter");
+    assert!(rig.heard().is_empty());
 }
 
 #[gpui::test]
@@ -376,6 +384,25 @@ fn a_long_menu_scrolls_inside_its_window(cx: &mut TestAppContext) {
         "beside it: {x:?} {menu:?}"
     );
     assert!(y.bottom() <= window.height, "inside the window: {y:?}");
+    rig.key("enter");
+    assert_eq!(rig.heard(), ["x", "closed"]);
+}
+
+/// Against the window's right a submenu opens on the left, and the keys that
+/// enter and leave it turn round with it.
+#[gpui::test]
+fn a_submenu_with_no_room_on_the_right_opens_on_the_left(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, nested);
+    let page = rig.view.clone();
+    page.update(rig.cx, |page, cx| {
+        page.left = px(1400.);
+        cx.notify();
+    });
+    rig.cx.run_until_parked();
+    rig.key("up");
+    rig.key("left");
+    let (menu, x) = (rig.bounds("menu"), rig.bounds("x"));
+    assert!(x.right() < menu.left() + px(10.), "{x:?} {menu:?}");
     rig.key("enter");
     assert_eq!(rig.heard(), ["x", "closed"]);
 }

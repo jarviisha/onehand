@@ -433,9 +433,7 @@ fn activity(issue: &LocalIssue, cx: &mut Context<IssuesView>) -> AnyElement {
                                 .flex_none()
                                 .w(AGE_W)
                                 .text_color(muted)
-                                .tooltip(onehand_ui::tip(move |window, cx| {
-                                    onehand_ui::Tip::new(moment(at)).build(window, cx)
-                                }))
+                                .tooltip(onehand_ui::tip(moment(at)))
                                 .child(onehand_core::rel_time(now, at)),
                         )
                         .child(div().flex_1().min_w_0().child(text))

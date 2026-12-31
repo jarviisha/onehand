@@ -175,7 +175,10 @@ impl MenuView {
     fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
         if self.selected != Some(ix) {
             self.selected = Some(ix);
-            self.scroll.scroll_to_item(ix);
+            // The first that acts brings what stands over it into view too, its
+            // heading.
+            let first = !self.items[..ix].iter().any(Self::acts);
+            self.scroll.scroll_to_item(if first { 0 } else { ix });
             cx.notify();
         }
     }
@@ -209,7 +212,7 @@ impl MenuView {
     }
 
     fn opens_left(&self) -> bool {
-        matches!(self.submenu_side.0, Anchor::TopRight | Anchor::BottomRight)
+        self.submenu_side.0 == Anchor::TopRight
     }
 
     /// Whether the menu it hangs from has its submenus open on the right.
@@ -294,7 +297,9 @@ impl MenuView {
     /// back where it was, so a dialog it opens gives it back there, not to
     /// a menu gone; nothing for a row that does not act.
     fn activate(&mut self, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Item::Row(row)) = self.selected.and_then(|ix| self.items.get(ix)) else {
+        let at = self.selected.and_then(|ix| self.items.get(ix));
+        // The pointer selects a refused row too, as it rests on it.
+        let Some(Item::Row(row)) = at.filter(|item| Self::acts(item)) else {
             return;
         };
         let press = row.press.clone();
@@ -346,21 +351,15 @@ impl MenuView {
     }
 
     /// Which side a submenu opens on: the right, unless the menu at its
-    /// widest would pass the window's edge and the left has more room; above its row where the menu
-    /// passes the window's foot.
+    /// widest would pass the window's edge and the left has more room.
     fn place_submenus(&mut self, window: &Window) {
         let room = window.bounds().size;
         let bounds = self.bounds;
         let past = self.max_w + bounds.origin.x > room.width;
-        let (anchor, left) = if past && bounds.left() > room.width - bounds.right() {
+        self.submenu_side = if past && bounds.left() > room.width - bounds.right() {
             (Anchor::TopRight, -SUBMENU_LEFT)
         } else {
             (Anchor::TopLeft, bounds.size.width - SUBMENU_OVERLAP)
-        };
-        self.submenu_side = if bounds.bottom() > room.height {
-            (anchor.other_side_along(gpui::Axis::Vertical), left)
-        } else {
-            (anchor, left)
         };
     }
 
@@ -505,7 +504,6 @@ impl MenuView {
                 )
                 .when(selected, |this| {
                     let (anchor, left) = self.submenu_side;
-                    let below = matches!(anchor, Anchor::BottomLeft | Anchor::BottomRight);
                     this.child(
                         deferred(
                             anchored()
@@ -514,8 +512,7 @@ impl MenuView {
                                     div()
                                         .id("submenu")
                                         .occlude()
-                                        .when(below, |this| this.bottom_0())
-                                        .when(!below, |this| this.top_neg_1())
+                                        .top_neg_1()
                                         .left(left)
                                         .child(menu.clone()),
                                 )

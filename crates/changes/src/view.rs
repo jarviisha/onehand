@@ -622,7 +622,7 @@ impl ChangesView {
             .child(files_said(totals.files))
             .children(counts);
         let said = match left_out {
-            Some(words) => said.tooltip(onehand_ui::wrapping_tip(format!("Not in these: {words}"))),
+            Some(words) => said.tooltip(onehand_ui::tip(format!("Not in these: {words}"))),
             None => said,
         };
         let scope = listing.map(|listing| listing.place.scope());

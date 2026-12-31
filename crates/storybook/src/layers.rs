@@ -12,7 +12,7 @@ use gpui::{
 use onehand_ui::tokens::PAGE_NARROW;
 use onehand_ui::{
     Confirm, DialogRole, Layout as _, Overlays as _, Quiet as _, Short as _, Toast, action,
-    confirm_on, dialog_actions, lines_tip, markdown, meta_line, toast, wrapping_tip,
+    confirm_on, dialog_actions, lines_tip, markdown, meta_line, tip, toast,
 };
 
 /// What a button of this view opens.
@@ -223,15 +223,15 @@ fn tooltips(cx: &App) -> AnyElement {
                     .into_any_element(),
             ),
             (
-                "wrapping_tip",
+                "tip",
                 over("layers-tip-wrapping", "Long words")
-                    .tooltip(wrapping_tip(words()))
+                    .tooltip(tip(words()))
                     .into_any_element(),
             ),
             (
-                "wrapping_tip, unbroken",
+                "tip, unbroken",
                 over("layers-tip-unbroken", "Unbroken words")
-                    .tooltip(wrapping_tip(unbroken()))
+                    .tooltip(tip(unbroken()))
                     .into_any_element(),
             ),
             (
@@ -265,7 +265,7 @@ pub(crate) fn layers(this: &Entity<Storybook>, cx: &App) -> AnyElement {
             cx,
         ),
         section(
-            "wrapping_tip",
+            "tip",
             "What the pointer is told: a button's tooltip, words that wrap, lines",
             tooltips(cx),
             cx,

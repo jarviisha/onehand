@@ -80,7 +80,7 @@ pub(crate) struct Layer {
     settling: Option<FocusHandle>,
     /// Enter is running a press: a dialog it closes settles first.
     by_key: bool,
-    /// Enter is down: the last key pressed, and not let go.
+    /// Enter is down: pressed, and not heard let go.
     down: bool,
 }
 
@@ -127,9 +127,8 @@ impl Layer {
         set(false, cx);
     }
 
-    /// A key went down in `window`, or came up: `down` where that was Enter
-    /// pressed.
-    pub(super) fn key_went(down: bool, window: &Window, cx: &mut App) {
+    /// Enter went `down` in `window`, or came up.
+    pub(super) fn enter_went(down: bool, window: &Window, cx: &mut App) {
         if let Some(layer) = Self::of(window, cx) {
             layer.update(cx, |layer, _| {
                 layer.down = down;

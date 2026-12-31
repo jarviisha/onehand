@@ -193,7 +193,10 @@ fn pin_folder(
         cx.update_global::<Shared, _>(|shared, _| shared.projects.pin_folder(id, folder, pin));
     match pinned {
         Ok(fx) => crate::projects::carry(fx, cx),
-        Err(why) => window.toast(onehand_ui::toast::error(why), cx),
+        Err(why) => window.toast(
+            crate::toast::failed("Choosing where the worktree builds", why),
+            cx,
+        ),
     }
     cx.refresh_windows();
 }
@@ -232,7 +235,10 @@ fn pick(
         cx.update_global::<Shared, _>(|shared, _| shared.projects.pick_build_host(id, host));
     match picked {
         Ok(fx) => crate::projects::carry(fx, cx),
-        Err(why) => window.toast(onehand_ui::toast::error(why), cx),
+        Err(why) => window.toast(
+            crate::toast::failed("Choosing where the project builds", why),
+            cx,
+        ),
     }
     cx.refresh_windows();
 }
