@@ -173,7 +173,7 @@ pub(crate) fn row(
             }
             _ => return None,
         },
-        Part::PageHead | Part::TabChip => return None,
+        Part::PageHead | Part::Tab => return None,
     };
     Some(drawn)
 }

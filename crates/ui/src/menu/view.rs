@@ -175,10 +175,16 @@ impl MenuView {
     fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
         if self.selected != Some(ix) {
             self.selected = Some(ix);
-            // The first row brings the heading over it into view too.
-            let first = !(self.items[..ix].iter())
-                .any(|item| matches!(item, Item::Row(_) | Item::Submenu { .. }));
-            self.scroll.scroll_to_item(if first { 0 } else { ix });
+            // The first row brings the heading over it into view too, and the
+            // last the line under it that says the list is cut.
+            let row = |item: &Item| matches!(item, Item::Row(_) | Item::Submenu { .. });
+            let (before, after) = (&self.items[..ix], &self.items[ix + 1..]);
+            self.scroll
+                .scroll_to_item(match (before.iter().any(row), after.iter().any(row)) {
+                    (false, _) => 0,
+                    (true, false) => self.items.len() - 1,
+                    (true, true) => ix,
+                });
             cx.notify();
         }
     }

@@ -33,18 +33,16 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **The desktop's wish for less motion is read once on macOS and Windows**, at launch. A choice
   in Settings goes back to the desktop only by taking `reduce_motion` out of the file, as does an
   older file holding `reduce_motion = false`, which now reads as a chosen Off.
-- **A submenu's row is lettered a step larger, and a menu's group heading stands as tall as a
-  row**, kept from their old toolkit; so is a long menu's scrollbar over a row's fill, not its
-  words.
+- **A long menu's scrollbar stands over a row's fill**, not its words.
 - **A wide table's scrollbar, while shown, takes presses on its last row's foot**: no lane.
-- **A menu row made `.still(…)` cannot say why** (*Move up* on a workflow's first step);
-  `menu_refused` can. `row_menu_items` rows and the Issues menus say theirs on hover.
 - **A cut name is not said whole everywhere.** The rail, project pages, dock tabs,
   `named_row` rows, the Issues page and a board's task titles give it in a tooltip; the Issues
   tab's rows (wrapped to two lines), a workflow's, a plugin's and a file's name in their lists, a
   session's in the pane header and a page title do not yet.
 - **A tooltip comes back only once the pointer leaves the control after a press.** gpui's tooltip
   cannot be asked again from outside.
+- **Tab in a long text box of a fixed height indents its line**, so the keyboard leaves it only by
+  Esc; the composer and a one-line field pass Tab on.
 - **A form dialog's body does not follow the keyboard.** In a short window, a field tabbed to below
   the cut stays out of view, and a refusal at the body's end is not scrolled to: a field never
   asks to be. A list inside the form scrolls the form with it.
@@ -53,14 +51,17 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **The project page's head keeps its actions whole at the narrowest pane**, so the project's
   name and path are cut to a letter; a board task's trail cuts the project's crumb the same way.
 - **Some window behaviour has no automated test**: Settings' drafts kept across leaving the page,
-  a failed write said once, and focus handed back when a dialog closes. Checked by hand.
+  and a failed write said once. Checked by hand.
 
 ## Waiting and failing
 
 - **Most failure toasts give their way out in words.** Only opening a local shell or a document,
   exporting a conversation and restarting a host's service offer *Try again*, which a document too
   large or not text fails again.
-- **A toast takes no tab stop**: its close mark and *Try again* take the pointer only.
+- **A screen reader is not interrupted by a failure's toast**: GPUI has no live region, so its
+  role says what it is once reached.
+- **A toast's button that a dialog opened over, gone by the time that dialog closes,** leaves the
+  keyboard to the conversation, not where it was before.
 - **An icon button's spinner shows the moment its work starts**; a worded button draws none and
   refuses at once.
 - **A waiting line that left the screen with its view shows at once** if the view comes back still
@@ -152,8 +153,7 @@ What this build does not do, by choice or not yet: an unwritten gap reads as a b
 - **The Plugins mode stops where Claude Code's command line does**: Claude Code only, no
   auto-update or roll-back, a scope once set cannot return to unset, plugins from managed
   settings are not listed, *Change scope* is an install plus a removal, the pending banner counts
-  only this mode's changes, the catalog sorts by popularity only, and a submenu's title row draws
-  the arrow cursor.
+  only this mode's changes, and the catalog sorts by popularity only.
 - **The Plugins mode comes with the window**: an agent added later brings it to the next window,
   since the Workbench builds its modes once.
 - **The remote bridge does not stream the transcript.** A finished turn carries only the end of

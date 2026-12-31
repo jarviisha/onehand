@@ -527,7 +527,9 @@ impl ChangesView {
             cx,
         );
         let open = self.plan.sections.iter().any(Section::is_open);
+        // Its picker brings its own inset.
         mode_strip()
+            .tabs()
             .child(self.comparison(cx))
             .child(div().flex_1())
             .child(

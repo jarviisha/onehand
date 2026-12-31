@@ -10,6 +10,7 @@ use gpui::{
     Action, App, BorrowAppContext, Context, InteractiveElement, IntoElement, KeyBinding, Keystroke,
     ParentElement, Render, Styled, Window, div,
 };
+use onehand_terminal_ui::GRID_CONTEXT;
 use onehand_ui::Layout;
 use onehand_ui::Paint;
 
@@ -345,8 +346,9 @@ fn fixed_bindings() -> Vec<KeyBinding> {
     vec![
         KeyBinding::new("enter", SaveShortcut, Some("ShortcutEditor > Input")),
         KeyBinding::new("escape", CancelShortcut, Some("ShortcutEditor > Input")),
-        KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
-        KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
+        // The grid alone, so Tab goes on from the controls around it.
+        KeyBinding::new("tab", gpui::NoAction, Some(GRID_CONTEXT)),
+        KeyBinding::new("shift-tab", gpui::NoAction, Some(GRID_CONTEXT)),
         // A selection standing elsewhere in the window must not take a
         // PTY's interrupt for a Copy.
         KeyBinding::new("ctrl-c", gpui::NoAction, Some("Terminal")),
@@ -696,14 +698,22 @@ mod tests {
 
     #[test]
     fn terminal_tab_passthrough_and_library_bindings_survive_rebinding() {
-        let library = vec![
+        let mut library = vec![
             KeyBinding::new("tab", FieldKey, None),
-            KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
-            KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
+            KeyBinding::new("shift-tab", FieldKey, None),
         ];
+        library.extend(fixed_bindings());
         let map = Keymap::new(replace(library, &Overrides::new()));
-        assert_eq!(action_at(&map, "tab", &["Shell", "Terminal"]), None);
-        assert_eq!(action_at(&map, "shift-tab", &["Shell", "Terminal"]), None);
+        for key in ["tab", "shift-tab"] {
+            let grid = ["Shell", "Terminal", GRID_CONTEXT];
+            assert_eq!(action_at(&map, key, &grid), None, "{key}: the program's");
+            // The strip over the grid: a shell's row, *New terminal*, a mode.
+            assert_eq!(
+                action_at(&map, key, &["Shell", "Terminal"]),
+                Some(FieldKey.name().into()),
+                "{key}: goes on from the panel's own controls"
+            );
+        }
         assert_eq!(
             action_at(&map, "tab", &["Shell", "Input"]),
             Some(FieldKey.name().into())

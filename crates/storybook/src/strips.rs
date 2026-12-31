@@ -41,8 +41,8 @@ pub(crate) fn head(key: &str, title: &str, case: Case, cx: &App) -> Option<AnyEl
 }
 
 /// A row of tabs as an issue draws its own, the tab named `title` chosen
-/// between two short ones, and a tab that
-/// does not fit wrapped under the others rather than cut off.
+/// between two short ones, and a tab that does not fit wrapped under the
+/// others rather than cut off.
 pub(crate) fn issue_tabs(key: &str, title: &str) -> AnyElement {
     let chip = |i: usize, label: &str, chosen: bool| {
         tab(

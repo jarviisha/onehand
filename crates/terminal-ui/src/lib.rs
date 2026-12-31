@@ -9,6 +9,7 @@
 pub mod ansi;
 
 use gpui::{App, AppContext as _, Entity, SharedString, Window};
+pub use gpui_terminal::GRID_CONTEXT;
 use gpui_terminal::{ColorPalette, TerminalConfig, TerminalView};
 use onehand_ui::Paint as _;
 use portable_pty::{CommandBuilder, NativePtySystem, PtySize, PtySystem as _};

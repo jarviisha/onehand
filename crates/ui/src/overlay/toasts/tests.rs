@@ -397,7 +397,10 @@ fn a_press_on_a_toast_leaves_the_keyboard(cx: &mut TestAppContext) {
     assert!(rig.on(&stop), "its words");
     let button = rig.bounds("toast-way-out-1").expect("drawn").center();
     rig.cx.simulate_click(button, Modifiers::none());
-    rig.cx.simulate_click(button, Modifiers::none());
+    rig.cx.run_until_parked();
+    // Where it is drawn on its way out.
+    let going = rig.bounds("toast-way-out-1").expect("drawn").center();
+    rig.cx.simulate_click(going, Modifiers::none());
     assert_eq!(presses.get(), 1);
     rig.keys("tab");
     assert!(rig.on(&stop), "no stop on its way out");

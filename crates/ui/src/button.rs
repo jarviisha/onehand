@@ -432,9 +432,8 @@ impl Action {
         self.variant(Variant::Link)
     }
 
-    /// Its words alone, with no fill or edge of a button's: a tab's name,
-    /// which its tab already frames, at the chrome size whatever the button's,
-    /// in the muted ink and, selected, in the content one.
+    /// Its words alone, with no fill or edge of a button's, at the chrome size
+    /// whatever the button's, in the muted ink and, selected, in the content one.
     pub fn words_only(self) -> Self {
         self.variant(Variant::Text)
     }

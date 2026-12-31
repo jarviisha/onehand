@@ -569,15 +569,14 @@ For long content, a narrow container, a large zoom or an overfull list.
 #### K-30 A dialog is sized by its role, titled and footed by its own builders
 
 - When: a dialog holds fields or something to read.
-- Then: `Dialog::size` by role (`DialogSize::Question` at its own width, `.short()`
-  controls; `Form` at `DIALOG_FORM`, `.tall()`; `Viewer`; `Table`), inside the window. Title
-  row `DialogBody::titled` (or `form`, its body scrolling); blockers above the foot
-  (`problem_line`); foot `dialog_actions` at the fields' size, the danger word standing in the
-  primary's place, a third action on the secondary fill ([`C-06`](../DESIGN.md#c-06-a-ghost-never-starts-a-line-alone)).
+- Then: its `DialogRole` (`Question`, `Form`, `Editor`, `Reader`, `Table`) gives its width, its
+  controls' size and whether a press beside it closes it. Title row `titled`; blockers above
+  the foot (`problem_line`); foot `DialogActions`, the danger word in the primary's place, a
+  third action on the secondary fill ([`C-06`](../DESIGN.md#c-06-a-ghost-never-starts-a-line-alone)).
 - Unless: a question without fields (a retry, a removal) is an alert ([`S-13`](#s-13-a-removal-that-cannot-be-undone-asks-first)), titled by
   `Alert::title` without a close mark; a start that fails is said once, in an error toast.
 - Checked by: api; tests `a_dialog_role_never_runs_past_the_window`,
-  `dialog_actions_stand_in_order`; review for the control sizes.
+  `dialog_actions_stand_in_order`.
 
 #### K-31 A dialog that starts a run says what the run is before its fields
 
@@ -737,7 +736,7 @@ For long content, a narrow container, a large zoom or an overfull list.
   which forms a failure), one sentence, no trailing period: `error` when
   an action failed; `warning` when done only in part, or something now needs the person;
   `success` when a long or background action finished that the screen does not show; `info`
-  for news that asks for nothing.
+  for news that asks for nothing. One with a way out stays, and Tab reaches it.
 - Checked by: test `a_toast_is_one_sentence_without_its_period`; review for the kind.
 
 ### Confirming a removal
@@ -789,20 +788,19 @@ Keyboard focus and its ring are [`T-24`](../DESIGN.md#t-24-keyboard-focus-is-the
 
 - When: a dialog, a popup or a floating panel opens or closes.
 - Then: it opens focused on its first field, else its primary action. Esc closes the innermost
-  layer only, asking first if a form in it holds unsaved changes; on closing, focus returns to
+  layer only, asking first if it holds a changed long text (`keeps`); on closing, focus returns to
   what opened it, or the conversation if that is gone. Focus never stays on what is not drawn.
 - Unless: a panel floating beside the list it was picked from leaves focus on the list ([`K-17`](#k-17-a-list-pages-keys-move-the-selection-itself)).
   A page is a place, not a layer: Esc leaves it be.
-- Checked by: review.
+- Checked by: test `every_long_text_is_asked_about_before_it_goes`; review.
 
 #### W-05 Enter in a dialog's one-line field presses its primary action
 
 - When: Enter is pressed in a dialog.
-- Then: in a one-line field it presses the primary action, doing nothing while that refuses or
-  works; refused input keeps the dialog open, saying why.
-- Unless: a multi-line field keeps Enter for a new line; Enter on a focused button presses
-  nothing.
-- Checked by: review.
+- Then: in a one-line field it presses the primary, on a button that button, elsewhere nothing;
+  one that refuses or works stays unpressed, and refused input keeps the dialog open, saying why.
+- Unless: a multi-line field keeps Enter for a new line; an alert is answered as `S-13` says.
+- Checked by: test `a_held_enter_answers_no_question`; review.
 
 #### W-06 A plain key never fires while a field holds the caret
 

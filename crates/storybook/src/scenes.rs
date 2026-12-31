@@ -143,7 +143,7 @@ pub(crate) fn used_in(part: Part) -> Option<&'static str> {
         Part::ReadingLine => {
             Some("Used in the transcript: a block of work, a thought, a changed file, a subagent")
         }
-        Part::PageHead | Part::TabChip => None,
+        Part::PageHead | Part::Tab => None,
     }
 }
 
@@ -179,7 +179,7 @@ fn slot(part: Part) -> usize {
         Part::LeadRow => 1,
         Part::FoldRow => 2,
         Part::PickRow => 3,
-        Part::TreeRow | Part::NavRow | Part::ReadingLine | Part::PageHead | Part::TabChip => 4,
+        Part::TreeRow | Part::NavRow | Part::ReadingLine | Part::PageHead | Part::Tab => 4,
     }
 }
 
@@ -280,7 +280,7 @@ pub(crate) fn scene(
         Part::FoldRow => runs(&this, scenes, handles, cx),
         Part::PickRow => issues(&this, scenes, cx),
         Part::TreeRow => files(&this, scenes, cx),
-        Part::NavRow | Part::ReadingLine | Part::PageHead | Part::TabChip => return None,
+        Part::NavRow | Part::ReadingLine | Part::PageHead | Part::Tab => return None,
     };
     let said = scenes.said[slot(part)]
         .clone()

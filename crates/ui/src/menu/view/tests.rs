@@ -388,6 +388,27 @@ fn a_long_menu_scrolls_inside_its_window(cx: &mut TestAppContext) {
     assert_eq!(rig.heard(), ["x", "closed"]);
 }
 
+/// The last row brings the line under it into view, which says a list is cut.
+#[gpui::test]
+fn the_last_row_shows_the_line_under_it(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, |menu, _, _, heard| {
+        (0..50usize)
+            .fold(menu, |menu, i| menu.item(menu_item(format!("row {i}"))))
+            .item(row("last", heard))
+            .heading("9 more")
+    });
+    rig.cx.simulate_resize(size(px(720.), px(480.)));
+    rig.cx.run_until_parked();
+    rig.key("up");
+    assert_eq!(rig.selected(), Some(50));
+    let (menu, last) = (rig.bounds("menu"), rig.bounds("last"));
+    assert!(last.top() > menu.top(), "in view: {last:?} {menu:?}");
+    assert!(
+        last.bottom() + px(20.) <= menu.bottom(),
+        "the line under it is not: {last:?} {menu:?}"
+    );
+}
+
 /// Against the window's right a submenu opens on the left, and the keys that
 /// enter and leave it turn round with it.
 #[gpui::test]
