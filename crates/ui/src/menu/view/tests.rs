@@ -409,6 +409,22 @@ fn the_last_row_shows_the_line_under_it(cx: &mut TestAppContext) {
     );
 }
 
+/// So does a menu whose build closed it on a separator, which is not drawn.
+#[gpui::test]
+fn the_last_row_is_reached_before_a_closing_separator(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, |menu, _, _, heard| {
+        (0..50usize)
+            .fold(menu, |menu, i| menu.item(menu_item(format!("row {i}"))))
+            .item(row("last", heard))
+            .separator()
+    });
+    rig.cx.simulate_resize(size(px(720.), px(480.)));
+    rig.cx.run_until_parked();
+    rig.key("up");
+    let (menu, last) = (rig.bounds("menu"), rig.bounds("last"));
+    assert!(last.bottom() <= menu.bottom(), "{last:?} {menu:?}");
+}
+
 /// Against the window's right a submenu opens on the left, and the keys that
 /// enter and leave it turn round with it.
 #[gpui::test]

@@ -118,7 +118,9 @@ pub(super) fn submenu(
 }
 
 impl MenuView {
-    fn new(menu: Menu, cx: &mut Context<Self>) -> Self {
+    fn new(mut menu: Menu, cx: &mut Context<Self>) -> Self {
+        // A separator closing the menu parts nothing.
+        menu.items.pop_if(|item| matches!(item, Item::Separator));
         Self {
             focus: cx.focus_handle(),
             items: menu.items,
@@ -561,13 +563,10 @@ impl Render for MenuView {
             Item::Row(row) => row.icon.is_some() || row.checked,
             Item::Separator | Item::Heading(_) | Item::Submenu { .. } => false,
         });
-        let count = self.items.len();
         let rows = self
             .items
             .iter()
             .enumerate()
-            // A separator closing the menu parts nothing.
-            .filter(|(ix, item)| !(*ix + 1 == count && matches!(item, Item::Separator)))
             .map(|(ix, item)| self.row(ix, item, slot, window, cx))
             .collect::<Vec<_>>();
         let view = cx.entity().downgrade();

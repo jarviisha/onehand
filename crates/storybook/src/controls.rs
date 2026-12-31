@@ -11,7 +11,7 @@ use onehand_ui::{
     CodeBuffer, ControlSize, Icon, Layout as _, Locked as _, Named as _, Paint as _, Quiet as _,
     Refuses as _, RowAct, Short as _, ShortIcon as _, TextArea, TextBox, action, choice,
     choice_mark, choice_track, code_buffer_view, field, fold_toggle, glyph, labelled_toggle,
-    menu_below, menu_command, menu_item, menu_row, page_search, path_link, picker, popup, row_more,
+    menu_below, menu_command, menu_item, page_search, path_link, picker, popup, row_more,
     search_input, segment, split_action, switch, text_area, text_input, toggle, warned_picker,
 };
 use std::rc::Rc;
@@ -317,14 +317,6 @@ fn menus(cx: &App) -> AnyElement {
                 Box::new(Sample),
                 SAMPLE_CONTEXT,
             ))
-            .item(menu_row(|_, _| {
-                div()
-                    .h_flex()
-                    .items_center()
-                    .gap_2()
-                    .child(glyph(Icon::Star))
-                    .child("Drawn by its caller")
-            }))
             .heading("Synced 2 minutes ago")
     };
     let trigger = action("controls-menu-trigger")
@@ -424,7 +416,7 @@ pub(crate) fn controls(fields_of: &Fields, cx: &App) -> AnyElement {
         ),
         section(
             "menu_below",
-            "What opens from a control: a menu (menu_item, menu_command, menu_row, menu_entry), a popup, a split action, a row's ⋯",
+            "What opens from a control: a menu (menu_item, menu_command, menu_entry), a popup, a split action, a row's ⋯",
             menus(cx),
             cx,
         ),

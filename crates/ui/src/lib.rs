@@ -104,7 +104,7 @@ pub use list_detail::{
 pub use list_popup::{list_popup, popup_list};
 pub use menu::{
     ContextMenu, Menu, MenuBelow, MenuCx, MenuEntry, MenuRow, Popup, key_hint, menu_below,
-    menu_command, menu_entry, menu_item, menu_removal, menu_row, popup, split_action,
+    menu_command, menu_entry, menu_item, menu_removal, popup, split_action,
 };
 pub use motion::choose_reduce_motion;
 pub use named_row::{LineInk, NamedRow, named_row, named_row_group};

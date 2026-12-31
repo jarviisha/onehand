@@ -306,7 +306,9 @@ const MENU_CHROME: Rems = rems(3.5);
 
 /// One row of a popup menu, drawing `render`'s content: for the rows that
 /// draw something other than a line of text, which [`menu_item`] makes.
-pub fn menu_row<E: IntoElement>(render: impl Fn(&mut Window, &mut App) -> E + 'static) -> MenuRow {
+pub(crate) fn menu_row<E: IntoElement>(
+    render: impl Fn(&mut Window, &mut App) -> E + 'static,
+) -> MenuRow {
     MenuRow::drawing(move |_, window, cx| row_box(window).child(render(window, cx)))
 }
 

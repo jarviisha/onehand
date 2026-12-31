@@ -617,11 +617,7 @@ mod tests {
 
     #[test]
     fn remapping_unbinding_and_reset_return_old_keys_without_accumulating_bindings() {
-        let base = vec![
-            KeyBinding::new("tab", gpui::NoAction, Some("Terminal")),
-            KeyBinding::new("shift-tab", gpui::NoAction, Some("Terminal")),
-        ];
-        let defaults = replace(base, &Overrides::new());
+        let defaults = replace(fixed_bindings(), &Overrides::new());
         let count = defaults.len();
         let mut overrides = Overrides::from([
             ("toggle_workbench".into(), vec!["alt-j".into()]),
