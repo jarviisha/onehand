@@ -5,7 +5,6 @@
 
 use crate::controls::Quiet as _;
 use crate::controls::Refuses as _;
-use crate::controls::Short as _;
 use crate::controls::text_area;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, IntoElement, ParentElement, Styled, Window, div};
@@ -66,11 +65,10 @@ pub(crate) fn open_review(
     };
     let title: gpui::SharedString = format!("{}: waiting for approval", review.of).into();
     let answer = review.answer;
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(onehand_ui::DialogRole::Reader, cx, move |dialog, _, cx| {
         let approval = approval.clone();
         let (title, answer) = (title.clone(), answer.clone());
         dialog
-            .close_button(false)
             // A form's body: a long answer scrolls under the title, the
             // actions that answer it kept in view.
             .content(move |content, window, cx| {
@@ -101,14 +99,12 @@ pub(crate) fn open_review(
             .actions(
                 onehand_ui::dialog_actions(
                     crate::controls::action("workflow-review-close")
-                        .short()
                         .quiet(cx)
                         .label("Close")
                         .on_click(|_, window, cx| window.close_dialog(cx)),
                 )
                 .primary(
                     crate::controls::action("workflow-review-continue")
-                        .short()
                         .primary()
                         .label("Continue")
                         .on_click(move |_, window: &mut Window, cx: &mut App| {
@@ -129,7 +125,7 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
     });
     note.focus(window, cx);
     let changed = Rc::new(Cell::new(false));
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(onehand_ui::DialogRole::Editor, cx, move |dialog, _, cx| {
         // Built again on every frame, so the refusal follows the typing.
         let empty = note.value(cx).trim().is_empty();
         let send = {
@@ -150,11 +146,9 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
             }
         };
         let (note, changed) = (note.clone(), changed.get());
+        let written = note.clone();
         dialog
-            .close_button(false)
-            // A press beside it would throw the note being written away
-            // without asking.
-            .overlay_closable(false)
+            .keeps(move |cx| !written.value(cx).trim().is_empty())
             // A form's body, so the title and the actions stay in view in a
             // window too short to hold the note.
             .content(move |content, window, cx| {
@@ -182,14 +176,12 @@ pub(crate) fn open_revise(approval: Approval, window: &mut Window, cx: &mut App)
             .actions(
                 onehand_ui::dialog_actions(
                     crate::controls::action("workflow-revise-cancel")
-                        .short()
                         .quiet(cx)
                         .label("Cancel")
                         .on_click(|_, window, cx| window.close_dialog(cx)),
                 )
                 .primary(
                     crate::controls::action("workflow-revise-send")
-                        .short()
                         .primary()
                         .label("Send back")
                         .refuses(empty.then_some("Say what to change first"))

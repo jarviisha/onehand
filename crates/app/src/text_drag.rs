@@ -114,8 +114,8 @@ mod tests {
         let cx = VisualTestContext::from_window(window, cx).into_mut();
         cx.simulate_resize(size(px(1000.), px(800.)));
         cx.update(|window, cx| {
-            window.open_dialog(cx, |dialog, _, _| {
-                dialog.close_button(false).child(
+            window.open_dialog(onehand_ui::DialogRole::Question, cx, |dialog, _, _| {
+                dialog.child(
                     div()
                         .debug_selector(|| "words".into())
                         .w(px(300.))

@@ -7,7 +7,6 @@
 
 use super::WorkflowsPage;
 use crate::controls::Quiet as _;
-use crate::controls::Short as _;
 use crate::controls::text_area;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Entity, ParentElement, Styled, Window, div};
@@ -29,9 +28,13 @@ pub(super) fn open(
     cx: &mut App,
 ) {
     let text = prompt.value(cx).to_string();
-    let editor = onehand_ui::TextArea::new(window, cx, |b| b.default_value(text));
+    let editor = onehand_ui::TextArea::new(window, cx, |b| b.default_value(text.clone()));
     let field = editor.clone();
-    window.open_dialog(cx, move |dialog, window, cx| {
+    let role = match read_only {
+        true => onehand_ui::DialogRole::Reader,
+        false => onehand_ui::DialogRole::Editor,
+    };
+    window.open_dialog(role, cx, move |dialog, _, cx| {
         let done = {
             let (page, prompt, editor) = (page.clone(), prompt.clone(), editor.clone());
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
@@ -42,14 +45,12 @@ pub(super) fn open(
             }
         };
         let dismiss = crate::controls::action("prompt-dialog-cancel")
-            .short()
             .quiet(cx)
             .label(if read_only { "Close" } else { "Cancel" })
             .on_click(|_, window, cx| window.close_dialog(cx));
         let footer = onehand_ui::dialog_actions(dismiss).when(!read_only, |actions| {
             actions.primary(
                 crate::controls::action("prompt-dialog-done")
-                    .short()
                     .primary()
                     .label("Use prompt")
                     .on_click(done),
@@ -62,12 +63,9 @@ pub(super) fn open(
             },
             editor.clone(),
         );
+        let (written, opened) = (editor.clone(), text.clone());
         dialog
-            .size(onehand_ui::DialogSize::Viewer, window)
-            .close_button(false)
-            // A press beside it would throw the prompt being written away
-            // without asking.
-            .overlay_closable(false)
+            .keeps(move |cx| !read_only && *written.value(cx) != *opened)
             .content(move |content, window, cx| {
                 let body = div()
                     .v_flex()

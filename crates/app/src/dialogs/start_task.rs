@@ -9,15 +9,15 @@ use gpui::{
     App, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement as _,
     ParentElement, Styled, Window, div,
 };
-use onehand_ui::Dialog;
+use onehand_ui::ControlSize;
 use onehand_ui::Layout as _;
-use onehand_ui::{ControlSize, Tall as _};
+use onehand_ui::{Dialog, DialogRole};
 
 /// The *Start task…* dialog. **No trigger**, for the other forms' reason:
 /// the shell decides whether it exists.
-pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn start_task(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.start_task_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let offers = crate::shell::start_task_offers(cx);
     let more = offers
@@ -49,17 +49,7 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
     let (focus, seat) = (draft.focus.clone(), draft.seat.clone());
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        // No field to type in: Enter presses nothing, and leaves the dialog
-        // up rather than closing it as the dialog's own confirm would.
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            false,
-            Vec::new(),
-            |_, _, _| {},
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             // Drawn now: the keyboard goes to the first control, once.
             if seat.replace(false) {
@@ -144,7 +134,6 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-start-task")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .refuses(starting.then(|| "The task is starting".to_string()))
@@ -154,7 +143,6 @@ pub(crate) fn start_task(shell: &Shell, window: &Window, cx: &mut Context<Shell>
             )
             .primary(
                 crate::controls::action("commit-start-task")
-                    .tall()
                     .primary()
                     .label("Start")
                     .loading(starting)

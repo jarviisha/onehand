@@ -7,20 +7,20 @@ use crate::controls::Refuses as _;
 use crate::controls::text_input;
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
-use onehand_ui::Dialog;
+use gpui::{App, ClickEvent, Context, ParentElement, Styled, div};
 use onehand_ui::Layout as _;
 use onehand_ui::Locked as _;
 use onehand_ui::{ControlSize, Tall as _};
+use onehand_ui::{Dialog, DialogRole};
 
 /// How many of the pull requests a lookup found the menu lists.
 const FOUND_SHOWN: usize = 20;
 
 /// The *Link pull request…* dialog. **No trigger**, for the other forms'
 /// reason: the shell decides whether it exists.
-pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn link_pull(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.link_pull_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let typed = draft.typed.clone();
     let (linking, error) = (draft.linking, draft.error.clone());
@@ -35,15 +35,7 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
         .collect();
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            refusal.is_none() && !linking,
-            vec![typed.focus_handle(cx)],
-            |shell, _, cx| shell.commit_link_pull(cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let muted = onehand_ui::Paint::palette(cx).muted_foreground;
             let picker = (!found.is_empty()).then(|| {
@@ -106,7 +98,6 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-link-pull")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .refuses(linking.then(|| "The pull request is being read".to_string()))
@@ -116,7 +107,6 @@ pub(crate) fn link_pull(shell: &Shell, window: &Window, cx: &mut Context<Shell>)
             )
             .primary(
                 crate::controls::action("commit-link-pull")
-                    .tall()
                     .primary()
                     .label("Link")
                     .loading(linking)

@@ -234,11 +234,9 @@ impl ChatPane {
 fn show_prompt(prompt: String, window: &mut Window, cx: &mut App) {
     let text = onehand_ui::TextArea::new(window, cx, |b| b.default_value(prompt));
     let field = text.clone();
-    window.open_dialog(cx, move |dialog, window, cx| {
+    window.open_dialog(onehand_ui::DialogRole::Reader, cx, move |dialog, _, cx| {
         let text = text.clone();
         dialog
-            .size(onehand_ui::DialogSize::Viewer, window)
-            .close_button(false)
             .titled(SharedString::from("Prompt"), cx)
             .child(
                 crate::controls::text_area(&text, cx)
@@ -247,7 +245,6 @@ fn show_prompt(prompt: String, window: &mut Window, cx: &mut App) {
             )
             .actions(onehand_ui::dialog_actions(
                 crate::controls::action("page-prompt-close")
-                    .short()
                     .quiet(cx)
                     .label("Close")
                     .on_click(|_, window, cx| window.close_dialog(cx)),

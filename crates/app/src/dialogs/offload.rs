@@ -10,16 +10,16 @@ use crate::shell::{Shell, offload_refusal};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::workspace::HostName;
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::Tall as _;
+use onehand_ui::{Dialog, DialogRole};
 use std::rc::Rc;
 
 /// The offload form. **No trigger**, for the other forms' reason: the shell
 /// decides whether it exists.
-pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn offload(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.offload_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let host = draft.host.clone();
     let sending = draft.sending.clone();
@@ -59,15 +59,7 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
         ),
     };
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            refusal.is_none(),
-            vec![host.focus_handle(cx)],
-            |shell, window, cx| shell.commit_offload(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let pick = {
                 let weak = weak.clone();
@@ -118,7 +110,6 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-offload")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -127,7 +118,6 @@ pub(crate) fn offload(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -
             )
             .primary(
                 crate::controls::action("commit-offload")
-                    .tall()
                     .primary()
                     .label(act)
                     .loading(sending.is_some())

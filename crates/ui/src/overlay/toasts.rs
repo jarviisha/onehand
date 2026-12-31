@@ -252,7 +252,7 @@ impl Render for Toasts {
             reason = "the toast column stands against the whole window"
         )]
         let tall = window.viewport_size().height;
-        let sheet = layer::Layer::sheet_width(window, cx);
+        let sheet = layer::Layer::has_sheet(window, cx);
         let column = div()
             .id("toasts")
             .occlude()
@@ -273,7 +273,7 @@ impl Render for Toasts {
         div()
             .absolute()
             .inset_0()
-            .when_some(sheet, |this, width| this.mr(width))
+            .when(sheet, |this| this.mr(super::sheet::SHEET_W))
             .child(column)
             .child(left)
             .into_any_element()

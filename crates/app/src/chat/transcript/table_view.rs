@@ -7,7 +7,7 @@
 
 use super::code_view::capped;
 use super::metrics::TEXT;
-use crate::controls::{Quiet as _, Short as _};
+use crate::controls::Quiet as _;
 use crate::tokens::{CHROME_TEXT, LEADING};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -35,58 +35,60 @@ pub(super) fn open(table: &Table, window: &mut Window, cx: &mut App) {
     let (shown, cut) = capped(&markdown, TABLE_VIEW_MAX_ROWS + 2);
     let shown = SharedString::from(shown.to_string());
     let held_back = cut.is_some();
-    window.open_dialog(cx, move |dialog, window, cx| {
-        let body = onehand_ui::markdown("table-view-body", shown.clone())
-            .selectable(true)
-            .style(super::prose::prose_style(window, cx));
-        let markdown = markdown.clone();
-        dialog
-            .size(onehand_ui::DialogSize::Table, window)
-            .close_button(false)
-            .titled("Table", cx)
-            .child(
-                div()
-                    .v_flex()
-                    .gap_2()
-                    .child(
-                        crate::dialogs::scrolled("table-view-scroll", TABLE_VIEW_MAX_H, body)
-                            // At the transcript's reading size: the renderer
-                            // sizes each column by text measured at the size
-                            // it inherits, and the table reads as it did.
-                            .text_size(TEXT)
-                            .line_height(relative(LEADING)),
-                    )
-                    .when(held_back, |col| {
-                        col.child(
-                            div()
-                                .text_size(CHROME_TEXT)
-                                .text_color(cx.palette().muted_foreground)
-                                .child(format!(
-                                    "Showing the first {TABLE_VIEW_MAX_ROWS} of {rows} rows. \
-                                     Copy takes them all."
-                                )),
+    window.open_dialog(
+        onehand_ui::DialogRole::Table,
+        cx,
+        move |dialog, window, cx| {
+            let body = onehand_ui::markdown("table-view-body", shown.clone())
+                .selectable(true)
+                .style(super::prose::prose_style(window, cx));
+            let markdown = markdown.clone();
+            dialog
+                .titled("Table", cx)
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_2()
+                        .child(
+                            crate::dialogs::scrolled("table-view-scroll", TABLE_VIEW_MAX_H, body)
+                                // At the transcript's reading size: the renderer
+                                // sizes each column by text measured at the size
+                                // it inherits, and the table reads as it did.
+                                .text_size(TEXT)
+                                .line_height(relative(LEADING)),
                         )
-                    }),
-            )
-            .actions(
-                onehand_ui::dialog_actions(
-                    crate::controls::action("table-view-close")
-                        .short()
-                        .quiet(cx)
-                        .label("Close")
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                )
-                .primary(
-                    crate::controls::action("table-view-copy")
-                        .short()
-                        .primary()
-                        .label("Copy")
-                        .on_click(move |_, _, cx: &mut App| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(markdown.to_string()));
+                        .when(held_back, |col| {
+                            col.child(
+                                div()
+                                    .text_size(CHROME_TEXT)
+                                    .text_color(cx.palette().muted_foreground)
+                                    .child(format!(
+                                        "Showing the first {TABLE_VIEW_MAX_ROWS} of {rows} rows. \
+                                     Copy takes them all."
+                                    )),
+                            )
                         }),
-                ),
-            )
-    });
+                )
+                .actions(
+                    onehand_ui::dialog_actions(
+                        crate::controls::action("table-view-close")
+                            .quiet(cx)
+                            .label("Close")
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .primary(
+                        crate::controls::action("table-view-copy")
+                            .primary()
+                            .label("Copy")
+                            .on_click(move |_, _, cx: &mut App| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    markdown.to_string(),
+                                ));
+                            }),
+                    ),
+                )
+        },
+    );
 }
 
 #[cfg(test)]

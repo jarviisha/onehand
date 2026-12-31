@@ -261,19 +261,10 @@ impl Shell {
                 .children(menu)
                 .child(kept_view)
                 .child(gpui::div().v_flex().gap_1().w_full().children(lines))
-                // Enter is the dialog's confirm: it retries as the primary
-                // button does, rather than closing with nothing done; while
-                // something blocks it, the dialog stays.
-                .on_ok({
-                    let retry = retry.clone();
-                    move |_, window, cx| {
-                        if blocked {
-                            return false;
-                        }
-                        retry(window, cx);
-                        true
-                    }
-                })
+                // Enter retries as the primary button does, rather than
+                // closing with nothing done; while something blocks it, the
+                // dialog stays.
+                .enter_answers()
                 .actions(footer(
                     "retry",
                     Some(with_current),
@@ -376,16 +367,7 @@ impl Shell {
                         .children(changes.iter().map(|line| gpui::div().child(line.clone()))),
                 )
                 .child(gpui::div().v_flex().gap_1().w_full().children(lines))
-                .on_ok({
-                    let retry = retry.clone();
-                    move |_, window, cx| {
-                        if blocked {
-                            return false;
-                        }
-                        retry(window, cx);
-                        true
-                    }
-                })
+                .enter_answers()
                 .actions(footer(
                     "retry-current",
                     None,
@@ -451,12 +433,10 @@ fn footer(
     cx: &App,
 ) -> onehand_ui::DialogActions {
     let cancel = crate::controls::action(SharedString::from(format!("{id}-cancel")))
-        .short()
         .quiet(cx)
         .label("Cancel")
         .on_click(|_, window: &mut Window, cx: &mut App| window.close_dialog(cx));
     let button = crate::controls::action(SharedString::from(format!("{id}-confirm")))
-        .short()
         .primary()
         .label(confirm);
     let button = match blocked {

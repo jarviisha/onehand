@@ -212,7 +212,7 @@ fn the_newest_stands_on_top_and_ten_are_shown(cx: &mut TestAppContext) {
 fn a_dialog_stands_over_a_toast(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     rig.cx.update(|window, cx| {
-        window.open_dialog(cx, |dialog, _, _| {
+        window.open_dialog(crate::DialogRole::Question, cx, |dialog, _, _| {
             dialog.child(div().h(px(400.)).child("A long form"))
         })
     });
@@ -235,11 +235,11 @@ fn a_dialog_stands_over_a_toast(cx: &mut TestAppContext) {
 fn a_toast_stands_beside_a_sheet(cx: &mut TestAppContext) {
     let mut rig = rig(cx);
     rig.cx
-        .update(|window, cx| window.open_sheet(cx, |sheet, _, _| sheet.size(px(300.))));
+        .update(|window, cx| window.open_sheet(cx, |sheet, _, _| sheet));
     rig.cx.run_until_parked();
     rig.push(crate::toast::info("Copied"));
     let card = rig.bounds("toast-1").expect("drawn");
-    assert_eq!(card.right(), px(1000.) - px(300.) - super::COLUMN_EDGE);
+    assert_eq!(card.right(), px(1000.) - px(420.) - super::COLUMN_EDGE);
 }
 
 #[gpui::test]

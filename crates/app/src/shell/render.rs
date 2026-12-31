@@ -308,75 +308,75 @@ impl Render for Shell {
             .children(
                 self.workflow_launcher
                     .is_some()
-                    .then(|| crate::dialogs::run_workflow(self, window, cx)),
+                    .then(|| crate::dialogs::run_workflow(self, cx)),
             )
             // And the add-a-project-on-a-host form, opened from the rail.
             .children(
                 self.host_project
                     .is_some()
-                    .then(|| crate::dialogs::add_host_project(self, window, cx)),
+                    .then(|| crate::dialogs::add_host_project(self, cx)),
             )
             // And the offload form, opened from a project's menu.
             .children(
                 self.offload_draft
                     .is_some()
-                    .then(|| crate::dialogs::offload(self, window, cx)),
+                    .then(|| crate::dialogs::offload(self, cx)),
             )
             // And the build host form, opened from Settings' Projects page.
             .children(
                 self.build_host_draft
                     .is_some()
-                    .then(|| crate::dialogs::build_host(self, window, cx)),
+                    .then(|| crate::dialogs::build_host(self, cx)),
             )
             // And the host builds form, opened from Settings' Hosts page.
             .children(
                 self.host_builds_draft
                     .is_some()
-                    .then(|| crate::dialogs::host_builds(self, window, cx)),
+                    .then(|| crate::dialogs::host_builds(self, cx)),
             )
             // And the routed command form, opened from the same page.
             .children(
                 self.route_draft
                     .is_some()
-                    .then(|| crate::dialogs::route(self, window, cx)),
+                    .then(|| crate::dialogs::route(self, cx)),
             )
             // And the board column form, opened from the same page.
             .children(
                 self.column_draft
                     .is_some()
-                    .then(|| crate::dialogs::column(self, window, cx)),
+                    .then(|| crate::dialogs::column(self, cx)),
             )
             // And *Start task…*, opened from an issue.
             .children(
                 self.start_task_draft
                     .is_some()
-                    .then(|| crate::dialogs::start_task(self, window, cx)),
+                    .then(|| crate::dialogs::start_task(self, cx)),
             )
             // And *Link pull request…*, opened from an issue.
             .children(
                 self.link_pull_draft
                     .is_some()
-                    .then(|| crate::dialogs::link_pull(self, window, cx)),
+                    .then(|| crate::dialogs::link_pull(self, cx)),
             )
             // And *Merge…*, opened from a task, an issue or *Push…*.
             .children(
                 self.merge
                     .form()
                     .is_some()
-                    .then(|| crate::dialogs::merge(self, window, cx)),
+                    .then(|| crate::dialogs::merge(self, cx)),
             )
             // And *Push…*, opened from the branch chip.
             .children(
                 self.push
                     .form()
                     .is_some()
-                    .then(|| crate::dialogs::push(self, window, cx)),
+                    .then(|| crate::dialogs::push(self, cx)),
             )
             // And the agent form, opened from Settings' rows, rebuilt every
             // frame.
             .children(
                 self.agent_form
-                    .then(|| crate::dialogs::agent_form(self, window, cx)),
+                    .then(|| crate::dialogs::agent_form(self, cx)),
             )
     }
 }

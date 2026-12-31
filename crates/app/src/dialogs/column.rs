@@ -7,9 +7,9 @@ use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
 use onehand_core::board::{MovesOn, Starts};
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
 use onehand_ui::{ControlSize, Tall as _};
+use onehand_ui::{Dialog, DialogRole};
 
 /// One choice of a track: its words, whether it is the one picked, and what
 /// picking it sets.
@@ -17,9 +17,9 @@ type Choice = (&'static str, bool, fn(&mut Shell, &mut Context<Shell>));
 
 /// The column form. **No trigger**, for the other forms' reason: the shell
 /// decides whether it exists.
-pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn column(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.column_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (name, limit) = (draft.name.clone(), draft.limit.clone());
     let (title, act) = match draft.editing {
@@ -58,16 +58,7 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
     };
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        // What is wrong with the entry is said in the form, which stays.
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            true,
-            vec![name.focus_handle(cx), limit.focus_handle(cx)],
-            |shell, window, cx| shell.save_column(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let pick = |set: fn(&mut Shell, &mut Context<Shell>)| {
                 let weak = weak.clone();
@@ -209,7 +200,6 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-column")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -218,7 +208,6 @@ pub(crate) fn column(shell: &Shell, window: &Window, cx: &mut Context<Shell>) ->
             )
             .primary(
                 crate::controls::action("save-column")
-                    .tall()
                     .primary()
                     .label(act)
                     .on_click(

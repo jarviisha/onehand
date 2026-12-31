@@ -173,7 +173,9 @@ fn a_grid_hears_focus_come_back_from_a_dialog(cx: &mut TestAppContext) {
     window
         .update(cx, |_, window, cx| {
             use onehand_ui::Overlays as _;
-            window.open_dialog(cx, |dialog, _, _| dialog.child("Rename"))
+            window.open_dialog(onehand_ui::DialogRole::Question, cx, |dialog, _, _| {
+                dialog.child("Rename")
+            })
         })
         .unwrap();
     cx.run_until_parked();

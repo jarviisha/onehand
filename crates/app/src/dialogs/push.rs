@@ -9,12 +9,12 @@ use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
 use gpui::{
     App, ClickEvent, Context, InteractiveElement as _, IntoElement as _, ParentElement,
-    StatefulInteractiveElement as _, Styled, Window, div,
+    StatefulInteractiveElement as _, Styled, div,
 };
 use onehand_core::push::request::Standing;
 use onehand_core::push::{COMMITS_SHOWN, Plan};
-use onehand_ui::Dialog;
 use onehand_ui::Layout as _;
+use onehand_ui::{Dialog, DialogRole};
 use onehand_ui::{Locked as _, Tall as _};
 
 /// How tall the commits stand before they scroll.
@@ -22,9 +22,9 @@ const COMMITS_H: gpui::Rems = gpui::rems(12.);
 
 /// The *Push…* dialog. **No trigger**, for the other forms' reason: the shell
 /// decides whether it exists.
-pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn push(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(form) = shell.push_form() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (title, words) = shell.push_words();
     let (title, words) = (title.clone(), words.clone());
@@ -43,16 +43,17 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
     let again = plan.is_none() && !reading;
     let keys = shell.push_focus().clone();
     let weak = cx.entity().downgrade();
+    let drafted = match &standing {
+        Some(Standing::None { body, .. }) if !busy => Some((words.clone(), body.clone())),
+        _ => None,
+    };
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            wanted && refusal.is_none() && !busy,
-            vec![title.focus_handle(cx)],
-            |shell, window, cx| shell.press_push(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
+        .keeps(move |cx| {
+            let changed =
+                |(words, body): &(onehand_ui::TextArea, String)| *words.value(cx) != **body;
+            drafted.as_ref().is_some_and(changed)
+        })
         .content(move |content, window, cx: &mut App| {
             // What refuses for something to be done about it is said; that
             // nothing is left to send, its own line says.
@@ -100,7 +101,6 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-push")
-                    .tall()
                     .quiet(cx)
                     .label(match sending {
                         true => "Stop",
@@ -117,7 +117,6 @@ pub(crate) fn push(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> D
             )
             .primary(
                 crate::controls::action("commit-push")
-                    .tall()
                     .primary()
                     .label(match (again, wanted, sends) {
                         (true, _, _) => "Try again",

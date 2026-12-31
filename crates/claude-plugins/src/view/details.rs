@@ -64,10 +64,6 @@ fn chip(text: String) -> AnyElement {
     onehand_ui::badge(text, onehand_ui::BadgeTone::Neutral).into_any_element()
 }
 
-/// The details drawer's width: a hook's command on one line at the panel's
-/// zoom, which is what somebody opens it to check.
-const DRAWER_W: gpui::Rems = gpui::rems(26.25);
-
 /// A plugin's details, in a drawer over the window: what it says it is, and
 /// every skill, command, agent, MCP server and hook it carries — a hook with
 /// the command it runs, which is what somebody opens this to check.
@@ -75,10 +71,7 @@ pub(super) fn open_details(plugin: &Plugin, window: &mut Window, cx: &mut App) {
     let plugin = plugin.clone();
     window.open_sheet(cx, move |sheet, _, cx| {
         sheet
-            .title(onehand_ui::surface_title(plugin.name().to_string()))
-            // In rems, so the drawer follows the zoom the rest of the panel
-            // is read at.
-            .size(DRAWER_W)
+            .titled(plugin.name().to_string())
             .child(details(&plugin, cx))
     });
 }

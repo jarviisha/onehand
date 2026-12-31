@@ -112,7 +112,7 @@ pub use notice::{hint, status_line};
 pub use onehand_core::cut::{Cut, Noun, shown_of};
 pub use onehand_core::git::worktree::removal::Process;
 pub use overlay::{
-    Alert, Dialog, DialogActions, DialogBody, DialogSize, OnDialogConfirm, Overlays, Sheet,
+    Alert, Dialog, DialogActions, DialogBody, DialogRole, OnDialogConfirm, Overlays, Sheet,
     TitleBar, Toast, dialog_actions, hear_key_up, init, root_view, title_bar, window_frame,
     window_options, window_root,
 };

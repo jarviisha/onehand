@@ -5,16 +5,16 @@ use crate::controls::Quiet as _;
 use crate::controls::{text_area, text_input};
 use crate::shell::Shell;
 use gpui::prelude::FluentBuilder as _;
-use gpui::{App, ClickEvent, Context, ParentElement, Styled, Window, div};
-use onehand_ui::Dialog;
+use gpui::{App, ClickEvent, Context, ParentElement, Styled, div};
 use onehand_ui::Layout as _;
+use onehand_ui::{Dialog, DialogRole};
 use onehand_ui::{Short as _, Tall as _};
 
 /// The routed command form. **No trigger**, for the other forms' reason:
 /// the shell decides whether it exists.
-pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> Dialog {
+pub(crate) fn route(shell: &Shell, cx: &mut Context<Shell>) -> Dialog {
     let Some(draft) = shell.route_draft() else {
-        return Dialog::new(cx);
+        return Dialog::new(DialogRole::Question, cx);
     };
     let (words, artifacts) = (draft.words.clone(), draft.artifacts.clone());
     let (title, act) = match draft.editing {
@@ -32,16 +32,7 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .collect();
     let weak = cx.entity().downgrade();
 
-    Dialog::new(cx)
-        .size(onehand_ui::DialogSize::Form, window)
-        .close_button(false)
-        // What is wrong with the entry is said in the form, which stays.
-        .on_ok(super::enter_presses(
-            weak.clone(),
-            true,
-            vec![words.focus_handle(cx)],
-            |shell, window, cx| shell.save_route(window, cx),
-        ))
+    Dialog::new(DialogRole::Form, cx)
         .content(move |content, window, cx: &mut App| {
             let muted = onehand_ui::Paint::palette(cx).muted_foreground;
             let suggested = (!offered.is_empty()).then(|| {
@@ -97,7 +88,6 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
         .actions(
             onehand_ui::dialog_actions(
                 crate::controls::action("cancel-route")
-                    .tall()
                     .quiet(cx)
                     .label("Cancel")
                     .on_click(cx.listener(|shell: &mut Shell, _: &ClickEvent, _, cx| {
@@ -106,7 +96,6 @@ pub(crate) fn route(shell: &Shell, window: &Window, cx: &mut Context<Shell>) -> 
             )
             .primary(
                 crate::controls::action("save-route")
-                    .tall()
                     .primary()
                     .label(act)
                     .on_click(

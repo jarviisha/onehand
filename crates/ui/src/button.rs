@@ -19,7 +19,7 @@ use gpui::{
 use std::rc::Rc;
 
 /// What a press runs.
-type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+pub(crate) type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A tooltip's words, and the key bound to an action in a context after them.
 type Tooltip = (
@@ -243,6 +243,26 @@ impl Action {
     /// refused, its name and tooltip kept.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
+        self
+    }
+
+    /// What a press runs now; none while it refuses or works.
+    pub(crate) fn live_press(&self) -> Option<Press> {
+        self.press
+            .clone()
+            .filter(|_| !(self.refused || self.loading))
+    }
+
+    /// What a press runs handed to `through` rather than run.
+    pub(crate) fn pressed_through(
+        mut self,
+        through: impl Fn(Press, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.press = self.press.map(|press| {
+            Rc::new(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                through(press.clone(), window, cx)
+            }) as Press
+        });
         self
     }
 

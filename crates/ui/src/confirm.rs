@@ -14,7 +14,6 @@ use crate::Layout as _;
 use crate::Overlays as _;
 use crate::Paint as _;
 use crate::Quiet as _;
-use crate::Short as _;
 use crate::{Refuses as _, action, status_ink};
 use gpui::Styled as _;
 use gpui::{App, Context, Entity, ParentElement as _, SharedString, Window};
@@ -72,53 +71,49 @@ pub fn confirm_either_on<T: 'static>(
     cx: &mut App,
     then: impl Fn(&mut T, Answer, &mut Window, &mut Context<T>) + 'static,
 ) {
+    self::ask(ask, window, cx, move |answer, window, cx| {
+        on.update(cx, |on, cx| then(on, answer, window, cx));
+    });
+}
+
+/// Ask `ask`, and run `then` with the way it was answered, unless it was
+/// answered *Keep*.
+pub(crate) fn ask(
+    ask: Confirm,
+    window: &mut Window,
+    cx: &mut App,
+    then: impl Fn(Answer, &mut Window, &mut App) + 'static,
+) {
     let then = Rc::new(then);
-    let ask = Rc::new(ask);
     window.open_alert(cx, move |alert, _, cx| {
         // Cloned per build: a dialog's builder runs again on every frame it
         // is on screen, so nothing captured here can be consumed by one.
-        let (on, then) = (on.clone(), then.clone());
-        let alt = ask.alt.map(|word| {
-            let (on, then) = (on.clone(), then.clone());
-            action(SharedString::from(format!("{}-alt", ask.id)))
-                .short()
-                .secondary()
-                .label(word)
-                .on_click(move |_, window: &mut Window, cx: &mut App| {
-                    window.close_dialog(cx);
-                    let then = then.clone();
-                    on.update(cx, |on: &mut T, cx| then(on, Answer::Alt, window, cx));
-                })
-        });
+        let answers = |answer: Answer| {
+            let then = then.clone();
+            move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                window.close_dialog(cx);
+                then(answer, window, cx);
+            }
+        };
         let ink = match ask.refused {
             true => status_ink(cx).danger,
             false => cx.palette().muted_foreground,
         };
         let go = action(SharedString::from(format!("{}-confirm", ask.id)))
-            .short()
             .danger()
             .label(ask.act);
-        // A question with a lesser way ahead takes Enter as its danger word,
-        // the one it is asked for; one with only that word keeps Enter
-        // closing it, so a key held too long removes nothing.
-        let enter = (ask.alt.is_some() && !ask.refused).then(|| (on.clone(), then.clone()));
         let go = match ask.refused {
             true => go.refuses(Some("What was found above stops it")),
-            false => go.on_click(move |_, window: &mut Window, cx: &mut App| {
-                window.close_dialog(cx);
-                let then = then.clone();
-                on.update(cx, |on: &mut T, cx| then(on, Answer::Act, window, cx));
-            }),
+            false => go.on_click(answers(Answer::Act)),
         };
         let mut alert = alert
             .title(ask.title.clone())
             .description(ask.description.clone());
-        if let Some((on, then)) = enter {
-            alert = alert.on_ok(move |_, window: &mut Window, cx: &mut App| {
-                let then = then.clone();
-                on.update(cx, |on: &mut T, cx| then(on, Answer::Act, window, cx));
-                true
-            });
+        // A question with a lesser way ahead takes Enter as its danger word,
+        // the one it is asked for; one with only that word keeps Enter
+        // closing it, so a key held too long removes nothing.
+        if ask.alt.is_some() && !ask.refused {
+            alert = alert.enter_answers();
         }
         if !ask.lines.is_empty() {
             alert = alert.child(
@@ -129,27 +124,17 @@ pub fn confirm_either_on<T: 'static>(
                 ),
             );
         }
-        // *Keep* closes the dialog itself rather than through the close
-        // mark's box, which takes the whole foot and so stood it apart from
-        // the act beside it.
-        alert.footer(
-            gpui::div()
-                .h_flex()
-                .gap_2()
-                .justify_end()
-                .line_height(gpui::relative(1.25))
-                .rounded_b(cx.palette().radius_lg)
-                .child(
-                    action(SharedString::from(format!("{}-keep", ask.id)))
-                        .short()
-                        .quiet(cx)
-                        .label("Keep")
-                        .on_click(|_, window: &mut Window, cx: &mut App| {
-                            window.close_dialog(cx);
-                        }),
-                )
-                .children(alt)
-                .child(go),
-        )
+        let keep = action(SharedString::from(format!("{}-keep", ask.id)))
+            .quiet(cx)
+            .label("Keep")
+            .on_click(|_, window: &mut Window, cx: &mut App| window.close_dialog(cx));
+        let foot = crate::dialog_actions(keep).primary(go);
+        alert.actions(match ask.alt {
+            Some(word) => foot.or(action(SharedString::from(format!("{}-alt", ask.id)))
+                .secondary()
+                .label(word)
+                .on_click(answers(Answer::Alt))),
+            None => foot,
+        })
     });
 }
