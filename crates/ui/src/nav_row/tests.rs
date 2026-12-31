@@ -66,6 +66,17 @@ fn at(cx: &mut VisualTestContext, name: &'static str) -> Bounds<Pixels> {
     cx.debug_bounds(name).expect(name)
 }
 
+/// No list stands round a place, so it is not heard as an option of one.
+#[gpui::test]
+fn a_place_is_no_option_of_a_list(cx: &mut TestAppContext) {
+    let focus = cx.update(|cx| cx.focus_handle());
+    assert!(
+        nav_row("a", Icon::Folder, "Tasks", RowKeys::Own(&focus))
+            .frame
+            .place
+    );
+}
+
 /// One height and one edge for its words, whatever it says about itself; its
 /// counts stand after them, inside it.
 #[gpui::test]

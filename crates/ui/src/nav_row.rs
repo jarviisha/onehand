@@ -54,6 +54,7 @@ pub fn nav_row(
     NavRow {
         frame: row_frame(key.clone(), keys)
             .named(words.clone())
+            .place()
             .debug_selector(move || marked.to_string()),
         focus: match keys {
             RowKeys::Own(focus) => Some(focus.clone()),

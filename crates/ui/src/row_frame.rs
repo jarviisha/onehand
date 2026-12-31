@@ -10,8 +10,8 @@ use crate::{Layout as _, Paint as _, Press, Refuses, chosen_fill, chosen_ink, to
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AnyView, App, Div, ElementId, FocusHandle, Hsla, InteractiveElement, Interactivity,
-    IntoElement, ParentElement, RenderOnce, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, div,
+    IntoElement, ParentElement, RenderOnce, SharedString, Stateful, StatefulInteractiveElement,
+    Styled as _, Window, div,
 };
 
 /// Where the keyboard reaches a row, said by every row there is: one that can
@@ -59,6 +59,8 @@ pub struct RowFrame {
     here: bool,
     reached: bool,
     chosen: Option<bool>,
+    /// It leads somewhere, with no list round it to be an option of.
+    pub(crate) place: bool,
     on_window: bool,
     shape: Shape,
     press: Option<Press>,
@@ -84,6 +86,7 @@ pub fn row_frame(id: impl Into<ElementId>, keys: RowKeys<'_>) -> RowFrame {
         here,
         reached: !matches!(keys, RowKeys::Still),
         chosen: None,
+        place: false,
         on_window: false,
         shape: Shape::Line,
         press: None,
@@ -112,6 +115,13 @@ impl RowFrame {
     /// Whether it is the item in force among its list's.
     pub fn chosen(mut self, chosen: bool) -> Self {
         self.chosen = Some(chosen);
+        self
+    }
+
+    /// It is a place to go rather than an option of a list, heard as a button
+    /// held down while it is where the window is.
+    pub(crate) fn place(mut self) -> Self {
+        self.place = true;
         self
     }
 
@@ -279,6 +289,33 @@ fn ring(corner: gpui::Pixels, cx: &App) -> Div {
         .border_color(p.ring)
 }
 
+/// `row` as a screen reader hears it: an option of its list, or a button, one
+/// held down where it is a `place` that shows.
+fn heard<E: StatefulInteractiveElement>(
+    row: E,
+    name: Option<SharedString>,
+    chosen: Option<bool>,
+    place: bool,
+    pressed: bool,
+) -> E {
+    let role = match (chosen, place, pressed) {
+        (Some(_), false, _) => Some(gpui::Role::ListBoxOption),
+        (Some(_), true, _) | (None, _, true) => Some(gpui::Role::Button),
+        (None, _, false) => None,
+    };
+    let row = match (name, role) {
+        (Some(name), Some(role)) => row.aria_label(name).role(role),
+        (Some(name), None) => row.aria_label(name),
+        (None, _) => row,
+    };
+    match (chosen, place) {
+        (Some(true), true) => row.aria_toggled(gpui::accesskit::Toggled::True),
+        (Some(false), true) => row.aria_toggled(gpui::accesskit::Toggled::False),
+        (Some(chosen), false) => row.aria_selected(chosen),
+        (None, _) => row,
+    }
+}
+
 /// What a row's state gives it, over what it inherits.
 #[derive(Debug, PartialEq)]
 struct Look {
@@ -387,15 +424,7 @@ impl RenderOnce for RowFrame {
             .when(live, |row| row.cursor_pointer())
             .when_some(look.hovered, |row, fill| row.hover(move |row| row.bg(fill)))
             .when_some(self.focus, |row, focus| row.track_focus(&focus))
-            .when_some(self.name, |row, name| {
-                row.aria_label(name)
-                    .map(|row| match (self.chosen, pressed) {
-                        (Some(_), _) => row.role(gpui::Role::ListBoxOption),
-                        (None, true) => row.role(gpui::Role::Button),
-                        (None, false) => row,
-                    })
-            })
-            .when_some(self.chosen, |row, chosen| row.aria_selected(chosen))
+            .map(|row| heard(row, self.name, self.chosen, self.place, pressed))
             .map(|row| match (self.refused, self.tooltip) {
                 (Some(why), _) => row.tooltip(crate::wrapping_tip(why)),
                 (None, Some(tip)) => row.tooltip(tip),

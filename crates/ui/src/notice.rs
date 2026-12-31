@@ -4,7 +4,8 @@
 use crate::Layout as _;
 use crate::Paint as _;
 use gpui::{
-    AnyElement, App, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+    AnyElement, App, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Styled as _, div,
 };
 
 /// A mode's empty state: one line of meta text, centred in the body it would
@@ -22,7 +23,7 @@ pub fn hint(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .justify_center()
         .text_xs()
         .text_color(cx.palette().muted_foreground)
-        .child(text.into())
+        .child(div().debug_selector(|| "hint".into()).child(text.into()))
         .into_any_element()
 }
 
